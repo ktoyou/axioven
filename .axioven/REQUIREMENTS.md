@@ -8,3 +8,4 @@
 - [COMP-DIAG-001](../specs/compiler/diagnostics.md) → diagnostics — Emit deterministic located errors with stable codes, phase and related spans
 - [RUNTIME-EXEC-001](../specs/runtime/execution.md) → execution — Evaluate typed functions, guard recursion and check preconditions on entry and postconditions before normal return
 - [TOOL-CLI-001](../specs/tooling/cli.md) → cli — Create projects, check, run, report verification evidence and reject missing proofs in strict mode
+- [LANG-SPEC-002](../specs/language/declarative.md) → declarative integration tests

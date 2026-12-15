@@ -1,7 +1,7 @@
 use crate::{
     Result, Sources, error,
     ir::Function,
-    sema::{Checker, Symbols, signature},
+    sema::{Checker, Symbols, Types},
     tree::{Decl, Role},
 };
 use std::collections::BTreeMap;
@@ -10,8 +10,16 @@ pub fn bind(files: &Sources) -> Result<BTreeMap<String, Function>> {
     let mut specs = Table::new();
     let mut bodies = Table::new();
     for (id, path, text) in files.files() {
-        for d in crate::parser::parse(crate::lexer::lex(id, text)?)? {
-            if path.ends_with(".spec.axv") != (d.role == Role::Spec) {
+        let tokens = crate::lexer::lex(id, text)?;
+        let decls = if path.ends_with(".spec.axv") && crate::declarative::recognizes(&tokens) {
+            crate::declarative::parse(text, tokens)?
+        } else {
+            crate::parser::parse(tokens)?
+        };
+        for d in decls {
+            if path.ends_with(".spec.axv")
+                != matches!(d.role, Role::Spec | Role::Concept | Role::Entity)
+            {
                 return Err(error(
                     "E2101",
                     "binding",
@@ -50,11 +58,12 @@ pub fn bind(files: &Sources) -> Result<BTreeMap<String, Function>> {
             ));
         }
     }
+    let types = Types::collect(&bodies)?;
     let mut symbols = Symbols::new();
     for (n, d) in &bodies {
-        let mut sig = signature(d)?;
+        let mut sig = types.signature(d)?;
         if let Some(s) = specs.get(n) {
-            let required = signature(s)?;
+            let required = types.signature(s)?;
             if d.role != Role::Impl
                 || required.params != sig.params
                 || required.output != sig.output
@@ -98,7 +107,7 @@ pub fn bind(files: &Sources) -> Result<BTreeMap<String, Function>> {
         let Some(sig) = symbols.get(&n) else {
             return Err(error("E2105", "binding", d.name.span, "Missing signature"));
         };
-        let mut checker = Checker::new(&symbols, sig);
+        let mut checker = Checker::new(&symbols, sig, &types);
         let mut contracts = vec![];
         let mut spec = None;
         if let Some(s) = specs.remove(&n) {
@@ -107,10 +116,20 @@ pub fn bind(files: &Sources) -> Result<BTreeMap<String, Function>> {
                 contracts.push((post, checker.predicate(post, e)?))
             }
         }
-        let body = checker.body(d.body, d.name.span)?;
+        let constructor = d.role == Role::Entity;
+        let body = if constructor {
+            spec = Some(d.name.span);
+            for (_, pred) in d.contracts {
+                contracts.push((false, checker.predicate(false, pred)?))
+            }
+            vec![]
+        } else {
+            checker.body(d.body, d.name.span)?
+        };
         out.insert(
             n,
             Function {
+                constructor,
                 sig: sig.clone(),
                 spec,
                 contracts,

@@ -3,13 +3,14 @@ use crate::{
     ir::{Program, Ty},
     tree::{Expr, Node, Op, Stmt},
 };
-use std::{collections::BTreeMap, io::Write, thread};
+use std::{collections::BTreeMap, io::Write, sync::Arc, thread};
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Value {
     Int(i64),
     Bool(bool),
     Str(String),
     Unit,
+    Entity(String, Arc<Env>),
 }
 impl std::fmt::Display for Value {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -17,6 +18,16 @@ impl std::fmt::Display for Value {
             Self::Int(i) => write!(f, "{i}"),
             Self::Bool(b) => write!(f, "{b}"),
             Self::Str(s) => f.write_str(s),
+            Self::Entity(name, fields) => {
+                write!(f, "{name} {{")?;
+                for (i, (k, v)) in fields.iter().enumerate() {
+                    if i > 0 {
+                        f.write_str(", ")?
+                    }
+                    write!(f, "{k}: {v}")?;
+                }
+                f.write_str("}")
+            }
             Self::Unit => f.write_str("()"),
         }
     }
@@ -84,6 +95,19 @@ impl Machine<'_> {
             .map(|(name, _)| name.clone())
             .zip(args)
             .collect();
+        // Entities are immutable. Every value enters the program through this guard.
+        if f.constructor {
+            for (_, pred) in &f.contracts {
+                if self.eval(pred, &env, d + 1)? != Value::Bool(true) {
+                    let mut err = error("R4103", "runtime", pred.span, "Entity invariant violated");
+                    err.related = Some(site);
+                    err.symbol = Some(n.into());
+                    err.details = serde_json::json!({"evidence":"Violated"});
+                    return Err(err);
+                }
+            }
+            return Ok(Value::Entity(n.into(), Arc::new(env)));
+        }
         for post in [false, true] {
             if post {
                 let v = self.block(&f.body, &mut env, d + 1)?.unwrap_or(Value::Unit);
@@ -143,6 +167,10 @@ impl Machine<'_> {
             Node::Bool(b) => Ok(Value::Bool(*b)),
             Node::Int(i) => Ok(Value::Int(*i)),
             Node::Str(t) => Ok(Value::Str(t.clone())),
+            Node::Field(base, key) => match self.eval(base, env, d + 1)? {
+                Value::Entity(_, fields) => fields.get(key).cloned().ok_or_else(|| invalid(s)),
+                _ => Err(invalid(s)),
+            },
             Node::Name(n) => env.get(n).cloned().ok_or_else(|| invalid(s)),
             Node::Call(n, args) => {
                 let args = args

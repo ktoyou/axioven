@@ -1,0 +1,11 @@
+implement Transfer(sender: Account, receiver: Account, amount: Int) -> Receipt {
+    let debited = Account(
+        sender.id, sender.currency, sender.active,
+        sender.balance - amount, sender.dailySpent + amount, sender.dailyLimit
+    );
+    let credited = Account(
+        receiver.id, receiver.currency, receiver.active,
+        receiver.balance + amount, receiver.dailySpent, receiver.dailyLimit
+    );
+    return Receipt(debited, credited, amount);
+}

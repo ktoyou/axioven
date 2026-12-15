@@ -9,6 +9,7 @@ pub enum Ty {
     Bool,
     String,
     Unit,
+    Entity(usize),
 }
 #[derive(Debug, Clone)]
 pub struct Signature {
@@ -19,6 +20,7 @@ pub struct Signature {
 }
 #[derive(Debug)]
 pub struct Function {
+    pub constructor: bool,
     pub sig: Signature,
     pub spec: Option<Span>,
     pub contracts: Vec<(bool, Expr<Ty>)>,

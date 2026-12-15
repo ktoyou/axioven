@@ -110,6 +110,9 @@ fn human(e: &Value) -> String {
     if let Some(sym) = e["symbol"].as_str() {
         s.push_str(&format!(" in {sym}"))
     }
+    if let Some(condition) = e["condition"].as_str() {
+        s.push_str(&format!("\n  {condition}"))
+    }
     if let Some(origin) = e["details"]["origin"].as_str() {
         s.push_str(&format!(" via {origin}"))
     }
@@ -177,10 +180,11 @@ fn dispatch(args: &[String], json: bool) -> Result<bool, Value> {
                         for r in items {
                             writeln!(
                                 out,
-                                "{}{} {} — RuntimeEnforced on executed calls, proof Unknown",
+                                "{}{} {} — {} [RuntimeEnforced on executed calls, proof Unknown]",
                                 location(&r["specification"]),
                                 string(&r["requirementId"]),
-                                string(&r["kind"])
+                                string(&r["kind"]),
+                                string(&r["condition"])
                             )
                             .map_err(issue)?
                         }

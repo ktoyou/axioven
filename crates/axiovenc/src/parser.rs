@@ -201,6 +201,20 @@ impl Parser {
         }
         self.budget -= 1;
         let mut left = self.primary()?;
+        while self.eat(".") {
+            if self.budget == 0 {
+                return self.expected("shorter field path");
+            }
+            self.budget -= 1;
+            let field = self.id()?;
+            let mut span = left.span;
+            span.end = field.span.end;
+            left = Expr {
+                span,
+                ty: (),
+                node: Node::Field(Box::new(left), field.text),
+            };
+        }
         while let Some((prec, op)) = operator(self.word()) {
             if prec < min {
                 break;
@@ -303,4 +317,23 @@ fn parser() {
     );
     assert!(read("fn f()->Int{return 1 }").is_err());
     assert!(read(&format!("fn f()->Int{{return {}1;}}", "(".repeat(5000))).is_err());
+}
+
+/// Parse a single located clause operand. Never accept a trailing fragment.
+pub(super) fn operand(tokens: &[Token], span: crate::Span) -> Result<Expr> {
+    let mut p = Parser {
+        tokens: tokens.to_vec().into(),
+        eof: Token {
+            kind: K::Eof,
+            text: String::new(),
+            span,
+        },
+        budget: 0,
+        last_end: 0,
+    };
+    let expr = p.expr()?;
+    if !p.tokens.is_empty() {
+        return p.expected("end of expression");
+    }
+    Ok(expr)
 }

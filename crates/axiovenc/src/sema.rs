@@ -2,56 +2,131 @@ use crate::{Result, Span, error, ir::*, lexer::Token, tree::*};
 use std::collections::{BTreeMap, BTreeSet};
 pub type Symbols = BTreeMap<String, Signature>;
 type Scope = BTreeMap<String, Ty>;
-fn ty(t: &Token) -> Result<Ty> {
-    match t.text.as_str() {
-        "Int" => Ok(Ty::Int),
-        "String" => Ok(Ty::String),
-        "Bool" => Ok(Ty::Bool),
-        "Unit" => Ok(Ty::Unit),
-        _ => Err(error(
-            "E2001",
-            "types",
-            t.span,
-            format!("Unknown type {}", t.text),
-        )),
-    }
+#[derive(Default)]
+pub struct Types {
+    names: BTreeMap<String, usize>,
+    fields: Vec<BTreeMap<String, Ty>>,
 }
-pub fn signature(d: &Decl) -> Result<Signature> {
-    let mut seen = BTreeSet::new();
-    let mut params = vec![];
-    for (n, t) in &d.args {
-        if !seen.insert(&n.text) {
-            return Err(error("E2002", "resolution", n.span, "Duplicate parameter"));
+impl Types {
+    pub fn collect(decls: &BTreeMap<String, Decl>) -> Result<Self> {
+        let mut types = Self::default();
+        let entities: Vec<_> = decls.values().filter(|d| d.role == Role::Entity).collect();
+        for (i, d) in entities.iter().enumerate() {
+            if matches!(d.name.text.as_str(), "Int" | "String" | "Bool" | "Unit") {
+                return Err(error(
+                    "E2002",
+                    "types",
+                    d.name.span,
+                    "Cannot redefine a built-in type",
+                ));
+            }
+            types.names.insert(d.name.text.clone(), i);
         }
-        params.push((n.text.clone(), ty(t)?))
+        for d in &entities {
+            let fields = types.signature(d)?.params.into_iter().collect();
+            types.fields.push(fields);
+        }
+        // A finite immutable value requires a finite layout.
+        let mut ready = BTreeSet::new();
+        for _ in 0..64 {
+            let mut next = ready.clone();
+            for (i, fields) in types.fields.iter().enumerate() {
+                if fields
+                    .values()
+                    .all(|t| !matches!(t,Ty::Entity(j) if !ready.contains(j)))
+                {
+                    next.insert(i);
+                }
+            }
+            if next == ready {
+                break;
+            }
+            ready = next;
+        }
+        if let Some((_, d)) = entities
+            .iter()
+            .enumerate()
+            .find(|(i, _)| !ready.contains(i))
+        {
+            return Err(error(
+                "E2010",
+                "types",
+                d.name.span,
+                "Recursive entity or layout deeper than 64 levels",
+            ));
+        }
+        Ok(types)
     }
-    Ok(Signature {
-        params,
-        output: ty(&d.output)?,
-        span: d.name.span,
-        console: false,
-    })
+    fn ty(&self, t: &Token) -> Result<Ty> {
+        match t.text.as_str() {
+            "Int" => Ok(Ty::Int),
+            "String" => Ok(Ty::String),
+            "Bool" => Ok(Ty::Bool),
+            "Unit" => Ok(Ty::Unit),
+            n => self
+                .names
+                .get(n)
+                .copied()
+                .map(Ty::Entity)
+                .ok_or_else(|| error("E2001", "types", t.span, format!("Unknown type {n}"))),
+        }
+    }
+    pub fn signature(&self, d: &Decl) -> Result<Signature> {
+        let mut seen = BTreeSet::new();
+        let mut params = vec![];
+        for (n, t) in &d.args {
+            if !seen.insert(&n.text) {
+                return Err(error("E2002", "resolution", n.span, "Duplicate parameter"));
+            }
+            params.push((n.text.clone(), self.ty(t)?))
+        }
+        Ok(Signature {
+            params,
+            output: self.ty(&d.output)?,
+            span: d.name.span,
+            console: false,
+        })
+    }
 }
-fn expect(span: Span, actual: Ty, want: Ty) -> Result<()> {
-    if actual != want {
-        return Err(error(
-            "E2003",
-            "types",
-            span,
-            format!("Expected {want:?}, found {actual:?}"),
-        ));
+impl Types {
+    fn describe(&self, t: Ty) -> String {
+        match t {
+            Ty::Entity(id) => self
+                .names
+                .iter()
+                .find(|(_, i)| **i == id)
+                .map(|(n, _)| n.clone())
+                .unwrap_or_default(),
+            _ => format!("{t:?}"),
+        }
     }
-    Ok(())
+    fn expect(&self, span: Span, actual: Ty, want: Ty) -> Result<()> {
+        if actual != want {
+            return Err(error(
+                "E2003",
+                "types",
+                span,
+                format!(
+                    "Expected {}, found {}",
+                    self.describe(want),
+                    self.describe(actual)
+                ),
+            ));
+        }
+        Ok(())
+    }
 }
 pub struct Checker<'a> {
     symbols: &'a Symbols,
+    types: &'a Types,
     scopes: Vec<Scope>,
     output: Ty,
 }
 impl<'a> Checker<'a> {
-    pub fn new(symbols: &'a Symbols, sig: &Signature) -> Self {
+    pub fn new(symbols: &'a Symbols, sig: &Signature, types: &'a Types) -> Self {
         Self {
             symbols,
+            types,
             scopes: vec![sig.params.iter().cloned().collect()],
             output: sig.output,
         }
@@ -75,12 +150,40 @@ impl<'a> Checker<'a> {
                     })?;
                 (Node::Name(n), t)
             }
+            Node::Field(base, key) => {
+                let base = self.expr(*base)?;
+                let Ty::Entity(id) = base.ty else {
+                    return Err(error(
+                        "E2008",
+                        "types",
+                        span,
+                        "Field access requires an entity",
+                    ));
+                };
+                let field = self
+                    .types
+                    .fields
+                    .get(id)
+                    .and_then(|fields| fields.get(&key))
+                    .copied()
+                    .ok_or_else(|| error("E2008", "types", span, format!("Unknown field {key}")))?;
+                (Node::Field(Box::new(base), key), field)
+            }
             Node::Call(n, args) => {
                 let sig = if n == "print" {
                     None
                 } else {
                     Some(self.symbols.get(&n).ok_or_else(|| {
-                        error("E2005", "resolution", span, format!("Unknown function {n}"))
+                        if let Some(name) = n.strip_prefix('@') {
+                            error(
+                                "E2009",
+                                "resolution",
+                                span,
+                                format!("Unknown concept {name}"),
+                            )
+                        } else {
+                            error("E2005", "resolution", span, format!("Unknown function {n}"))
+                        }
                     })?)
                 };
                 let arity = sig.map_or(1, |s| s.params.len());
@@ -89,7 +192,15 @@ impl<'a> Checker<'a> {
                         "E2006",
                         "types",
                         span,
-                        format!("{n} expects {arity} arguments, found {}", args.len()),
+                        if let Some(name) = n.strip_prefix('@') {
+                            format!(
+                                "Concept {name} expects {} additional inputs, found {}",
+                                arity.saturating_sub(1),
+                                args.len().saturating_sub(1)
+                            )
+                        } else {
+                            format!("{n} expects {arity} arguments, found {}", args.len())
+                        },
                     ));
                 }
                 let args = args
@@ -98,7 +209,7 @@ impl<'a> Checker<'a> {
                     .collect::<Result<Vec<_>>>()?;
                 if let Some(s) = sig {
                     for (a, (_, t)) in args.iter().zip(&s.params) {
-                        expect(a.span, a.ty, *t)?
+                        self.types.expect(a.span, a.ty, *t)?
                     }
                 }
                 (Node::Call(n, args), sig.map_or(Ty::Unit, |s| s.output))
@@ -106,7 +217,7 @@ impl<'a> Checker<'a> {
             Node::Unary(op, x) => {
                 let x = self.expr(*x)?;
                 let t = if op == Not { Ty::Bool } else { Ty::Int };
-                expect(x.span, x.ty, t)?;
+                self.types.expect(x.span, x.ty, t)?;
                 (Node::Unary(op, Box::new(x)), t)
             }
             Node::Binary(op, l, r) => {
@@ -118,8 +229,8 @@ impl<'a> Checker<'a> {
                     Lt | Le | Gt | Ge => (Ty::Int, Ty::Bool),
                     _ => (Ty::Int, Ty::Int),
                 };
-                expect(l.span, l.ty, arg)?;
-                expect(r.span, r.ty, arg)?;
+                self.types.expect(l.span, l.ty, arg)?;
+                self.types.expect(r.span, r.ty, arg)?;
                 (Node::Binary(op, Box::new(l), Box::new(r)), out)
             }
         };
@@ -166,7 +277,7 @@ impl<'a> Checker<'a> {
                 }
                 Stmt::Return(span, e) => {
                     let e = e.map(|x| self.expr(x)).transpose()?;
-                    expect(
+                    self.types.expect(
                         e.as_ref().map_or(span, |x| x.span),
                         e.as_ref().map_or(Ty::Unit, |x| x.ty),
                         self.output,
@@ -177,7 +288,7 @@ impl<'a> Checker<'a> {
                 Stmt::Eval(e) => Stmt::Eval(self.expr(e)?),
                 Stmt::If(c, a, b) => {
                     let c = self.expr(c)?;
-                    expect(c.span, c.ty, Ty::Bool)?;
+                    self.types.expect(c.span, c.ty, Ty::Bool)?;
                     let (a, ra) = self.branch(a)?;
                     let (b, rb) = self.branch(b)?;
                     returns |= ra && rb;
@@ -197,9 +308,10 @@ fn types() {
         let d = crate::parser::parse(crate::lexer::lex(id, s)?)?
             .pop()
             .unwrap();
-        let sig = signature(&d)?;
+        let types = Types::default();
+        let sig = types.signature(&d)?;
         let symbols = Symbols::from([(d.name.text, sig)]);
-        let mut checker = Checker::new(&symbols, symbols.values().next().unwrap());
+        let mut checker = Checker::new(&symbols, symbols.values().next().unwrap(), &types);
         checker.body(d.body, d.name.span)?;
         Ok(())
     }
@@ -232,7 +344,7 @@ impl Checker<'_> {
         if post {
             self.scopes.pop();
         }
-        expect(checked.span, checked.ty, Ty::Bool)?;
+        self.types.expect(checked.span, checked.ty, Ty::Bool)?;
         Ok(checked)
     }
 }

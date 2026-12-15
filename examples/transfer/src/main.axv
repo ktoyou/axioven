@@ -1,0 +1,8 @@
+fn main() -> Unit effects [Console.Write] {
+    let sender = Account(1, "RUB", true, 1000, 100, 500);
+    let receiver = Account(2, "RUB", true, 500, 0, 500);
+    let receipt = Transfer(sender, receiver, 200);
+    print(receipt.sender.balance);
+    print(receipt.receiver.balance);
+    print(receipt.sender.dailySpent);
+}

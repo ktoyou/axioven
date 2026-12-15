@@ -8,11 +8,18 @@ impl Program {
         let mut requirements = vec![];
         for (name, f) in &self.0 {
             for (index, (post, e)) in f.contracts.iter().enumerate() {
-                let kind = if *post { "ensures" } else { "requires" };
+                let kind = if f.constructor {
+                    "invariant"
+                } else if *post {
+                    "ensures"
+                } else {
+                    "requires"
+                };
                 requirements.push(json!({
                     "requirementId": format!("{name}.{}", index + 1),
                     "symbol": name,
                     "kind": kind,
+                    "condition": sources.snippet(e.span),
                     "specification": sources.location(e.span),
                     "implementation": sources.location(f.sig.span),
                     "evidence": [

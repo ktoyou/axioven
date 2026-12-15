@@ -5,7 +5,32 @@ A general-purpose, specification-first programming language designed for human-g
 
 The owner defines the contract. Humans or agents supply implementations. The compiler checks signatures, types and effects. The interpreter checks predicates on executed calls. Formal proof remains unknown.
 
-## Try the 0.1 development build
+## Try a declarative contract
+
+The [transfer example](examples/transfer/specs/transfer.spec.axv) checks a pure operation over immutable account snapshots. Its [domain concepts](examples/transfer/specs/concepts.spec.axv) are defined by the project. The compiler parses them offline.
+
+```text
+concept SufficientFunds
+    applies to Account
+    input
+        amount: Int
+    means
+        balance >= amount
+```
+
+The operation uses `sender satisfies SufficientFunds(amount)` before calling the implementation. On return, `sender.balance decreases by amount` checks the new sender in the receipt against the original input. See the [declarative grammar](specs/language/declarative.md) and [design decision](docs/adr/0008.md).
+
+```sh
+cargo build --workspace
+cd examples/transfer
+../../target/debug/axioven check
+../../target/debug/axioven run
+../../target/debug/axioven verify
+```
+
+The three lines show sender balance 800, receiver balance 700 and daily spending 300 in minor units. No database or real payments are involved. A failed rule stops execution. Strict mode reports missing proofs for rules, exit conditions and invariants.
+
+## Run the original 0.1 syntax from the repository root
 Use stable Rust with Cargo, rustfmt and Clippy.
 
 ```sh

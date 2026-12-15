@@ -2,6 +2,8 @@ use crate::{Span, lexer::Token};
 #[derive(Debug, PartialEq, Eq)]
 pub enum Role {
     Spec,
+    Entity,
+    Concept,
     Impl,
     Function,
 }
@@ -22,18 +24,19 @@ pub enum Stmt<T = ()> {
     Eval(Expr<T>),
     If(Expr<T>, Vec<Stmt<T>>, Vec<Stmt<T>>),
 }
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Expr<T = ()> {
     pub span: Span,
     pub ty: T,
     pub node: Node<T>,
 }
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub enum Node<T> {
     Int(i64),
     Bool(bool),
     Str(String),
     Name(String),
+    Field(Box<Expr<T>>, String),
     Call(String, Vec<Expr<T>>),
     Unary(Op, Box<Expr<T>>),
     Binary(Op, Box<Expr<T>>, Box<Expr<T>>),

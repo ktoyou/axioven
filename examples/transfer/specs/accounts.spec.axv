@@ -1,0 +1,21 @@
+// Amounts are expressed in minor currency units.
+entity Account
+    fields
+        id: Int
+        currency: String
+        active: Bool
+        balance: Int
+        dailySpent: Int
+        dailyLimit: Int
+    invariants
+        balance is non-negative
+        dailySpent is non-negative
+        dailySpent must not exceed dailyLimit
+
+entity Receipt
+    fields
+        sender: Account
+        receiver: Account
+        amount: Int
+    invariants
+        amount is positive

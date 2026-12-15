@@ -167,3 +167,33 @@ fn nested_sources_and_call_span() {
     p.write("src/sub/f.axv", "implement f()->Unit{print(1);}");
     p.command(&["check"], true);
 }
+
+#[test]
+fn declarative_transfer_cli() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples/transfer");
+    let run = |args: &[&str]| {
+        Command::new(BIN)
+            .current_dir(&dir)
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let out = run(&["run"]);
+    assert!(out.status.success(), "{out:?}");
+    assert_eq!(out.stdout, b"800\n700\n300\n");
+    let strict = run(&["verify", "--strict", "--format", "json"]);
+    assert_eq!(strict.status.code(), Some(1));
+    let report: Value = serde_json::from_slice(&strict.stdout).unwrap();
+    assert_eq!(report["strictFailed"], true);
+    assert_eq!(report["missingProofs"], 27);
+    assert!(
+        report["requirements"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(
+                |r| r["condition"] == "sender satisfies SufficientFunds(amount)"
+                    && r["specification"]["line"] == 14
+            )
+    );
+}

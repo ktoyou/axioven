@@ -1,0 +1,35 @@
+spec Transfer
+    input
+        sender: Account
+        receiver: Account
+        amount: Int
+    output
+        receipt: Receipt
+    rules
+        amount is positive
+        sender.id != receiver.id
+        sender is Available
+        receiver is Available
+        sender satisfies SameCurrency(receiver)
+        sender satisfies SufficientFunds(amount)
+        sender satisfies WithinDailyLimit(amount)
+    success
+        sender.balance decreases by amount
+        receiver.balance increases by amount
+        sender.dailySpent increases by amount
+        receipt.amount = amount
+    guarantees
+        sender.balance remains non-negative
+        receiver.balance remains non-negative
+        sender.balance + receiver.balance remains unchanged
+        sender.id remains unchanged
+        receiver.id remains unchanged
+        sender.currency remains unchanged
+        receiver.currency remains unchanged
+        sender.dailyLimit remains unchanged
+        receiver.dailyLimit remains unchanged
+        receiver.dailySpent remains unchanged
+        sender.active remains unchanged
+        receiver.active remains unchanged
+    effects
+        none

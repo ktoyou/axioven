@@ -1,0 +1,25 @@
+concept Available
+    applies to Account
+    means
+        active
+
+concept SameCurrency
+    applies to Account
+    input
+        other: Account
+    means
+        currency = other.currency
+
+concept SufficientFunds
+    applies to Account
+    input
+        amount: Int
+    means
+        balance >= amount
+
+concept WithinDailyLimit
+    applies to Account
+    input
+        amount: Int
+    means
+        amount must not exceed dailyLimit - dailySpent

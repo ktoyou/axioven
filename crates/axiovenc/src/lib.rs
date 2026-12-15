@@ -10,6 +10,7 @@ mod sema;
 mod tree;
 pub use ir::Program;
 mod binding;
+mod declarative;
 mod effects;
 pub use effects::check;
 mod runtime;

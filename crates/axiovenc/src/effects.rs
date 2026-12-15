@@ -17,7 +17,7 @@ fn calls<'a>(e: &'a Expr<Ty>, out: &mut Calls<'a>) {
             calls(a, out);
             calls(b, out)
         }
-        Node::Unary(_, a) => calls(a, out),
+        Node::Unary(_, a) | Node::Field(a, _) => calls(a, out),
         _ => (),
     }
 }
@@ -50,6 +50,45 @@ pub fn check(files: &Sources) -> Result<Program> {
             reverse.entry(target).or_default().push(name)
         }
         edges.insert(name, direct);
+    }
+    // A concept is a definition, so any recursive dependency is invalid,
+    // including an unused one. Topologically remove leaves without recursion.
+    let mut dependencies: BTreeMap<&str, usize> = edges
+        .iter()
+        .filter(|(name, _)| name.starts_with('@'))
+        .map(|(name, calls)| (name.as_str(), calls.len()))
+        .collect();
+    let mut leaves: Vec<_> = dependencies
+        .iter()
+        .filter(|(_, count)| **count == 0)
+        .map(|(name, _)| *name)
+        .collect();
+    while let Some(done) = leaves.pop() {
+        if let Some(parents) = reverse.get(done) {
+            for parent in parents {
+                if let Some(count) = dependencies.get_mut(parent) {
+                    *count -= 1;
+                    if *count == 0 {
+                        leaves.push(*parent)
+                    }
+                }
+            }
+        }
+    }
+    for (name, count) in dependencies {
+        if count > 0
+            && let Some(f) = functions.get(name)
+        {
+            return Err(error(
+                "E2011",
+                "resolution",
+                f.sig.span,
+                format!(
+                    "Concept {} depends on a cycle",
+                    name.trim_start_matches('@')
+                ),
+            ));
+        }
     }
     // Visit each reachable caller once, even inside recursive components.
     let mut writes = BTreeSet::new();

@@ -30,6 +30,9 @@ impl Sources {
             .enumerate()
             .map(|(i, f)| (SourceId(i), f.path.as_str(), f.text.as_str()))
     }
+    pub(crate) fn snippet(&self, s: Span) -> Option<&str> {
+        self.0.get(s.file.0)?.text.get(s.start..s.end)
+    }
     pub(crate) fn location(&self, s: Span) -> Value {
         let Some(f) = self.0.get(s.file.0) else {
             return Value::Null;
@@ -89,6 +92,7 @@ impl Diagnostic {
             "schemaVersion": 1, "code": self.code, "phase": self.phase,
             "severity": "error", "message": self.message,
             "location": s.location(self.span),
+            "condition": if self.details.get("evidence").is_some(){s.snippet(self.span)}else{None},
             "related": self.related.iter().map(|r| s.location(*r)).collect::<Vec<_>>(),
             "symbol": self.symbol, "details": self.details, "help": self.help
         })
