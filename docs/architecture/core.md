@@ -73,3 +73,7 @@ The [ahead-of-time backend](../adr/0022.md) emits one function per reachable rou
 ## Foreign calls
 
 Module collection records the publicly selectable specifications before qualification consumes file headers. Binding retains that set on the checked module. The [C backend](../adr/0023.md) checks visibility and the signature before lowering the selected entry. A library receives scalar arguments by value, validates Bool inputs, and maps the first fault to a status with source coordinates. The C header includes the file map. Independent invocations own all frames and error data. Source programs cannot import foreign symbols.
+
+## Developer tools
+
+The CLI loads [local packages](../adr/0026.md) and submits source text with ownership metadata to the compiler. [Editor snapshots](../adr/0024.md) overlay open documents without changing disk files. The [formatter](../adr/0025.md) checks both snapshots before publishing edits. A [public index](../adr/0027.md) connects documentation and document symbols to qualified declarations. The [debug adapter](../adr/0028.md) blocks a live interpreter at selected source sites. The [VS Code client](../adr/0029.md) uses the same executable for both protocols. Opening a document only starts the language service.

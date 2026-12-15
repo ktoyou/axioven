@@ -1,0 +1,8 @@
+test/**
+.vscode/**
+**/*.map
+**/*.ts
+**/.github/**
+**/test/**
+**/tests/**
+package-lock.json

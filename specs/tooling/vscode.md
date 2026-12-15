@@ -1,0 +1,5 @@
+# TOOL-CODE-007 · VS Code integration · 0.7 · Draft
+
+Provide an installable local extension for .axv and .spec.axv files. Recognize implementation and specification keywords, comments, strings and delimiters. Start the language client in trusted, local file workspaces. Use axioven on PATH by default or an absolute executable from user settings. Never take the executable from project files. Use the same binary for the language server and explicit debug launches. Never launch an application when a source file opens.
+
+Use LSP diagnostics, document formatting and navigation on unsaved files. Register a debugger for the saved project with breakpoints in implementations and contracts. Stop the client on deactivation. Provide setup instructions and a local development test. Exercise an actual extension host with a separate user profile, validate diagnostics and recovery, formatting and symbol positions, then debug the bank from the editor. Package a VSIX without bundling the compiler, test workspaces or personal settings. Do not publish it to the Marketplace.

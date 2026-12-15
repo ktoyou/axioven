@@ -1,4 +1,12 @@
-# Axioven 0.7.0-dev · Source debugging
+# Axioven 0.7.0-dev · Developer Experience
+
+The [source debugger](https://github.com/ktoyou/axioven/actions/runs/49646194058) passed Core CI. The VS Code extension now connects both protocols to one user-selected CLI in a trusted local workspace. In isolated VS Code 1.143.1 profiles, both the development extension and the packaged VSIX with the release CLI found withdraw, reported and cleared E1001 in an unsaved document, applied formatting and stopped at line 6 of the specification. Locals showed result 80 before continuing printed 80. The VSIX contains the client and its dependencies. The CLI is installed separately.
+
+Local checks passed for formatting, Clippy, workspace and release builds, 112 ordinary Rust tests, all 149 Rust tests with each of Z3 5.5.0 and 4.13.3, and 15 Node tests. All ten projects passed the formatting gate. The release CLI generated repeatable public references for 50 declarations. All 133 listed requirement IDs matched the conditions and source locations in the offline reports. The native and WASI commands printed 80 for bank and packages. Both targets rejected the other eight projects with E6001 and left no executable.
+
+The two solver versions agreed on six proven projects, two unknowns (protected and transfer) and two violations (credit overflow in foundations and payments). The editor leaves those results unchanged. Package resolution is local and debugging uses the interpreter. Next, specify the boundary between pure request handling and host effects for 0.8, then exercise a bank handler in memory.
+
+## Historical Source debugging
 
 The [public reference](https://github.com/ktoyou/axioven/actions/runs/49645169611) passed Core CI. The live interpreter now exposes selected statement and predicate locations to a stdio debug adapter. Four interactive tests stepped into withdraw, checked both frames, inspected result 80 at a postcondition and returned to main before any output. A faulty credit matched the original interpreter diagnostic. A protected request was summarized without its payload. Disconnecting prevented the pending print. Invalid source failed launch.
 

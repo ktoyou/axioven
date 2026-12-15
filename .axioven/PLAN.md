@@ -99,3 +99,12 @@ Keep public signatures during qualification. Join declaration locations with the
 
 ### Source debugging
 Expose live interpreter stops for executable statements and contract clauses. Verify breakpoints, stepping, stack positions, output, redaction and termination over the framed adapter before wiring up the editor.
+
+### VS Code and final audit
+Connect the language client and debug adapter in a trusted local editor. Exercise an isolated VS Code host and package a VSIX. Recheck all ten projects, both solvers, both standalone build targets, all protocol tests, local links and remote CI.
+
+## 0.8 Application Framework · next iteration
+1. Define the boundary between pure request handling and host capabilities. Specify external failure, resource lifetime, cancellation, child-task completion and permitted effects before adding asynchronous runtime code.
+2. Start with a library for checked serialization of immutable request and response data. Separate malformed input, rejected business operations and runtime faults. Exercise overflow, exact decimals and protected fields.
+3. Build an in-memory bank handler against the existing contracts. Require deterministic tests with no network or database. Keep transport dependencies outside the domain package.
+4. Evaluate a host HTTP adapter only after the pure handler and its capability rules pass. Record which properties rely on external systems and keep verification evidence scoped to the checked program.

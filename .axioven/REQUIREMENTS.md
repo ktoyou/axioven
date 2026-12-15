@@ -25,13 +25,9 @@
 - [COMP-NATIVE-001](../specs/compiler/native.md) and [RUNTIME-ABI-003](../specs/runtime/abi.md) → standalone commands, execution order and traps
 - [TOOL-CLI-001](../specs/tooling/cli.md) and [ADR-0022](../docs/adr/0022.md) → command artifacts, publication, missing backend and cross-target diagnostics
 - [RUNTIME-FFI-004](../specs/runtime/ffi.md) and [RUNTIME-CONC-005](../specs/runtime/concurrency.md) → foreign scalar exports, [C ABI](../docs/adr/0023.md), visibility and concurrent invocation isolation
-
 - [TOOL-EDITOR-002](../specs/tooling/editor.md) → versioned project overlays, UTF-16 mapping, protocol lifecycle, CLI parity and recovery
-
 - [TOOL-FMT-003](../specs/tooling/format.md) → lexical preservation, checked candidate project, idempotence, staged writes and LSP formatting
-
 - [TOOL-PKG-004](../specs/tooling/packages.md) → local add, remove, graph resolution, direct import rules and library overlays
-
 - [TOOL-DOC-005](../specs/tooling/documentation.md) → public declaration index, reference output, source navigation and redaction
-
 - [TOOL-DEBUG-006](../specs/tooling/debug.md) → live interpreter stops, client stepping, redacted scopes, output and first faults
+- [TOOL-CODE-007](../specs/tooling/vscode.md) → local extension activation, language features, debug launch and VSIX packaging

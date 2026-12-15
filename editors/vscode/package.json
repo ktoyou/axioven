@@ -1,0 +1,113 @@
+{
+  "name": "axioven",
+  "displayName": "Axioven",
+  "description": "Check and format Axioven sources and step through live contracts.",
+  "version": "0.7.0",
+  "publisher": "ktoyou",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ktoyou/axioven.git",
+    "directory": "editors/vscode"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Debuggers",
+    "Formatters"
+  ],
+  "main": "./extension.cjs",
+  "activationEvents": [
+    "onLanguage:axioven",
+    "onDebugResolve:axioven"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    },
+    "virtualWorkspaces": {
+      "supported": false
+    }
+  },
+  "contributes": {
+    "languages": [
+      {
+        "id": "axioven",
+        "aliases": [
+          "Axioven",
+          "axioven"
+        ],
+        "extensions": [
+          ".axv",
+          ".spec.axv"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "axioven",
+        "scopeName": "source.axioven",
+        "path": "./syntax.json"
+      }
+    ],
+    "configuration": {
+      "title": "Axioven",
+      "properties": {
+        "axioven.executablePath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "Absolute path to the Axioven CLI. Leave empty to resolve axioven on PATH. Reload the window after changing this setting."
+        }
+      }
+    },
+    "breakpoints": [
+      {
+        "language": "axioven"
+      }
+    ],
+    "debuggers": [
+      {
+        "type": "axioven",
+        "label": "Axioven",
+        "languages": [
+          "axioven"
+        ],
+        "configurationAttributes": {
+          "launch": {
+            "required": [
+              "project"
+            ],
+            "properties": {
+              "project": {
+                "type": "string",
+                "description": "Project folder containing axioven.toml.",
+                "default": "${workspaceFolder}"
+              },
+              "stopOnEntry": {
+                "type": "boolean",
+                "default": true,
+                "description": "Stop before the first statement or contract."
+              }
+            }
+          }
+        },
+        "initialConfigurations": [
+          {
+            "type": "axioven",
+            "request": "launch",
+            "name": "Debug project",
+            "project": "${workspaceFolder}",
+            "stopOnEntry": true
+          }
+        ]
+      }
+    ]
+  },
+  "dependencies": {
+    "vscode-languageclient": "9.0.1"
+  }
+}

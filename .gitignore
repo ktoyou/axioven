@@ -1,2 +1,4 @@
 /target/
 **/target/axioven/
+/editors/vscode/node_modules/
+/editors/vscode/*.vsix

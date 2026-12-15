@@ -28,6 +28,8 @@ Exit 0 means the command succeeded. Exit 1 covers diagnostics, verified violatio
 
 ## Editor diagnostics
 
+The [local VS Code extension](../../editors/vscode/README.md) uses the user-level axioven.executablePath setting or searches PATH. In a trusted local project it starts the language client on activation. Debugging requires an explicit launch. See [the editor integration requirements](../../specs/tooling/vscode.md).
+
 Configure an LSP client to launch `axioven lsp` for .axv files under a workspace containing one or more projects. The server uses the nearest marker within a workspace folder. It checks all project files on each change and publishes the first error. Closing a document restores its disk version. Open documents may include new files. Save and watched-file notifications refresh disk state. The [editor protocol](../../specs/tooling/editor.md) describes limits, transport and coordinate conversion. No verification or application runs occur during editing.
 
 ## Public reference

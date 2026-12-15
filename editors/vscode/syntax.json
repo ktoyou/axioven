@@ -1,0 +1,60 @@
+{
+  "name": "Axioven",
+  "scopeName": "source.axioven",
+  "patterns": [
+    {
+      "name": "comment.line.double-slash.axioven",
+      "match": "//.*$"
+    },
+    {
+      "name": "string.quoted.double.axioven",
+      "begin": "\"",
+      "end": "\"|$",
+      "patterns": [
+        {
+          "name": "constant.character.escape.axioven",
+          "match": "\\\\[\"\\\\nrt]"
+        }
+      ]
+    },
+    {
+      "match": "\\b(fn|implement|spec|entity|concept|enum|lifecycle|architecture|struct|value)\\s+(?!fn\\b)([A-Za-z_][A-Za-z_0-9]*)",
+      "captures": {
+        "1": {
+          "name": "storage.type.axioven"
+        },
+        "2": {
+          "name": "entity.name.type.axioven"
+        }
+      }
+    },
+    {
+      "name": "keyword.control.axioven",
+      "match": "\\b(if|else|match|return|for|in|let|at|pub|module|import|implement|spec|fn)\\b"
+    },
+    {
+      "name": "keyword.other.contract.axioven",
+      "match": "\\b(requires|ensures|effects|grant|examples|case|given|expect|input|output|rules|success|guarantees|reject|failure|fields|invariant|invariants|constraints|means|applies to|based on|layer|dependencies|composition root|states|terminal|initial|transitions|must not exceed|non-negative|is|satisfies|remains|decreases by|increases by)\\b"
+    },
+    {
+      "name": "support.type.axioven",
+      "match": "\\b(Int|Decimal|Bool|String|Unit|List|Option|Result|Secret|ConsoleWriter)\\b"
+    },
+    {
+      "name": "constant.language.axioven",
+      "match": "\\b(true|false|none|result)\\b"
+    },
+    {
+      "name": "constant.numeric.axioven",
+      "match": "\\b[0-9]+(?:\\.[0-9]+)?\\b"
+    },
+    {
+      "name": "entity.name.function.axioven",
+      "match": "\\b[A-Za-z_][A-Za-z0-9_]*(?=\\s*\\()"
+    },
+    {
+      "name": "keyword.operator.axioven",
+      "match": "->|=>|&&|\\|\\||[=!<>]=?|[-+*/%]"
+    }
+  ]
+}
