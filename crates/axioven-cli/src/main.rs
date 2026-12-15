@@ -1,5 +1,6 @@
 //! Project discovery, command dispatch and diagnostic presentation.
 #![forbid(unsafe_code)]
+mod build;
 use axiovenc::{Sources, check};
 use serde_json::{Value, json};
 use std::{
@@ -9,7 +10,7 @@ use std::{
     process::ExitCode,
 };
 
-const USAGE: &str = "axioven --version | new NAME | check [--format json] | run [--engine ir] | test [--format json] | verify [--solver z3] [--strict] [--format json]";
+const USAGE: &str = "axioven --version | new NAME | check [--format json] | build [--target native|wasm] [--output FILE] [--format json] | run [--engine ir] | test [--format json] | verify [--solver z3] [--strict] [--format json]";
 fn issue(message: impl ToString) -> Value {
     json!({"schemaVersion":1,"code":"E0001","phase":"project","severity":"error","message":message.to_string(),"location":null,"related":[],"details":{}})
 }
@@ -137,6 +138,20 @@ fn dispatch(args: &[String], json: bool) -> Result<bool, Value> {
         }
         ("--help", []) => writeln!(out, "{USAGE}").map_err(issue)?,
         ("new", [name]) => create(name).map_err(issue)?,
+        ("build", _) => {
+            let report = build::build(rest)?;
+            if json {
+                writeln!(out, "{report}")
+            } else {
+                writeln!(
+                    out,
+                    "Built {} {}",
+                    string(&report["target"]),
+                    string(&report["artifact"])
+                )
+            }
+            .map_err(issue)?
+        }
         ("check" | "verify" | "run" | "test", _) => {
             let mut strict = false;
             let mut ir = false;

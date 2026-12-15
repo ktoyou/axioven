@@ -24,3 +24,6 @@ Under [COMP-VERIFY-004](../compiler/verification.md), the solver report adds tra
 
 ## 0.5 proposed extension
 Check and verify expose optional [architecture](../language/architecture.md) and [protected value](../language/secrets.md) evidence. The [console grant](../language/capabilities.md) extends the entry point with one host-provided ConsoleWriter. Projects without that grant retain the parameterless entry. The additional static evidence leaves solver counts unchanged.
+
+## 0.6 proposed extension
+The build command accepts --target native or --target wasm, a single --output file and --format json. The default is native. Managed outputs under target/axioven are replaceable on success. Explicit output paths must be new files. Successful JSON reports the target, artifact and Built status. Reject duplicate flags and unsupported combinations. Run supports --engine ir for comparison with the default interpreter. See [COMP-NATIVE-001](../compiler/native.md).

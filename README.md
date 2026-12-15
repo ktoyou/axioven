@@ -5,7 +5,7 @@ A general-purpose, specification-first programming language designed for human-g
 
 The owner defines the contract. Humans or agents supply implementations. The compiler checks signatures, types and effects. The interpreter checks predicates on executed calls. An optional solver checks scalar contracts, numeric refinements, immutable records and calls on supported paths.
 
-## Axioven 0.6.0-dev · Executable IR
+## Axioven 0.6.0-dev · Standalone commands
 
 The [scalar instruction set](specs/compiler/executable-ir.md) makes evaluation order, runtime guards and early exits explicit. Compare the original bank withdrawal through the default interpreter and the lowered instructions.
 
@@ -17,6 +17,18 @@ cd examples/bank
 ```
 
 Both print `80`. Replacing subtraction with addition violates the same postcondition in both engines. Lowering rejects unsupported reachable operations with E6001. The default interpreter still covers the full implemented language.
+
+From the same bank directory, build a host executable and a WASI Preview 1 command.
+
+```sh
+../../target/debug/axioven build
+./target/axioven/app
+rustup target add wasm32-wasip1
+../../target/debug/axioven build --target wasm
+node --no-warnings ../../tools/run-wasm.mjs target/axioven/app.wasm
+```
+
+Both standalone commands print `80`. The [backend](docs/adr/0022.md) uses rustc at build time. The native command can run without the project, compiler or solver. The WebAssembly command needs a WASI host. The included launcher uses Node 22 or later. [Build options](docs/reference/cli.md#building-a-command) describe output paths and error handling. Runtime checks remain active regardless of solver results.
 
 ## Checking project architecture
 

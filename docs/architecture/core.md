@@ -65,3 +65,7 @@ The optional root grant selects the print signature for the whole project. Bindi
 ## Executable IR v1
 
 The compiler lowers checked functions into a closed graph of structured instructions. Slot numbers replace lexical names. A function's arguments occupy the first slots and the next slot receives its return value. Branches contain their own instructions, so an untaken expression cannot trap. Each function has a separate block for postconditions. A return leaves the body and enters this block exactly once. Checked arithmetic, depth limits, numeric constraints and source sites are explicit. The reference runner executes these instructions independently of the typed tree. See [ADR 0021](../adr/0021.md) and the [memory model](../../specs/runtime/memory.md).
+
+## Command generation
+
+The [ahead-of-time backend](../adr/0022.md) emits one function per reachable routine. A labelled block gives every early return a common checked exit. The IR runner and generated code share scalar primitives. Commands retain immutable data, source coordinates, names and the snippets needed for runtime diagnostics. The CLI compiles in a private staging directory, publishes a completed file and removes intermediate source. The build toolchain and output directory are trusted. Generated commands use no unsafe code.

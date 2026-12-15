@@ -1,4 +1,5 @@
 //! Executable IR v1. Only a checked Program can produce these instructions.
+mod emit;
 mod lower;
 mod run;
 mod scalar;

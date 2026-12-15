@@ -46,10 +46,8 @@ impl Sources {
         }
         Some(text)
     }
-    pub(crate) fn location(&self, s: Span) -> Value {
-        let Some(f) = self.0.get(s.file.0) else {
-            return Value::Null;
-        };
+    pub(crate) fn coordinates(&self, s: Span) -> Option<(&str, usize, usize)> {
+        let f = self.0.get(s.file.0)?;
         let line = f.lines.partition_point(|&start| start <= s.start);
         let start = f
             .lines
@@ -62,8 +60,14 @@ impl Sources {
             .unwrap_or_default()
             .chars()
             .count();
+        Some((&f.path, line, column))
+    }
+    pub(crate) fn location(&self, s: Span) -> Value {
+        let Some((file, line, column)) = self.coordinates(s) else {
+            return Value::Null;
+        };
         json!({
-            "file": f.path, "line": line, "column": column,
+            "file": file, "line": line, "column": column,
             "start": s.start, "end": s.end
         })
     }

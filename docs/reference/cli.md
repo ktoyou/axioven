@@ -8,12 +8,22 @@ Run from the directory containing axioven.toml. The file is a marker. Its values
 | axioven check | Analyze a library or executable without running it |
 | axioven run | Check then invoke a Unit main, supplying a ConsoleWriter only when explicitly granted |
 | axioven run --engine ir | Check the whole project, lower the entry graph and execute scalar instructions |
+| axioven build | Check and compile the entry graph into a host command |
+| axioven build --target wasm | Build a standalone WASI Preview 1 command |
 | axioven test | Type check the whole project, then execute each declared case without invoking main. Exit 1 for an empty suite or any failure |
 | axioven verify | Check then report available evidence without executing main |
 | axioven verify --solver z3 | Check supported contracts, replay candidate counterexamples and fail on confirmed violations. Combine with --strict and --format json |
 | axioven verify --strict | Fail when any runtime obligation, including value constraints, guards and failure conditions, lacks formal proof. Zero obligations pass vacuously |
 
-Exit 0 means the command succeeded. Exit 1 covers diagnostics, verified violations and unsatisfied strict mode. Human diagnostics use stderr. Add `--format json` to check, test or verify for a single JSON object on stdout, including on failure. Static failure returns the first diagnostic. Strict proof failure returns the report with strictFailed set.
+Exit 0 means the command succeeded. Exit 1 covers diagnostics, verified violations and unsatisfied strict mode. Human diagnostics use stderr. Add `--format json` to build, check, test or verify for a single JSON object on stdout, including on failure. Static failure returns the first diagnostic. Strict proof failure returns the report with strictFailed set.
+
+## Building a command
+
+Use stable rustc and a host linker on PATH. The default target is native. WebAssembly also needs `rustup target add wasm32-wasip1`. Build checks the entire project, then compiles only functions reachable from main. It never runs the application, examples or solver. See the [supported instructions](../../specs/compiler/executable-ir.md).
+
+The managed output paths are `target/axioven/app` and `target/axioven/app.wasm`. A successful rebuild replaces that target. Pass `--output FILE` for a new filename in an existing directory on a filesystem supporting hard links. Existing explicit paths, source files and project markers are reserved. Build failures leave previous outputs in place. JSON success includes schemaVersion 1, status Built, target and artifact.
+
+Run the host file directly. Run a WASI module with the [Node launcher](../../tools/run-wasm.mjs) or another WASI Preview 1 host. Commands retain relative source locations and relevant predicates in their diagnostics. Normal completion exits 0. A fault preserves earlier output, writes the first diagnostic to stderr and exits 1. Building and running a command do not establish formal proof.
 
 ## Diagnostic codes
 | Code | Meaning |
@@ -49,6 +59,7 @@ Exit 0 means the command succeeded. Exit 1 covers diagnostics, verified violatio
 | R4301 | False loop invariant at a reached cursor position |
 | T5001–T5002 | Unexpected outcome or false expectation |
 | E6001 | Unsupported executable entry, type, expression, call or frame size |
+| E6002 | Toolchain, linking or artifact publication failure |
 
 ## Evidence
 The check result StaticChecked covers binding, types and effects. RuntimeEnforced describes an installed guard. Tested records a passing example. Formal status defaults to Unknown. With Z3, Proven applies to the reported scope. Violated records a reproduced failure of the obligation, including arithmetic traps. Categories can coexist and have no numerical order. Predicate IDs use a symbol and one-based source ordinal. Reordering predicates changes these IDs.

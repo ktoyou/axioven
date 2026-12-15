@@ -1,3 +1,5 @@
+#[path = "cli/artifacts.rs"]
+mod artifacts;
 use serde_json::Value;
 use std::{
     fs,

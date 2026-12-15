@@ -1,4 +1,10 @@
-# Axioven 0.6.0-dev · Executable scalar IR
+# Axioven 0.6.0-dev · Native and WebAssembly commands
+
+The [scalar IR](https://github.com/ktoyou/axioven/commit/9508df1f09bb08e4c74b24967da5c5fa75af0e29) passed [Core CI](https://github.com/ktoyou/axioven/actions/runs/49635556415). The original bank now builds to a Mach-O arm64 executable on this host and a WASI Preview 1 module. Both printed 80. Seven scenarios per target matched interpreter stdout, stderr and exit status in an empty working directory. They covered two bank failures, short circuit and overflow, recursion, refined Decimal constraints and an explicit writer. Separate tests exercised publication, invalid options, a redirected target directory, unsupported source and a missing backend.
+
+Local formatting, Clippy, build and 93 ordinary tests passed. All 130 tests passed with Z3 5.5.0 and 4.13.3, the wasm32-wasip1 target and Node 24.14.1. The [backend](../docs/adr/0022.md) depends on rustc at build time. The next step is a checked C entry and an independent concurrent client.
+
+## Historical executable scalar IR
 
 The [console capability](https://github.com/ktoyou/axioven/commit/7968f8df3e6ed44d8d5932b057b0eb4761a2b90c) passed [Core CI](https://github.com/ktoyou/axioven/actions/runs/49628627214). Both engines print 80 for the original bank. Eight new differential tests check output and complete diagnostics, including nested contracts, invalid credits, bad inputs, early returns, shadowing, arithmetic faults, short circuit, refined values, recursion and explicit console authority. The batch project fails lowering with E6001 at its list expression.
 

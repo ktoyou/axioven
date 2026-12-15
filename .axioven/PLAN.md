@@ -76,5 +76,6 @@ Specify checked integer semantics and translation of straight-line preconditions
 2. Before selecting a backend, specify ownership, stack and heap limits, runtime calls, trap reporting and the ABI boundary. Leave unsupported constructs explicit.
 3. Use differential tests against the interpreter for the original withdrawal, bad credits, invalid inputs, overflow and unreachable traps. Require matching return values and first-fault locations.
 4. Evaluate backend candidates against those tests, portability and maintenance costs. Record the choice in an ADR before adding dependencies.
+   The host and WASI probes selected [rustc](../docs/adr/0022.md) for ahead-of-time generation.
 5. Generate and run independent native and WebAssembly commands. Check diagnostics, output publication and rejection of unsupported code.
 6. Publish an explicit scalar foreign entry and run a C client, including repeated calls after traps and concurrent callers. Check all gates on both solvers and GitHub.
