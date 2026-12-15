@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "axioven-cli"
-version = "0.5.0-dev"
+version = "0.6.0-dev"
 dependencies = [
  "axiovenc",
  "serde_json",
@@ -12,7 +12,7 @@ dependencies = [
 
 [[package]]
 name = "axiovenc"
-version = "0.5.0-dev"
+version = "0.6.0-dev"
 dependencies = [
  "serde_json",
 ]

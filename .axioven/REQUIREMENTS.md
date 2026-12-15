@@ -21,3 +21,6 @@
 - [LANG-ARCH-001](../specs/language/architecture.md) → closed layer membership, transitive imports, effect ceilings and root bindings
 - [LANG-SECRET-002](../specs/language/secrets.md) → opaque values, guarded observations and generic calling contexts
 - [LANG-CAP-003](../specs/language/capabilities.md) → console grant, entry signature, delegation and runtime enforcement
+- [COMP-IR-001](../specs/compiler/executable-ir.md) and [RUNTIME-MEM-002](../specs/runtime/memory.md) → scalar lowering, frame limits and differential execution
+- [COMP-NATIVE-001](../specs/compiler/native.md) and [RUNTIME-ABI-003](../specs/runtime/abi.md) → standalone commands, execution order and traps
+- [RUNTIME-FFI-004](../specs/runtime/ffi.md) and [RUNTIME-CONC-005](../specs/runtime/concurrency.md) → foreign scalar exports and invocation isolation

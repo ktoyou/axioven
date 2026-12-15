@@ -5,7 +5,20 @@ A general-purpose, specification-first programming language designed for human-g
 
 The owner defines the contract. Humans or agents supply implementations. The compiler checks signatures, types and effects. The interpreter checks predicates on executed calls. An optional solver checks scalar contracts, numeric refinements, immutable records and calls on supported paths.
 
-## Axioven 0.5.0-dev · Checking project architecture
+## Axioven 0.6.0-dev · Executable IR
+
+The [scalar instruction set](specs/compiler/executable-ir.md) makes evaluation order, runtime guards and early exits explicit. Compare the original bank withdrawal through the default interpreter and the lowered instructions.
+
+```sh
+cargo build --workspace
+cd examples/bank
+../../target/debug/axioven run
+../../target/debug/axioven run --engine ir
+```
+
+Both print `80`. Replacing subtraction with addition violates the same postcondition in both engines. Lowering rejects unsupported reachable operations with E6001. The default interpreter still covers the full implemented language.
+
+## Checking project architecture
 
 The [banking policy](examples/verified/specs/architecture.spec.axv) groups five modules into layers. Only the application can write to the console. It selects the ledger as the provider of both operations. The contracts depend on the domain alone.
 

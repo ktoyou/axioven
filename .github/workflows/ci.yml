@@ -12,6 +12,7 @@ jobs:
       - run: cargo test --workspace
       - run: cargo build --workspace
       - run: cd examples/bank && test "$(../../target/debug/axioven run)" = 80
+      - run: cd examples/bank && test "$(../../target/debug/axioven run --engine ir)" = 80
       - run: cd examples/payments && ../../target/debug/axioven test
       - run: cd examples/foundations && ../../target/debug/axioven test
       - run: cd examples/protected && ../../target/debug/axioven test && test "$(../../target/debug/axioven run)" = 42

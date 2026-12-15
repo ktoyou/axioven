@@ -1,4 +1,12 @@
-# Axioven 0.5.0-dev · Explicit console authority
+# Axioven 0.6.0-dev · Executable scalar IR
+
+The [console capability](https://github.com/ktoyou/axioven/commit/7968f8df3e6ed44d8d5932b057b0eb4761a2b90c) passed [Core CI](https://github.com/ktoyou/axioven/actions/runs/49628627214). Both engines print 80 for the original bank. Eight new differential tests check output and complete diagnostics, including nested contracts, invalid credits, bad inputs, early returns, shadowing, arithmetic faults, short circuit, refined values, recursion and explicit console authority. The batch project fails lowering with E6001 at its list expression.
+
+Local formatting, Clippy, build and 89 ordinary tests passed. All 125 tests passed on Z3 5.5.0 and 4.13.3. The typed-tree interpreter remains the default. The [IR limits](../specs/compiler/executable-ir.md) include aggregate data and rejection outcomes. No standalone Axioven artifact is claimed at this stage.
+
+Local target probes built and ran a host command and a WASI command with rustc. Apple Clang compiled a native LLVM IR probe and reported no target for wasm32-wasip1. Next, record the backend decision and test generated artifacts independently of the source tree.
+
+## Historical explicit console authority
 
 The [protected-value change](https://github.com/ktoyou/axioven/commit/334ea55b53b3e565fb36ffd857fe6503c4e9c536) passed [Core CI](https://github.com/ktoyou/axioven/actions/runs/49627596304). With the optional [grant](../examples/protected/specs/architecture.spec.axv), the interpreter supplies one writer to main. The protected request forwards it to a generic display function in another module. The program still prints 42. A missing or forged writer fails before output. Console grants leave layer ceilings, purity, declared effects and E3101 in force. Existing projects keep their implicit stream.
 

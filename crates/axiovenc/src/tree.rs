@@ -1,3 +1,4 @@
+pub(crate) use crate::operator::Op;
 use crate::{Span, lexer::Token};
 #[derive(Debug, PartialEq, Eq)]
 pub enum Role {
@@ -69,21 +70,4 @@ pub enum Node<T> {
     Call(String, Vec<Expr<T>>),
     Unary(Op, Box<Expr<T>>),
     Binary(Op, Box<Expr<T>>, Box<Expr<T>>),
-}
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Op {
-    Add,
-    Sub,
-    Mul,
-    Div,
-    Rem,
-    Eq,
-    Ne,
-    Lt,
-    Le,
-    Gt,
-    Ge,
-    And,
-    Or,
-    Not,
 }

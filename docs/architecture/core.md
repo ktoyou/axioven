@@ -61,3 +61,7 @@ The compiler marks all Secret instantiations and propagates the mark through enc
 ## Console authority
 
 The optional root grant selects the print signature for the whole project. Binding checks the concrete entry signature. Only run supplies a ConsoleWriter. Values cannot cross runs, so a private interpreter variant represents authority over the single output stream attached to a machine. Each print checks the writer before formatting its second argument. Static analysis still checks call effects, layer permissions and observations of that payload. See [ADR 0020](../adr/0020.md).
+
+## Executable IR v1
+
+The compiler lowers checked functions into a closed graph of structured instructions. Slot numbers replace lexical names. A function's arguments occupy the first slots and the next slot receives its return value. Branches contain their own instructions, so an untaken expression cannot trap. Each function has a separate block for postconditions. A return leaves the body and enters this block exactly once. Checked arithmetic, depth limits, numeric constraints and source sites are explicit. The reference runner executes these instructions independently of the typed tree. See [ADR 0021](../adr/0021.md) and the [memory model](../../specs/runtime/memory.md).

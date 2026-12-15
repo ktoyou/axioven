@@ -1,4 +1,4 @@
-# CLI 0.5 · Draft
+# CLI 0.6 · Draft
 Run from the directory containing axioven.toml. The file is a marker. Its values are currently ignored. Discovery sorts UTF-8 paths recursively within specs then src. Put only .spec.axv declarations in specs and ordinary .axv sources in src. Symlinks within these trees are rejected. Directories do not introduce namespaces.
 
 | Command | Behavior |
@@ -7,6 +7,7 @@ Run from the directory containing axioven.toml. The file is a marker. Its values
 | axioven new NAME | Create a fresh directory, marker, specs and runnable main. Use ASCII letters, digits, hyphens and underscores |
 | axioven check | Analyze a library or executable without running it |
 | axioven run | Check then invoke a Unit main, supplying a ConsoleWriter only when explicitly granted |
+| axioven run --engine ir | Check the whole project, lower the entry graph and execute scalar instructions |
 | axioven test | Type check the whole project, then execute each declared case without invoking main. Exit 1 for an empty suite or any failure |
 | axioven verify | Check then report available evidence without executing main |
 | axioven verify --solver z3 | Check supported contracts, replay candidate counterexamples and fail on confirmed violations. Combine with --strict and --format json |
@@ -47,6 +48,7 @@ Exit 0 means the command succeeded. Exit 1 covers diagnostics, verified violatio
 | R4201 | Forbidden dynamic state transition |
 | R4301 | False loop invariant at a reached cursor position |
 | T5001–T5002 | Unexpected outcome or false expectation |
+| E6001 | Unsupported executable entry, type, expression, call or frame size |
 
 ## Evidence
 The check result StaticChecked covers binding, types and effects. RuntimeEnforced describes an installed guard. Tested records a passing example. Formal status defaults to Unknown. With Z3, Proven applies to the reported scope. Violated records a reproduced failure of the obligation, including arithmetic traps. Categories can coexist and have no numerical order. Predicate IDs use a symbol and one-based source ordinal. Reordering predicates changes these IDs.

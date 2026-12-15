@@ -59,13 +59,21 @@ fn cli() {
     let p = Project::new("cli");
     assert_eq!(
         p.command(&["--version"], true).stdout,
-        b"axioven 0.5.0-dev\n"
+        b"axioven 0.6.0-dev\n"
     );
     p.command(&["new", "bank"], false);
     assert_eq!(p.command(&["run"], true).stdout, b"Hello, Axioven!\n");
     p.command(&["verify", "--strict"], true);
     p.bank();
     assert_eq!(p.command(&["run"], true).stdout, b"80\n");
+    assert_eq!(p.command(&["run", "--engine", "ir"], true).stdout, b"80\n");
+    for args in [
+        vec!["run", "--engine", "unknown"],
+        vec!["run", "--engine", "ir", "--engine", "ir"],
+        vec!["check", "--engine", "ir"],
+    ] {
+        p.command(&args, false);
+    }
     assert_eq!(
         p.json(&["check", "--format", "json"], true)["status"],
         "StaticChecked"

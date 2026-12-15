@@ -9,7 +9,7 @@ use std::{
     process::ExitCode,
 };
 
-const USAGE: &str = "axioven --version | new NAME | check [--format json] | run | test [--format json] | verify [--solver z3] [--strict] [--format json]";
+const USAGE: &str = "axioven --version | new NAME | check [--format json] | run [--engine ir] | test [--format json] | verify [--solver z3] [--strict] [--format json]";
 fn issue(message: impl ToString) -> Value {
     json!({"schemaVersion":1,"code":"E0001","phase":"project","severity":"error","message":message.to_string(),"location":null,"related":[],"details":{}})
 }
@@ -139,11 +139,15 @@ fn dispatch(args: &[String], json: bool) -> Result<bool, Value> {
         ("new", [name]) => create(name).map_err(issue)?,
         ("check" | "verify" | "run" | "test", _) => {
             let mut strict = false;
+            let mut ir = false;
             let mut z3 = false;
             let mut format = false;
             let mut it = rest.iter();
             while let Some(flag) = it.next() {
                 match flag.as_str() {
+                    "--engine" if cmd == "run" && !ir && it.next().is_some_and(|s| s == "ir") => {
+                        ir = true
+                    }
                     "--format"
                         if !format && cmd != "run" && it.next().is_some_and(|s| s == "json") =>
                     {
@@ -189,7 +193,12 @@ fn dispatch(args: &[String], json: bool) -> Result<bool, Value> {
                 }
                 return Ok(report["failed"] == 0 && report["total"] != 0);
             } else if cmd == "run" {
-                p.run(&mut out).map_err(|e| e.json(&sources))?
+                if ir {
+                    p.executable().and_then(|code| code.run(&mut out))
+                } else {
+                    p.run(&mut out)
+                }
+                .map_err(|e| e.json(&sources))?
             } else if cmd == "check" {
                 let architecture = p.architecture(&sources);
                 if json {
