@@ -1,0 +1,31 @@
+module app
+import bank.domain.Account
+import bank.domain.Money
+import bank.api.Withdraw
+
+fn tryWithdraw(account: Account, amount: Money) -> Account {
+    let available = account.balance - account.reserve;
+    if amount == 0 || amount > available {
+        return account;
+    }
+    return Withdraw(account, amount);
+}
+
+fn main() -> Unit effects [Console.Write] {
+    let account = Account(1, Money(100.50), Money(10.00));
+    let paid = tryWithdraw(account, Money(20.25));
+    print(paid.balance);
+    let declined = tryWithdraw(paid, Money(80.25));
+    print(declined.balance);
+
+    let limit = Money(9223372036854.77);
+    let receiver = Account(2, Money(5.00), Money(0.00));
+    let receipt = tryTransfer(paid, receiver, Money(0.25), limit);
+    print(receipt.sender.balance);
+    print(receipt.receiver.balance);
+
+    let full = Account(3, limit, Money(0.00));
+    let blocked = tryTransfer(receipt.sender, full, Money(0.01), limit);
+    print(blocked.sender.balance);
+    print(blocked.receiver.balance);
+}

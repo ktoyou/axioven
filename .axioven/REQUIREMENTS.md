@@ -12,3 +12,4 @@
 - [LANG-OUTCOME-003](../specs/language/outcomes.md) → outcomes and CLI tests
 - [LANG-FOUND-004](../specs/language/foundations.md) → foundations integration tests
 - [COMP-VERIFY-001](../specs/compiler/verification.md) → solver and CLI verification tests
+- [COMP-VERIFY-002](../specs/compiler/verification.md) → symbolic callers, refinements and entity verification

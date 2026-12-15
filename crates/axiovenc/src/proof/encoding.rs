@@ -1,11 +1,14 @@
-//! A term has a mathematical value and a separate normal-evaluation condition.
-//! Invalid arithmetic can have an arbitrary SMT value, never a successful return.
+//! Lower expressions to mathematical values paired with a normal-execution guard.
+//! The live condition tracks which paths can reach a construction or call.
+mod data;
 use super::{Checked, Scalar};
 use crate::{
+    Program,
+    domain::Kind,
     ir::{Function, Ty},
     tree::{Expr, Node, Op, Stmt},
 };
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub(super) type Env = BTreeMap<String, String>;
 pub(super) struct Term {
@@ -23,13 +26,6 @@ impl Term {
         format!("(and {} {})", self.safe, self.value)
     }
 }
-fn sort(t: Ty) -> Checked<&'static str> {
-    match t {
-        Ty::Bool => Ok("Bool"),
-        Ty::Int => Ok("Int"),
-        _ => Err("Only Int and Bool are supported"),
-    }
-}
 fn range(x: &str) -> String {
     format!("(and (<= (- 9223372036854775808) {x}) (<= {x} 9223372036854775807))")
 }
@@ -41,35 +37,88 @@ pub(super) fn literal(x: Scalar) -> String {
     }
 }
 
-#[derive(Default)]
-pub(super) struct Encoding {
-    pub text: String,
-    next: usize,
+pub(super) struct Site {
+    pub live: String,
+    pub undefined: Option<String>,
+    pub args: Vec<String>,
 }
-impl Encoding {
-    pub fn inputs(&mut self, f: &Function) -> Checked<Env> {
-        if f.constructor
-            || f.sig.console
-            || !f.sig.generics.is_empty()
-            || !f.branches.rejects.is_empty()
-        {
-            return Err("Requires a pure monomorphic operation without rejection");
+
+pub(super) struct Encoding<'a> {
+    pub text: String,
+    pub params: Vec<(String, Ty)>,
+    program: &'a Program,
+    records: BTreeSet<usize>,
+    next: usize,
+    depth: usize,
+    frames: usize,
+    target: Option<&'a Expr<Ty>>,
+    captured: Option<Site>,
+}
+impl<'a> Encoding<'a> {
+    pub fn new(program: &'a Program) -> Self {
+        Self {
+            text: String::new(),
+            params: vec![],
+            program,
+            records: BTreeSet::new(),
+            next: 0,
+            depth: 0,
+            frames: 0,
+            target: None,
+            captured: None,
         }
-        sort(f.sig.output)?;
-        if f.sig.params.len() > 128 {
-            return Err("Parameter limit");
+    }
+
+    fn capture(&mut self, e: &Expr<Ty>, live: &str, safe: &str, args: Vec<String>) {
+        if self.depth == 0 && self.target.is_some_and(|target| std::ptr::eq(e, target)) {
+            self.captured = Some(Site {
+                live: format!("(and {live} {safe})"),
+                undefined: (safe != "true").then(|| format!("(and {live} (not {safe}))")),
+                args,
+            });
         }
-        let mut env = Env::new();
-        for (i, (n, t)) in f.sig.params.iter().enumerate() {
-            let name = format!("p{i}");
-            self.text
-                .push_str(&format!("(declare-const {name} {})\n", sort(*t)?));
-            if *t == Ty::Int {
-                self.text.push_str(&format!("(assert {})\n", range(&name)))
+    }
+
+    // Only the prefix up to the target contributes to this proof. A later
+    // unsupported expression cannot invalidate an already captured prefix.
+    pub fn site(&mut self, f: &Function, e: &'a Expr<Ty>) -> Checked<Site> {
+        let mut env = self.inputs(f)?;
+        self.target = Some(e);
+        let result = (|| -> Checked<()> {
+            let live = self.domain(f, &env, "true")?;
+            if !f.constructor {
+                let body = self.body(f, &env, &live)?;
+                env.insert("result".into(), body.value);
+                for (post, pred) in &f.contracts {
+                    if *post {
+                        self.expr(pred, &env, &body.safe)?;
+                    }
+                }
             }
-            env.insert(n.clone(), name);
+            Ok(())
+        })();
+        self.target = None;
+        self.captured
+            .take()
+            .ok_or_else(|| result.err().unwrap_or("Untranslated site"))
+    }
+
+    pub fn domain(&mut self, f: &Function, env: &Env, live: &str) -> Checked<String> {
+        let mut path = live.to_owned();
+        for (after, e) in &f.contracts {
+            if !after {
+                let pred = self.expr(e, env, &path)?;
+                path = self.bind(Ty::Bool, format!("(and {path} {})", pred.holds()))?;
+            }
         }
-        Ok(env)
+        for (_, e) in &f.branches.rejects {
+            let pred = self.expr(e, env, &path)?;
+            path = self.bind(
+                Ty::Bool,
+                format!("(and {path} {} (not {}))", pred.safe, pred.value),
+            )?;
+        }
+        Ok(path)
     }
 
     // Sharing prevents exponential text growth for chains like let b = a + a.
@@ -79,24 +128,131 @@ impl Encoding {
         }
         let n = format!("v{}", self.next);
         self.next += 1;
+        let sort = self.sort(t)?;
         self.text.push_str(&format!(
             "(declare-const {n} {})\n(assert (= {n} {expr}))\n",
-            sort(t)?
+            sort
         ));
         Ok(n)
     }
-    pub fn expr(&mut self, e: &Expr<Ty>, env: &Env) -> Checked<Term> {
+    fn call(
+        &mut self,
+        e: &Expr<Ty>,
+        n: &str,
+        args: &[Expr<Ty>],
+        env: &Env,
+        live: &str,
+    ) -> Checked<Term> {
+        let mut path = live.to_owned();
+        let mut values = vec![];
+        for arg in args {
+            let t = self.expr(arg, env, &path)?;
+            path = self.bind(Ty::Bool, format!("(and {path} {})", t.safe))?;
+            values.push(t.value);
+        }
+        self.capture(e, &path, "true", values.clone());
+        // Site queries assume successful console output and never perform I/O.
+        // Unit has one possible value, represented by false for equality.
+        if n == "print" && self.target.is_some() {
+            return Ok(Term {
+                value: "false".into(),
+                safe: path,
+            });
+        }
+        let f = self
+            .program
+            .0
+            .functions
+            .get(n)
+            .ok_or("Unsupported built-in")?;
+        if self.depth >= 8
+            || f.sig.console
+            || !f.sig.generics.is_empty()
+            || !f.branches.rejects.is_empty()
+        {
+            return Err("Unsupported call or inline depth limit");
+        }
+        let mut local: Env = f
+            .sig
+            .params
+            .iter()
+            .map(|(n, _)| n.clone())
+            .zip(values)
+            .collect();
+        self.depth += 1;
+        let result = (|| -> Checked<Term> {
+            let path = self.domain(f, &local, &path)?;
+            if f.constructor {
+                return Ok(Term {
+                    value: self.construct(e.ty, &local)?,
+                    safe: path,
+                });
+            }
+            let mut term = self.body(f, &local, &path)?;
+            local.insert("result".into(), term.value.clone());
+            for (post, pred) in &f.contracts {
+                if *post {
+                    let ok = self.expr(pred, &local, &term.safe)?.holds();
+                    term.safe = self.bind(Ty::Bool, format!("(and {} {ok})", term.safe))?;
+                }
+            }
+            Ok(term)
+        })();
+        self.depth -= 1;
+        result
+    }
+
+    pub fn expr(&mut self, e: &Expr<Ty>, env: &Env, live: &str) -> Checked<Term> {
+        // Bound combined depth across inlined bodies below the runtime budget.
+        if self.frames >= 128 {
+            return Err("Symbolic evaluation depth limit");
+        }
+        self.frames += 1;
+        let raw = self.raw(e, env, live);
+        self.frames -= 1;
+        let mut term = raw?;
+        if matches!(e.node, Node::Wrap(_) | Node::Unary(..) | Node::Binary(..))
+            && matches!(self.program.0.domain.kind(e.ty), Some(Kind::Refined { .. }))
+        {
+            self.capture(e, live, &term.safe, vec![term.value.clone()]);
+            term.safe = self.bind(
+                Ty::Bool,
+                format!("(and {} {})", term.safe, self.valid(e.ty, &term.value)?),
+            )?;
+        }
+        Ok(term)
+    }
+    fn raw(&mut self, e: &Expr<Ty>, env: &Env, live: &str) -> Checked<Term> {
         use Op::*;
-        sort(e.ty)?;
         match &e.node {
+            Node::Call(n, args) => self.call(e, n, args, env, live),
+            Node::Field(base, key) => {
+                let t = self.expr(base, env, live)?;
+                Ok(Term {
+                    value: self.project(base.ty, key, &t.value)?,
+                    safe: t.safe,
+                })
+            }
+            Node::Wrap(arg) => self.expr(arg, env, live),
+            Node::Decimal(n) => Ok(Term::total(literal(Scalar::Int(n.0)))),
+            Node::Variant(name) => {
+                let Some(Kind::Enumeration(labels)) = self.program.0.domain.kind(e.ty) else {
+                    return Err("Unsupported variant");
+                };
+                let index = labels
+                    .iter()
+                    .position(|label| Some(label.as_str()) == name.rsplit('.').next())
+                    .ok_or("Unknown variant")?;
+                Ok(Term::total(index.to_string()))
+            }
             Node::Int(n) => Ok(Term::total(literal(Scalar::Int(*n)))),
             Node::Bool(b) => Ok(Term::total(b.to_string())),
             Node::Name(n) => Ok(Term::total(
                 env.get(n).ok_or("Unknown symbolic binding")?.clone(),
             )),
-            Node::Ascribe(_, inner) => self.expr(inner, env),
+            Node::Ascribe(_, inner) => self.expr(inner, env, live),
             Node::Unary(op, x) => {
-                let a = self.expr(x, env)?;
+                let a = self.expr(x, env, live)?;
                 let symbol = match op {
                     Sub => "-",
                     Not => "not",
@@ -111,8 +267,15 @@ impl Encoding {
                 Ok(Term { value, safe })
             }
             Node::Binary(op, l, r) => {
-                let left = self.expr(l, env)?;
-                let right = self.expr(r, env)?;
+                let left = self.expr(l, env, live)?;
+                let taken = match op {
+                    And => left.value.clone(),
+                    Or => format!("(not {})", left.value),
+                    _ => "true".into(),
+                };
+                let right_path =
+                    self.bind(Ty::Bool, format!("(and {live} {} {taken})", left.safe))?;
+                let right = self.expr(r, env, &right_path)?;
                 let (a, b) = (left.value, right.value);
                 let mut guard = match op {
                     And => format!("(=> {a} {})", right.safe),
@@ -120,6 +283,15 @@ impl Encoding {
                     _ => right.safe,
                 };
                 let formula = match op {
+                    Mul | Div if e.ty == Ty::Decimal => {
+                        let (num, den) = if *op == Mul {
+                            (format!("(* {a} {b})"), "1000000".to_owned())
+                        } else {
+                            (format!("(* {a} 1000000)"), b.clone())
+                        };
+                        guard = format!("(and {guard} (distinct {den} 0) (= (mod {num} {den}) 0))");
+                        format!("(div {num} {den})")
+                    }
                     Div | Rem => {
                         // SMT div rounds down for positive divisors. Divide magnitudes first.
                         let abs = |x: &str| format!("(ite (< {x} 0) (- {x}) {x})");
@@ -128,7 +300,12 @@ impl Encoding {
                             Ty::Int,
                             format!("(ite (= (< {a} 0) (< {b} 0)) {q} (- {q}))"),
                         )?;
-                        guard = format!("(and {guard} (distinct {b} 0) {})", range(&trunc));
+                        let fits = if e.ty == Ty::Decimal {
+                            "true".into()
+                        } else {
+                            range(&trunc)
+                        };
+                        guard = format!("(and {guard} (distinct {b} 0) {fits})");
                         if *op == Div {
                             trunc
                         } else {
@@ -154,7 +331,7 @@ impl Encoding {
                     }
                 };
                 let value = self.bind(e.ty, formula)?;
-                if e.ty == Ty::Int {
+                if e.ty != Ty::Bool {
                     guard = format!("(and {guard} {})", range(&value))
                 }
                 let safe = self.bind(Ty::Bool, format!("(and {} {guard})", left.safe))?;
@@ -168,6 +345,21 @@ impl Encoding {
     fn block(
         &mut self,
         body: &[Stmt<Ty>],
+        env: Env,
+        live: String,
+        returns: &mut Vec<(String, String)>,
+    ) -> Checked<String> {
+        if self.frames >= 128 {
+            return Err("Symbolic evaluation depth limit");
+        }
+        self.frames += 1;
+        let result = self.statements(body, env, live, returns);
+        self.frames -= 1;
+        result
+    }
+    fn statements(
+        &mut self,
+        body: &[Stmt<Ty>],
         mut env: Env,
         mut live: String,
         returns: &mut Vec<(String, String)>,
@@ -175,7 +367,7 @@ impl Encoding {
         for stmt in body {
             match stmt {
                 Stmt::If(c, yes, no) => {
-                    let cond = self.expr(c, &env)?;
+                    let cond = self.expr(c, &env, &live)?;
                     let branch = self.bind(Ty::Bool, format!("(and {live} {})", cond.safe))?;
                     let a = self.block(
                         yes,
@@ -192,7 +384,7 @@ impl Encoding {
                     live = self.bind(Ty::Bool, format!("(or {a} {b})"))?;
                 }
                 Stmt::Let(_, e) | Stmt::Eval(e) | Stmt::Return(_, Some(e)) => {
-                    let term = self.expr(e, &env)?;
+                    let term = self.expr(e, &env, &live)?;
                     live = self.bind(Ty::Bool, format!("(and {live} {})", term.safe))?;
                     if let Stmt::Let(n, _) = stmt {
                         env.insert(n.text.clone(), term.value);
@@ -201,21 +393,16 @@ impl Encoding {
                         return Ok("false".into());
                     }
                 }
-                _ => return Err("Loops and unit returns are unsupported"),
+                Stmt::Return(_, None) => return Ok("false".into()),
+                Stmt::For(..) => return Err("Loops are unsupported"),
             }
         }
         Ok(live)
     }
-    pub fn body(&mut self, f: &Function, env: &Env) -> Checked<Term> {
+    pub fn body(&mut self, f: &Function, env: &Env, live: &str) -> Checked<Term> {
         let mut returns = vec![];
-        self.block(&f.body, env.clone(), "true".into(), &mut returns)?;
-        let mut value = if f.sig.output == Ty::Int {
-            "0"
-        } else {
-            "false"
-        }
-        .to_owned();
-        let mut safe = "false".to_owned();
+        self.block(&f.body, env.clone(), live.to_owned(), &mut returns)?;
+        let (mut safe, mut value) = returns.pop().ok_or("No supported return")?;
         for (guard, v) in returns {
             value = self.bind(f.sig.output, format!("(ite {guard} {v} {value})"))?;
             safe = self.bind(Ty::Bool, format!("(or {guard} {safe})"))?;

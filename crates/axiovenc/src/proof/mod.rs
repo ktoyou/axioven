@@ -1,4 +1,4 @@
-//! COMP-VERIFY-001. Proofs are opt-in and separate from runtime evidence.
+//! COMP-VERIFY-001 / COMP-VERIFY-002. Proofs are opt-in and separate from runtime evidence.
 mod backend;
 mod encoding;
 
@@ -8,8 +8,8 @@ use crate::{
     tree::{Expr, Node},
 };
 use backend::{Answer, Solver, Z3};
-use encoding::{Encoding, literal};
-use serde_json::Value;
+use encoding::{Encoding, Env, Site, literal};
+use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
 type Checked<T> = Result<T, &'static str>;
@@ -25,118 +25,184 @@ pub(crate) enum Verdict {
     Violated(Value),
 }
 
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+enum Target {
+    Call(String),
+    Bound(Ty),
+}
+struct Occurrence<'a> {
+    owner: &'a Function,
+    name: &'a str,
+    e: &'a Expr<Ty>,
+}
+
 pub(crate) struct Proofs<'a> {
     pub ready: Checked<()>,
     program: &'a Program,
     sources: &'a Sources,
     solver: &'a dyn Solver,
-    calls: BTreeMap<&'a str, Vec<&'a Expr<Ty>>>,
+    sites: BTreeMap<Target, Vec<Occurrence<'a>>>,
 }
+
 impl Proofs<'_> {
-    fn callers(&self, name: &str) -> Checked<Vec<(Vec<Scalar>, crate::Span)>> {
-        if self
-            .program
-            .0
-            .cases
-            .iter()
-            .any(|c| c.operation.text == name)
-        {
-            return Err("Case calls are outside the literal caller proof");
-        }
-        let sites = self
-            .calls
-            .get(name)
-            .ok_or("No explicit callers in this project")?;
-        if sites.len() > 256 {
-            return Err("Call site limit");
-        }
-        sites
-            .iter()
-            .map(|e| {
-                let Node::Call(_, args) = &e.node else {
-                    return Err("Invalid call site");
-                };
-                let tuple = args
-                    .iter()
-                    .map(|a| match a.node {
-                        Node::Int(n) => Ok(Scalar::Int(n)),
-                        Node::Bool(b) => Ok(Scalar::Bool(b)),
-                        _ => Err("Nonliteral call arguments"),
-                    })
-                    .collect::<Checked<Vec<_>>>()?;
-                Ok((tuple, e.span))
-            })
-            .collect()
-    }
     pub fn check(&self, name: &str, f: &Function, index: usize) -> Checked<Verdict> {
         let (post, clause) = &f.contracts[index];
-        let mut smt = Encoding::default();
+        if !post || f.constructor {
+            return self.at_sites(Target::Call(name.into()), index);
+        }
+        if f.sig.console {
+            return Err("Effectful body");
+        }
+        let mut smt = Encoding::new(self.program);
         let mut env = smt.inputs(f)?;
-        let params = Some(f.sig.params.as_slice());
-        let mut sites = vec![];
-        let answer = if *post {
-            let mut domain = String::from("(and true");
-            for (after, e) in &f.contracts {
-                if !after {
-                    domain.push(' ');
-                    domain.push_str(&smt.expr(e, &env)?.holds())
-                }
-            }
-            domain.push(')');
-            if !matches!(self.solver.query(&smt.text, &domain, None)?, Answer::Sat(_)) {
-                return Err("No input satisfies the preconditions");
-            }
-            let body = smt.body(f, &env)?;
-            env.insert("result".into(), body.value);
-            let pred = smt.expr(clause, &env)?;
-            let safe = format!("(and {} {})", body.safe, pred.safe);
-            // Prefer a wrong normal result over an arithmetic trap as a witness.
-            let wrong = format!("(and {domain} {safe} (not {}))", pred.value);
-            match self.solver.query(&smt.text, &wrong, params)? {
-                Answer::Unsat => {
-                    self.solver
-                        .query(&smt.text, &format!("(and {domain} (not {safe}))"), params)?
-                }
-                sat => sat,
-            }
-        } else {
-            sites = self.callers(name)?;
-            let mut tuples = String::from("(or false");
-            for (args, _) in &sites {
-                tuples.push_str(" (and true");
-                for (i, arg) in args.iter().enumerate() {
-                    tuples.push_str(&format!(" (= p{i} {})", literal(*arg)));
-                }
-                tuples.push(')');
-            }
-            tuples.push(')');
-            let pred = smt.expr(clause, &env)?;
-            self.solver.query(
+        let domain = smt.domain(f, &env, "true")?;
+        if self.solver.query(&smt.text, &domain, None)? == Answer::Unsat {
+            return Err("No input satisfies the success conditions");
+        }
+        let body = smt.body(f, &env, &domain)?;
+        env.insert("result".into(), body.value);
+        let pred = smt.expr(clause, &env, &body.safe)?;
+        let safe = format!("(and {} {})", body.safe, pred.safe);
+        // Prefer a wrong normal result over an arithmetic trap as a witness.
+        let wrong = format!("(and {domain} {safe} (not {}))", pred.value);
+        let answer = match self.solver.query(&smt.text, &wrong, Some(&smt.params))? {
+            Answer::Unsat => self.solver.query(
                 &smt.text,
-                &format!("(and {tuples} (not {}))", pred.holds()),
-                params,
-            )?
+                &format!("(and {domain} (not {safe}))"),
+                Some(&smt.params),
+            )?,
+            sat => sat,
         };
         match answer {
             Answer::Unsat => Ok(Verdict::Proven),
-            Answer::Sat(args) => {
-                let mut witness = self
-                    .program
-                    .replay(f, index, &args, self.sources)
-                    .ok_or("Solver witness did not reproduce in the interpreter")?;
-                if !post {
-                    let (_, span) = sites
-                        .iter()
-                        .find(|(tuple, _)| tuple == &args)
-                        .ok_or("No matching call site")?;
-                    witness["call"] = self.sources.location(*span);
-                }
-                Ok(Verdict::Violated(witness))
-            }
+            Answer::Sat(args) => self
+                .program
+                .replay(f, index, &args, self.sources)
+                .map(Verdict::Violated)
+                .ok_or("Solver witness did not reproduce in the interpreter"),
         }
     }
-}
 
+    pub fn constraint(&self, ty: Ty, index: usize) -> Checked<Verdict> {
+        self.at_sites(Target::Bound(ty), index)
+    }
+
+    fn at_sites(&self, target: Target, index: usize) -> Checked<Verdict> {
+        let sites = self.sites.get(&target).ok_or("No production sites")?;
+        if sites.len() > 256 {
+            return Err("Program site limit");
+        }
+        let mut pending = None;
+        let mut feasible = false;
+        for site in sites {
+            match self.at_site(&target, index, site) {
+                Ok(Some(Verdict::Violated(witness))) => return Ok(Verdict::Violated(witness)),
+                Ok(Some(Verdict::Proven)) => feasible = true,
+                Ok(None) => (),
+                Err(reason) => pending = Some(reason),
+            }
+        }
+        if let Some(reason) = pending {
+            return Err(reason);
+        }
+        if !feasible {
+            return Err("No feasible production site");
+        }
+        Ok(Verdict::Proven)
+    }
+
+    fn at_site(
+        &self,
+        target: &Target,
+        index: usize,
+        site: &Occurrence,
+    ) -> Checked<Option<Verdict>> {
+        let mut smt = Encoding::new(self.program);
+        // Preserve the unconditional check for direct scalar literals, including dead code.
+        let literals = match &site.e.node {
+            Node::Call(_, args) => args
+                .iter()
+                .map(|e| match e.node {
+                    Node::Int(n) => Some(literal(Scalar::Int(n))),
+                    Node::Bool(b) => Some(literal(Scalar::Bool(b))),
+                    _ => None,
+                })
+                .collect::<Option<Vec<_>>>(),
+            _ => None,
+        };
+        let Site {
+            live,
+            args,
+            undefined,
+        } = if let Some(values) = literals {
+            Site {
+                live: "true".into(),
+                undefined: None,
+                args: values,
+            }
+        } else {
+            smt.site(site.owner, site.e)?
+        };
+        let prefix = smt.params.len();
+        let valid = match target {
+            Target::Call(name) => {
+                let f = &self.program.0.functions[name];
+                if !f.sig.generics.is_empty() || f.sig.params.len() != args.len() {
+                    return Err("Unsupported parameter list");
+                }
+                let mut env = Env::new();
+                for ((n, t), arg) in f.sig.params.iter().zip(args) {
+                    smt.observe(*t, &arg)?;
+                    env.insert(n.clone(), arg);
+                }
+                smt.expr(&f.contracts[index].1, &env, &live)?.holds()
+            }
+            Target::Bound(ty) => {
+                smt.observe(*ty, &args[0])?;
+                smt.bound(*ty, index, &args[0])?
+            }
+        };
+        // An undefined arithmetic result never reaches validate(). Do not let a
+        // different valid site turn this pre-validation trap into a green proof.
+        let partial = if let Some(trap) = undefined {
+            self.solver.query(&smt.text, &trap, None)? != Answer::Unsat
+        } else {
+            false
+        };
+        if !partial && self.solver.query(&smt.text, &live, None)? == Answer::Unsat {
+            return Ok(None);
+        }
+        let invalid = format!("(and {live} (not {valid}))");
+        let verdict = match self.solver.query(&smt.text, &invalid, Some(&smt.params))? {
+            Answer::Unsat if partial => return Err("Value can trap before constraint validation"),
+            Answer::Unsat => Verdict::Proven,
+            Answer::Sat(model) => {
+                let args = model.get(prefix..).ok_or("Incomplete site model")?;
+                let mut w = match target {
+                    Target::Call(n) => {
+                        self.program
+                            .replay(&self.program.0.functions[n], index, args, self.sources)
+                    }
+                    Target::Bound(ty) => {
+                        self.program
+                            .replay_constraint(*ty, index, args, site.e.span, self.sources)
+                    }
+                }
+                .ok_or("Projected model did not reproduce in the interpreter")?;
+                w["call"] = self.sources.location(site.e.span);
+                w["caller"] = json!(site.name);
+                if prefix > 0 {
+                    w["callerInputs"] = self
+                        .program
+                        .caller_inputs(site.owner, &model[..prefix])
+                        .ok_or("Invalid caller inputs")?;
+                }
+                Verdict::Violated(w)
+            }
+        };
+        Ok(Some(verdict))
+    }
+}
 impl<'a> Proofs<'a> {
     pub fn z3(program: &'a Program, sources: &'a Sources) -> Self {
         Self::new(program, sources, &Z3)
@@ -147,12 +213,30 @@ impl<'a> Proofs<'a> {
             Ok(Answer::Unsat) => Err("Invalid solver readiness response"),
             Err(reason) => Err(reason),
         };
+        let mut sites: BTreeMap<Target, Vec<Occurrence>> = BTreeMap::new();
+        for (name, owner) in &program.0.functions {
+            crate::effects::expressions(owner, |e| {
+                let key = match &e.node {
+                    Node::Call(n, _) => Target::Call(n.clone()),
+                    Node::Wrap(_) | Node::Unary(..) | Node::Binary(..)
+                        if matches!(e.ty, Ty::Named(_)) =>
+                    {
+                        Target::Bound(e.ty)
+                    }
+                    _ => return,
+                };
+                sites
+                    .entry(key)
+                    .or_default()
+                    .push(Occurrence { owner, name, e });
+            });
+        }
         Self {
             program,
             sources,
             solver,
             ready,
-            calls: crate::effects::call_sites(program),
+            sites,
         }
     }
 }

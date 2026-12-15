@@ -28,3 +28,10 @@ Specify checked integer semantics and translation of straight-line preconditions
 2. Check assumption feasibility, caller obligations and independent postconditions through an optional solver backend.
 3. Replay candidate models in the checked interpreter. Preserve Unknown on disagreement or incomplete support.
 4. Gate on real Z3, bank mutations, checked arithmetic and compatibility without a solver.
+
+## 0.4 Symbolic callers and domain data
+1. Index typed production sites independently from their symbolic translation. Preserve Unknown for coverage gaps.
+2. Encode branch reachability, exact quantities, refined input constraints, immutable constructors and field projection.
+3. Prove each entry predicate, value bound and entity invariant before assuming it on the corresponding new value. Replay projected models.
+4. Exercise a strict verified withdrawal and mutated accounts. Audit existing transfer examples for arithmetic traps and run all contribution gates.
+5. Demonstrate a separate capacity-checked transfer. Compare debit and credit without summing potentially overflowing balances. Confirm the last cent fits and that a credit above the limit leaves the snapshots unchanged.

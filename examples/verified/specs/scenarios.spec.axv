@@ -1,0 +1,31 @@
+module bank.tests
+import bank.api.Transfer
+import bank.api.Withdraw
+import bank.domain.Money
+
+examples Withdraw
+    case LeaveExactReserve
+        given
+            account.id = 1
+            account.balance = Money(100.50)
+            account.reserve = Money(10.00)
+            amount = Money(90.50)
+        expect
+            updated.balance = Money(10.00)
+            updated.reserve = Money(10.00)
+            updated.id = 1
+
+examples Transfer
+    case LastCentFits
+        given
+            sender.id = 1
+            sender.balance = Money(100.50)
+            sender.reserve = Money(100.49)
+            receiver.id = 2
+            receiver.balance = Money(9223372036854.76)
+            receiver.reserve = Money(0.00)
+            amount = Money(0.01)
+            receiverLimit = Money(9223372036854.77)
+        expect
+            sender.balance = Money(100.49)
+            receiver.balance = Money(9223372036854.77)

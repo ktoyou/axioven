@@ -1,6 +1,6 @@
 # COMP-VERIFY-001 · 0.4 · Draft for owner review
 
-## First solver experiment
+## First solver experiment (historical scope)
 
 Keep the solver optional. Ordinary verify remains a static evidence report. With --solver z3, generate SMT-LIB for supported predicates from typed IR. Use a separate backend. Never run main or an example. Only replay a solver witness inside an isolated pure operation. Preserve the existing strict requirement for a proof of every nonstructural obligation.
 
@@ -16,3 +16,15 @@ Keep the solver optional. Ordinary verify remains a static evidence report. With
 ## Acceptance
 
 Prove both bank exit conditions and the concrete caller obligations. Detect an incorrect credit and replay its model. Cover negative division, intermediate overflow, traps, branches, unsatisfiable assumptions, unavailable solvers, unsupported programs and the original no-solver interface. Test through the CLI against real Z3.
+
+## COMP-VERIFY-002 · Symbolic callers and immutable data · Draft for review
+
+This revises the first experiment’s nonliteral, fixture and type coverage. Prove entry clauses over symbolic arguments at explicit calls. Model each caller independently over valid input values satisfying its own entry predicates. Track lexical bindings, early returns, ordered evaluation and short-circuit conditions. Keep the existing conservative check of direct scalar literal tuples even in dead code. For nonliteral arguments quantify over paths reaching the call. A missing caller or an unsupported site cannot yield a proof. Counterexamples replay the projected argument tuple against the relevant predicate in isolation.
+
+Encode Decimal as signed millionths. Exact multiplication and division must have zero remainder at that scale. Refined values use their base representation. Assume bounds and precision on typed inputs. Prove each bound at explicit construction and refinement-preserving arithmetic sites before assuming it on the produced value. Numeric zero in a comparison is a boundary only. Represent finite immutable entities by their fields. Assume input invariants and check constructor invariants on actual arguments. Do not assume the invariant under test. Exclude fixtures from program-site proofs explicitly. A requirement without a program site stays Unknown.
+
+For postconditions of rejecting operations, require all entry conditions and normal false results for all rejection guards. This proves only successful paths. Rejection, failure and lifecycle obligations remain independent. Check overflow even if the contract only mentions a different field. Preserve Unknown for unsupported operations, exhausted budgets and unconfirmed witnesses.
+
+Acceptance includes guarded and unsafe variable calls, nested account values, exact cents, corrupted balances, invalid constructor arguments, and an end-to-end withdrawal whose program obligations all pass strict verification. Retain the original bank and confirm that a transfer credit can overflow without a receiver capacity rule.
+
+The proposed extension treats a possible trap before numeric validation as a coverage gap for that constraint. An independently reproduced predicate or arithmetic failure takes precedence over missing evidence. The verified transfer uses a caller-supplied receiver limit, checks capacity by subtraction, and compares the two balance deltas. This example does not revise the original transfer specifications.

@@ -3,9 +3,41 @@
 
 A general-purpose, specification-first programming language designed for human-governed, AI-assisted software engineering.
 
-The owner defines the contract. Humans or agents supply implementations. The compiler checks signatures, types and effects. The interpreter checks predicates on executed calls. An optional solver checks a subset of integer and boolean contracts.
+The owner defines the contract. Humans or agents supply implementations. The compiler checks signatures, types and effects. The interpreter checks predicates on executed calls. An optional solver checks scalar contracts, numeric refinements, immutable records and calls on supported paths.
 
-## Axioven 0.4.0-dev · First verification experiment
+## Axioven 0.4.0-dev · Verifying a bank transfer
+
+The [account specification](examples/verified/specs/account.spec.axv) defines Money, Account and CanWithdraw. The [transfer contract](examples/verified/specs/transfer.spec.axv) uses them to preserve a reserve and prevent overflow on credit.
+
+```text
+    rules
+        sender.id != receiver.id
+        sender satisfies CanWithdraw(amount)
+        receiver.balance must not exceed receiverLimit
+        amount must not exceed receiverLimit - receiver.balance
+    success
+        sender.balance decreases by amount
+        receiver.balance increases by amount
+```
+
+The [caller](examples/verified/src/client.axv) checks the available capacity before calling Transfer. The [ledger](examples/verified/src/transfer.axv) delegates the debit to Withdraw. Conservation compares the debit and credit directly because adding the two balances can itself overflow.
+
+With a trusted Z3 executable on PATH, run from the repository root
+
+```sh
+cargo build --workspace
+cd examples/verified
+../../target/debug/axioven check
+../../target/debug/axioven test
+../../target/debug/axioven verify --solver z3 --strict
+../../target/debug/axioven run
+```
+
+The solver discharges 19 obligations, including caller preconditions, postconditions, entity invariants and numeric constraints. The two executable cases cover the exact reserve and the last cent of receiver capacity. The application also demonstrates a blocked credit at the maximum balance. These guarantees concern immutable snapshots. No external storage, transaction or concurrency assumption is proved.
+
+The earlier payments and foundations examples intentionally remain regression fixtures. Their rules allow crediting 0.01 to a receiver holding 9223372036854.77. Solver verification now reports an interpreter-confirmed Decimal overflow even though the original test suites pass.
+
+## Verifying the original withdrawal
 
 With a trusted `z3` executable on PATH, run the [withdrawal contract](examples/bank/specs/account.spec.axv) through the solver. From the repository root run
 

@@ -1,0 +1,9 @@
+module bank.ledger
+import bank.domain.Account
+import bank.domain.Money
+import bank.api.Withdraw
+
+implement Withdraw(account: Account, amount: Money) -> Account {
+    let remaining = account.balance - amount;
+    return Account(account.id, remaining, account.reserve);
+}

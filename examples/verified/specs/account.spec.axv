@@ -1,0 +1,24 @@
+module bank.domain
+
+pub value Money
+    based on Decimal
+    constraints
+        minimum is 0
+        precision is 2
+
+pub entity Account
+    fields
+        id: Int
+        balance: Money
+        reserve: Money
+    invariants
+        id is positive
+        reserve must not exceed balance
+
+pub concept CanWithdraw
+    applies to Account
+    input
+        amount: Money
+    means
+        amount is positive
+        amount must not exceed balance - reserve

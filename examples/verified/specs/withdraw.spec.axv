@@ -1,0 +1,17 @@
+module bank.api
+import bank.domain.Account
+import bank.domain.Money
+import bank.domain.CanWithdraw
+
+pub spec Withdraw
+    input
+        account: Account
+        amount: Money
+    output
+        updated: Account
+    rules
+        account satisfies CanWithdraw(amount)
+    guarantees
+        updated.balance = account.balance - amount
+        updated.reserve = account.reserve
+        updated.id = account.id

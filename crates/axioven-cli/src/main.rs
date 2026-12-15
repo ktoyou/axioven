@@ -249,8 +249,21 @@ fn dispatch(args: &[String], json: bool) -> Result<bool, Value> {
                                 writeln!(out, "  {}implementation", location(&r["implementation"]))
                                     .map_err(issue)?;
                                 if !witness["call"].is_null() {
-                                    writeln!(out, "  {}call", location(&witness["call"]))
-                                        .map_err(issue)?;
+                                    writeln!(
+                                        out,
+                                        "  {}site in {}",
+                                        location(&witness["call"]),
+                                        string(&witness["caller"])
+                                    )
+                                    .map_err(issue)?;
+                                }
+                                if !witness["callerInputs"].is_null() {
+                                    writeln!(
+                                        out,
+                                        "  Solver inputs to caller — {}",
+                                        witness["callerInputs"]
+                                    )
+                                    .map_err(issue)?;
                                 }
                                 writeln!(
                                     out,

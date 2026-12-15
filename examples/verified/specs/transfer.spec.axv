@@ -1,0 +1,32 @@
+module bank.api
+import bank.domain.Account
+import bank.domain.Money
+import bank.domain.CanWithdraw
+
+pub entity Receipt
+    fields
+        sender: Account
+        receiver: Account
+
+pub spec Transfer
+    input
+        sender: Account
+        receiver: Account
+        amount: Money
+        receiverLimit: Money
+    output
+        receipt: Receipt
+    rules
+        sender.id != receiver.id
+        sender satisfies CanWithdraw(amount)
+        receiver.balance must not exceed receiverLimit
+        amount must not exceed receiverLimit - receiver.balance
+    success
+        sender.balance decreases by amount
+        receiver.balance increases by amount
+    guarantees
+        sender.balance - receipt.sender.balance = receipt.receiver.balance - receiver.balance
+        sender.id remains unchanged
+        receiver.id remains unchanged
+        sender.reserve remains unchanged
+        receiver.reserve remains unchanged

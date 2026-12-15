@@ -353,8 +353,142 @@ fn z3_bank_and_mutations() {
     assert_eq!(w["code"], "R4101");
     assert_eq!(r["requirements"][3]["formalVerification"], "Proven");
     p.write("src/main.axv", "fn main()->Unit{let a=1; withdraw(10,a);}");
+    let r = p.json(&strict, true);
+    assert_eq!(r["formalVerification"], "Proven");
+    assert_eq!(r["missingProofs"], 0);
+    assert_eq!(r["proven"], 4);
+    p.write(
+        "src/main.axv",
+        "fn main()->Unit{for a in [1]{withdraw(10,a);}}",
+    );
     let r = p.json(&strict, false);
     assert_eq!(r["formalVerification"], "Unknown");
     assert_eq!(r["missingProofs"], 2);
     assert_eq!(r["proven"], 2);
+}
+
+#[test]
+#[ignore = "requires z3 on PATH"]
+fn z3_verified_withdrawal_and_credit_overflow() {
+    let run = |example: &str, args: &[&str], code: i32| {
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../examples")
+            .join(example);
+        let out = Command::new(BIN)
+            .current_dir(root)
+            .args(args)
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(code), "{example} {out:?}");
+        out.stdout
+    };
+    let args = ["verify", "--solver", "z3", "--strict", "--format", "json"];
+    assert_eq!(
+        run("verified", &["run"], 0),
+        b"80.25\n80.25\n80.00\n5.25\n80.00\n9223372036854.77\n"
+    );
+    let r: Value = serde_json::from_slice(&run("verified", &args, 0)).unwrap();
+    assert_eq!(r["formalVerification"], "Proven");
+    assert_eq!(r["proven"], 19);
+    assert_eq!(r["missingProofs"], 0);
+    for kind in ["constraint", "invariant", "requires", "ensures"] {
+        assert!(
+            r["requirements"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|row| row["kind"] == kind && row["formalVerification"] == "Proven")
+        );
+    }
+    for example in ["foundations", "payments"] {
+        let r: Value = serde_json::from_slice(&run(example, &args, 1)).unwrap();
+        assert_eq!(r["formalVerification"], "Violated");
+        let row = r["requirements"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["condition"] == "receiver.balance increases by amount")
+            .unwrap();
+        let w = &row["counterexample"];
+        assert_eq!(w["code"], "R4001", "{row}");
+        assert_eq!(w["replayed"], true);
+        assert!(w["inputs"]["receiver"]["balance"].is_string());
+        assert_eq!(w["trap"]["message"], "Decimal overflow");
+        assert_eq!(w["trap"]["location"]["file"], row["implementation"]["file"]);
+        assert!(
+            row["assumptions"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|s| s.as_str().unwrap().contains("sender.id = receiver.id"))
+        );
+    }
+}
+
+#[test]
+#[ignore = "requires z3 on PATH"]
+fn z3_transfer_capacity_and_conservation_mutations() {
+    let source = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/verified");
+    let p = Project::new("capacity-mutations");
+    for folder in ["src", "specs"] {
+        for entry in fs::read_dir(source.join(folder)).unwrap() {
+            let file = entry.unwrap().path();
+            p.write(
+                file.strip_prefix(&source).unwrap().to_str().unwrap(),
+                fs::read(&file).unwrap(),
+            );
+        }
+    }
+    let test = p.json(&["test", "--format", "json"], true);
+    assert_eq!(test["total"], 2);
+    assert_eq!(test["failed"], 0);
+    let args = ["verify", "--solver", "z3", "--strict", "--format", "json"];
+    let client = fs::read_to_string(source.join("src/client.axv")).unwrap();
+    p.write(
+        "src/client.axv",
+        client.replace(" || amount > limit - receiver.balance", ""),
+    );
+    let bad = p.json(&args, false);
+    let requirement = |r: &Value, condition: &str| {
+        r["requirements"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["condition"] == condition)
+            .unwrap()
+            .clone()
+    };
+    let entry = requirement(
+        &bad,
+        "amount must not exceed receiverLimit - receiver.balance",
+    );
+    let w = &entry["counterexample"];
+    assert_eq!(w["code"], "R4101", "{entry}");
+    assert_eq!(w["caller"], "app.tryTransfer");
+    assert_eq!(w["inputs"]["receiverLimit"], w["callerInputs"]["limit"]);
+    assert_eq!(w["inputs"]["amount"], w["callerInputs"]["amount"]);
+    assert_eq!(w["call"]["file"], "src/client.axv");
+    assert_eq!(
+        requirement(&bad, "receiver.balance increases by amount")["formalVerification"],
+        "Proven"
+    );
+    p.write("src/client.axv", client);
+    let implementation = fs::read_to_string(source.join("src/transfer.axv")).unwrap();
+    p.write(
+        "src/transfer.axv",
+        implementation.replace("receiver.balance + amount", "receiver.balance"),
+    );
+    let bad = p.json(&args, false);
+    for clause in [
+        "receiver.balance increases by amount",
+        "sender.balance - receipt.sender.balance = receipt.receiver.balance - receiver.balance",
+    ] {
+        let row = requirement(&bad, clause);
+        let w = &row["counterexample"];
+        assert_eq!(w["code"], "R4102", "{row}");
+        assert_eq!(w["inputs"]["receiver"], w["result"]["receiver"]);
+        assert_eq!(w["replayed"], true);
+    }
+    let test = p.json(&["test", "--format", "json"], false);
+    assert_eq!(test["failed"], 1);
 }

@@ -29,3 +29,8 @@ Each compilation interns applied types and checks generic bodies symbolically. T
 The proof module reads the checked program and reuses the call traversal from effect analysis. The encoder pairs each symbolic value with its definedness. A control-flow path reaches the next statement only after normal execution without a return. Signed integer bounds apply at each evaluated operation. A body can satisfy an exit predicate only if it returns normally.
 
 The Solver interface returns satisfiability, a scalar model or a failure reason. The Z3 backend receives generated SMT-LIB over standard input. The interpreter re-evaluates a candidate with its own arithmetic and lexical environments. Only reproduced failures enter the report as violations. See [ADR 0012](../adr/0012.md) and [COMP-VERIFY-001](../../specs/compiler/verification.md).
+
+## 0.4 symbolic calls and data
+The typed expression visitor inventories call and refinement sites independently of symbolic execution. At each site the encoder tracks the condition under which evaluation reaches the check. Input invariants restrict the domain. New records and amounts receive independent checks before they can be used as valid outputs. An uncovered site prevents a proof. See [ADR 0013](../adr/0013.md).
+
+The SMT layer uses generated datatype selectors, bounded enum indices and integer millionths for Decimal. The backend returns primitive model leaves. Replay reconstructs records in field order using checked constructors. Projected arguments and caller inputs are distinguished in diagnostics. A precondition proof is conditional on reaching the call with evaluated arguments. A postcondition proof includes body safety on the admitted success path.

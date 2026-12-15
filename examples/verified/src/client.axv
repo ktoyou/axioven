@@ -1,0 +1,15 @@
+module app
+import bank.domain.Account
+import bank.domain.Money
+import bank.api.Transfer
+import bank.api.Receipt
+
+fn tryTransfer(sender: Account, receiver: Account, amount: Money, limit: Money) -> Receipt {
+    if sender.id == receiver.id || amount == 0 || amount > sender.balance - sender.reserve {
+        return Receipt(sender, receiver);
+    }
+    if receiver.balance > limit || amount > limit - receiver.balance {
+        return Receipt(sender, receiver);
+    }
+    return Transfer(sender, receiver, amount, limit);
+}

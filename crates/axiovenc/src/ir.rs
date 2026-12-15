@@ -41,3 +41,18 @@ pub(crate) struct TypedModule {
 /// A typed module that passed the effect and concept dependency checks.
 #[derive(Debug)]
 pub struct Program(pub(crate) TypedModule);
+
+impl Program {
+    /// Resolve a checked immutable layout without relying on type-name spelling.
+    pub(crate) fn constructor(
+        &self,
+        ty: Ty,
+    ) -> std::result::Result<(&str, &Function), &'static str> {
+        self.0
+            .functions
+            .iter()
+            .find(|(_, f)| f.constructor && f.sig.output == ty && f.sig.generics.is_empty())
+            .map(|(n, f)| (n.as_str(), f))
+            .ok_or("Unknown entity layout")
+    }
+}

@@ -1,4 +1,27 @@
-# Axioven 0.4.0-dev · First verification experiment
+# Axioven 0.4.0-dev · Symbolic callers and immutable data
+
+## Current evidence
+All four contribution gates passed locally. The standard run passed 48 tests. With Z3 5.5.0 on PATH the full run passed all 60, including 12 solver tests. No 0.4 remote CI result is claimed.
+
+The [verified example](../examples/verified) proves 19 production obligations across withdrawal and transfer. They comprise 5 entry clauses, 10 exit clauses, 2 Account invariants and 2 Money constraints. The last-cent credit and exact-reserve withdrawal cases passed separately. The client also left both balances unchanged on an attempted credit to a full account. Removing the capacity check reproduced R4101. Omitting the credit reproduced R4102 for both the credit and conservation clauses.
+
+| Project | Cases executed | Strict with Z3 | Proven | Violated | Missing including violations |
+| --- | ---: | --- | ---: | ---: | ---: |
+| bank | 0 | Proven | 4 | 0 | 0 |
+| transfer | 0 | Unknown | 0 | 0 | 27 |
+| payments | 9 | Violated | 2 | 14 | 23 |
+| foundations | 2 | Violated | 0 | 5 | 13 |
+| verified | 2 | Proven | 19 | 0 | 0 |
+
+All five projects passed check and produced the expected run output. All 13 executed cases passed. Without solver selection strict verification returned Unknown and exit 1 for every project.
+
+## Finding and boundaries
+Payments and foundations allow a credit of 0.01 to a receiver at 9223372036854.77. This exceeds the signed millionths representation and reproduces R4001. Multiple exit obligations fail because each requires successful execution. These counts do not represent distinct defects. The original owner specifications are unchanged. The new example checks receiver capacity before credit and compares deltas without summing balances.
+
+[COMP-VERIFY-002](../specs/compiler/verification.md) and [ADR 0013](../docs/adr/0013.md) describe the proposed proof scope. A caller witness replays the projected predicate in isolation. External callers and test fixtures are excluded. Explicit Int and Bool literal calls remain conservative even in dead code. Strings, unsupported calls, loops, lifecycle edges and rejection obligations can remain Unknown. The input invariants and normal false rejection guards restrict successful postconditions. Next, specify totality and ordering of rejection guards and failure conditions before loop proofs.
+
+## Historical first verification experiment
+
 
 ## Publication and local validation
 The remote main branch received [0.3 at 2b8345f](https://github.com/ktoyou/axioven/commit/2b8345f710b51155594cba52306bc3160d738721). [Core CI](https://github.com/ktoyou/axioven/actions/runs/49601576981) passed all steps on Linux. The following 0.4 results are local.

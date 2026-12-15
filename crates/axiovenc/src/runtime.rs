@@ -584,9 +584,127 @@ impl Program {
     }
 }
 
+impl Value {
+    fn model_json(&self) -> Option<serde_json::Value> {
+        use serde_json::json;
+        Some(match self {
+            Self::Int(n) => json!(n),
+            Self::Bool(b) => json!(b),
+            Self::Variant(n) => json!(n),
+            Self::Decimal(n) => json!(n.to_string()),
+            Self::Entity(_, fields) => {
+                let mut record = serde_json::Map::new();
+                for (n, v) in fields.iter() {
+                    record.insert(n.clone(), v.model_json()?);
+                }
+                serde_json::Value::Object(record)
+            }
+            _ => return None,
+        })
+    }
+}
+impl Machine<'_> {
+    fn model_inputs(
+        &mut self,
+        f: &crate::ir::Function,
+        args: &[crate::proof::Scalar],
+    ) -> Option<(Env, serde_json::Value)> {
+        let mut env = Env::new();
+        let mut inputs = serde_json::Map::new();
+        let mut leaves = args.iter();
+        for (name, ty) in &f.sig.params {
+            let value = self.decode(*ty, &mut leaves)?;
+            inputs.insert(name.clone(), value.model_json()?);
+            env.insert(name.clone(), value);
+        }
+        if leaves.next().is_some() {
+            return None;
+        }
+        Some((env, serde_json::Value::Object(inputs)))
+    }
+    fn decode(
+        &mut self,
+        ty: Ty,
+        leaves: &mut std::slice::Iter<'_, crate::proof::Scalar>,
+    ) -> Option<Value> {
+        use crate::proof::Scalar;
+        if matches!(ty, Ty::Entity(_)) {
+            let (name, f) = self.program.constructor(ty).ok()?;
+            let args = f
+                .sig
+                .params
+                .iter()
+                .map(|(_, ty)| self.decode(*ty, leaves))
+                .collect::<Option<Vec<_>>>()?;
+            return self.call(name, args, f.sig.span, 0).ok();
+        }
+        let domain = &self.program.0.domain;
+        let v = match (domain.base(ty), *leaves.next()?) {
+            (Ty::Int, Scalar::Int(n)) => Value::Int(n),
+            (Ty::Bool, Scalar::Bool(b)) => Value::Bool(b),
+            (Ty::Decimal, Scalar::Int(n)) => Value::Decimal(Decimal(n)),
+            (Ty::Named(_), Scalar::Int(index)) => {
+                let Kind::Enumeration(members) = domain.kind(ty)? else {
+                    return None;
+                };
+                let label = members.iter().nth(usize::try_from(index).ok()?)?;
+                let (name, _) = domain.names.iter().find(|(_, t)| **t == ty)?;
+                Value::Variant(format!("{name}.{label}"))
+            }
+            _ => return None,
+        };
+        self.validate(ty, v, Span::NONE).ok()
+    }
+}
 impl Program {
+    pub(crate) fn caller_inputs(
+        &self,
+        f: &crate::ir::Function,
+        args: &[crate::proof::Scalar],
+    ) -> Option<serde_json::Value> {
+        let mut sink = std::io::sink();
+        let mut machine = Machine {
+            program: self,
+            out: &mut sink,
+        };
+        Some(machine.model_inputs(f, args)?.1)
+    }
+    pub(crate) fn replay_constraint(
+        &self,
+        ty: Ty,
+        index: usize,
+        args: &[crate::proof::Scalar],
+        site: Span,
+        sources: &crate::Sources,
+    ) -> Option<serde_json::Value> {
+        let [crate::proof::Scalar::Int(raw)] = args else {
+            return None;
+        };
+        let Kind::Refined { base, checks } = self.0.domain.kind(ty)? else {
+            return None;
+        };
+        let value = match base {
+            Ty::Int => Value::Int(*raw),
+            Ty::Decimal => Value::Decimal(Decimal(*raw)),
+            _ => return None,
+        };
+        let mut sink = std::io::sink();
+        let machine = Machine {
+            program: self,
+            out: &mut sink,
+        };
+        let err = machine.validate(ty, value.clone(), site).err()?;
+        let diagnostic = err.json(sources);
+        if err.code != "R4105" || diagnostic["location"] != sources.location(checks[index].span) {
+            return None;
+        }
+        Some(
+            serde_json::json!({"replayed":true,"code":err.code,"inputs":{"value":value.model_json()?},"trap":diagnostic}),
+        )
+    }
+
     // Replay one translated obligation. Earlier exit predicates must not mask
-    // this predicate. Only the pure scalar fragment can reach this entry point.
+    // this predicate. A site witness checks only the projected argument tuple.
     pub(crate) fn replay(
         &self,
         f: &crate::ir::Function,
@@ -594,31 +712,22 @@ impl Program {
         args: &[crate::proof::Scalar],
         sources: &crate::Sources,
     ) -> Option<serde_json::Value> {
-        use crate::proof::Scalar;
         use serde_json::json;
         let (post, predicate) = f.contracts.get(index)?;
-        if args.len() != f.sig.params.len() {
-            return None;
-        }
-        let mut env = Env::new();
-        let mut inputs = serde_json::Map::new();
-        for ((name, ty), arg) in f.sig.params.iter().zip(args) {
-            let (value, raw) = match (ty, arg) {
-                (Ty::Int, Scalar::Int(n)) => (Value::Int(*n), json!(n)),
-                (Ty::Bool, Scalar::Bool(b)) => (Value::Bool(*b), json!(b)),
-                _ => return None,
-            };
-            env.insert(name.clone(), value);
-            inputs.insert(name.clone(), raw);
-        }
         let mut sink = std::io::sink();
         let mut machine = Machine {
             program: self,
             out: &mut sink,
         };
+        let (mut env, inputs) = machine.model_inputs(f, args)?;
         if *post {
             for (after, e) in &f.contracts {
                 if !after && machine.eval(e, &env, 1).ok()? != Value::Bool(true) {
+                    return None;
+                }
+            }
+            for (_, pred) in &f.branches.rejects {
+                if machine.eval(pred, &env, 1).ok()? != Value::Bool(false) {
                     return None;
                 }
             }
@@ -629,20 +738,27 @@ impl Program {
                 let result = machine
                     .block(&f.body, &mut env, 1)?
                     .ok_or_else(|| invalid(f.sig.span))?;
-                witness["result"] = match result {
-                    Value::Int(n) => json!(n),
-                    Value::Bool(b) => json!(b),
-                    _ => return Err(invalid(f.sig.span)),
-                };
+                witness["result"] = result.model_json().ok_or_else(|| invalid(f.sig.span))?;
                 env.insert("result".into(), result);
             }
             machine.eval(predicate, &env, 1)
         };
         match evaluate() {
             Ok(Value::Bool(false)) => {
-                witness["code"] = json!(if *post { "R4102" } else { "R4101" })
+                witness["code"] = json!(if f.constructor {
+                    "R4103"
+                } else if *post {
+                    "R4102"
+                } else {
+                    "R4101"
+                })
             }
-            Err(err) if matches!(err.code, "R4001" | "R4002") => {
+            Err(err)
+                if matches!(
+                    err.code,
+                    "R4001" | "R4002" | "R4006" | "R4101" | "R4102" | "R4103" | "R4105"
+                ) =>
+            {
                 witness["code"] = json!(err.code);
                 witness["trap"] = err.json(sources);
             }

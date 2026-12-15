@@ -5,79 +5,75 @@ use crate::{
 };
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 type Calls<'a> = Vec<(&'a str, &'a Expr<Ty>)>;
-fn calls<'a>(e: &'a Expr<Ty>, out: &mut Calls<'a>) {
+fn visit<'a>(e: &'a Expr<Ty>, out: &mut impl FnMut(&'a Expr<Ty>)) {
+    out(e);
     match &e.node {
         Node::List(items) => {
             for e in items {
-                calls(e, out)
+                visit(e, out)
             }
         }
         Node::Match(subject, arms) => {
-            calls(subject, out);
+            visit(subject, out);
             for arm in arms {
-                calls(&arm.value, out)
+                visit(&arm.value, out)
             }
         }
-        Node::Transition(e, _) | Node::Tag(_, Some(e)) | Node::Ascribe(_, e) => calls(e, out),
-        Node::Call(n, args) => {
-            out.push((n, e));
+        Node::Transition(e, _) | Node::Tag(_, Some(e)) | Node::Ascribe(_, e) => visit(e, out),
+        Node::Call(_, args) => {
             for a in args {
-                calls(a, out)
+                visit(a, out)
             }
         }
         Node::Binary(_, a, b) => {
-            calls(a, out);
-            calls(b, out)
+            visit(a, out);
+            visit(b, out)
         }
-        Node::Wrap(a) | Node::Unary(_, a) | Node::Field(a, _) => calls(a, out),
+        Node::Wrap(a) | Node::Unary(_, a) | Node::Field(a, _) => visit(a, out),
         _ => (),
     }
 }
-fn block<'a>(body: &'a [Stmt<Ty>], out: &mut Calls<'a>) {
+fn visit_block<'a>(body: &'a [Stmt<Ty>], out: &mut impl FnMut(&'a Expr<Ty>)) {
     for s in body {
         match s {
-            Stmt::Let(_, e) | Stmt::Eval(e) | Stmt::Return(_, Some(e)) => calls(e, out),
+            Stmt::Let(_, e) | Stmt::Eval(e) | Stmt::Return(_, Some(e)) => visit(e, out),
             Stmt::Return(_, None) => (),
             Stmt::For(_, e, b) => {
-                calls(e, out);
-                block(b, out)
+                visit(e, out);
+                visit_block(b, out)
             }
             Stmt::If(c, a, b) => {
-                calls(c, out);
-                block(a, out);
-                block(b, out)
+                visit(c, out);
+                visit_block(a, out);
+                visit_block(b, out)
             }
         }
     }
 }
-/// Include every syntactic call, even in contracts and unselected branches.
-pub(crate) fn call_sites(program: &Program) -> BTreeMap<&str, Vec<&Expr<Ty>>> {
-    let mut sites = vec![];
-    for f in program.0.functions.values() {
-        block(&f.body, &mut sites);
-        for (_, e) in &f.contracts {
-            calls(e, &mut sites)
-        }
-        for (_, e) in &f.branches.rejects {
-            calls(e, &mut sites)
-        }
-        for e in &f.branches.failure {
-            calls(e, &mut sites)
-        }
+fn record_call<'a>(e: &'a Expr<Ty>, out: &mut Calls<'a>) {
+    if let Node::Call(n, _) = &e.node {
+        out.push((n, e))
     }
-    for case in &program.0.cases {
-        for (_, e) in &case.given {
-            calls(e, &mut sites)
-        }
-        for e in &case.expected {
-            calls(e, &mut sites)
-        }
+}
+fn calls<'a>(e: &'a Expr<Ty>, out: &mut Calls<'a>) {
+    visit(e, &mut |e| record_call(e, out))
+}
+fn block<'a>(b: &'a [Stmt<Ty>], out: &mut Calls<'a>) {
+    visit_block(b, &mut |e| record_call(e, out))
+}
+
+/// Independent coverage inventory. A partial symbolic walk cannot silently skip a site.
+pub(crate) fn expressions<'a>(f: &'a crate::ir::Function, mut emit: impl FnMut(&'a Expr<Ty>)) {
+    visit_block(&f.body, &mut emit);
+    for (_, e) in &f.contracts {
+        visit(e, &mut emit)
     }
-    let mut by_name = BTreeMap::new();
-    for (name, call) in sites {
-        by_name.entry(name).or_insert_with(Vec::new).push(call);
+    for (_, e) in &f.branches.rejects {
+        visit(e, &mut emit)
     }
-    by_name
+    for e in &f.branches.failure {
+        visit(e, &mut emit)
+    }
 }
 /// Parse, bind, type check and enforce transitive permissions before execution.
 pub fn check(files: &Sources) -> Result<Program> {

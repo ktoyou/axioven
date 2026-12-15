@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 
 enum Obligation<'a> {
     Contract(&'a Function, usize),
+    Constraint(crate::ir::Ty, usize),
     Other(&'a str),
 }
 
@@ -37,6 +38,7 @@ impl Report<'_> {
             Obligation::Contract(f, _) if f.constructor => "invariant",
             Obligation::Contract(f, i) if f.contracts[i].0 => "ensures",
             Obligation::Contract(..) => "requires",
+            Obligation::Constraint(..) => "constraint",
             Obligation::Other(kind) => kind,
         };
         let mut row = json!({
@@ -54,20 +56,38 @@ impl Report<'_> {
             evidence.push(json!({"mechanism":mechanism,"result":"RuntimeEnforced"}));
             if let Some(proofs) = &self.proofs {
                 let outcome = match obligation {
-                    Obligation::Contract(f, i) if !f.constructor => {
-                        if f.contracts[i].0 {
+                    Obligation::Constraint(ty, i) => {
+                        row["proofScope"] = json!(
+                            "All production constructions and refined arithmetic, excluding fixtures"
+                        );
+                        proofs.ready.and_then(|_| proofs.constraint(ty, i))
+                    }
+                    Obligation::Contract(f, i) => {
+                        if f.constructor {
+                            row["proofScope"] =
+                                json!("All production constructors, excluding fixtures");
+                        } else if f.contracts[i].0 {
                             row["assumptions"] = json!(
                                 f.contracts
                                     .iter()
                                     .filter(|(post, _)| !*post)
-                                    .map(|(_, e)| self.sources.snippet(e.span))
+                                    .map(|(_, e)| self
+                                        .sources
+                                        .snippet(e.span)
+                                        .unwrap_or_default()
+                                        .to_owned())
+                                    .chain(f.branches.rejects.iter().map(|(_, e)| format!(
+                                        "false guard ({})",
+                                        self.sources.snippet(e.span).unwrap_or_default()
+                                    )))
                                     .collect::<Vec<_>>()
                             );
-                            row["proofScope"] =
-                                json!("All admitted inputs, checked body and this exit predicate");
+                            row["proofScope"] = json!(
+                                "Valid typed inputs on the success path, checked body and this exit predicate"
+                            );
                         } else {
                             row["proofScope"] = json!(
-                                "All explicit literal calls in this project, excluding external callers"
+                                "Production calls under caller path conditions, direct scalar literals checked unconditionally"
                             );
                         }
                         proofs.ready.and_then(|_| proofs.check(name, f, i))
@@ -183,7 +203,7 @@ impl Program {
                     report.record(
                         name,
                         &format!("constraint.{}", idx + 1),
-                        Obligation::Other("constraint"),
+                        Obligation::Constraint(*ty, idx),
                         c.span,
                         c.span,
                         "construction and arithmetic checks",
