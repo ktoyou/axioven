@@ -29,3 +29,6 @@ Check and verify expose optional [architecture](../language/architecture.md) and
 The build command accepts --target native or --target wasm, a single --output file and --format json. The default is native. Managed outputs under target/axioven are replaceable on success. Explicit output paths must be new files. Successful JSON reports the target, artifact and Built status. Reject duplicate flags and unsupported combinations. Run supports --engine ir for comparison with the default interpreter. See [COMP-NATIVE-001](../compiler/native.md).
 
 The c-lib target requires --export NAME and --output DIR. Publish the shared library and header together in a fresh directory. Return artifact, header and export in JSON. Reject --export for commands. See [RUNTIME-FFI-004](../runtime/ffi.md).
+
+## 0.7 proposed extension
+The lsp command hosts the [editor protocol](editor.md) on standard input and output. It does not interpret application code. The originating project remains the owner of all file paths and diagnostics.

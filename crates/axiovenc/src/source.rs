@@ -29,6 +29,10 @@ impl Sources {
             .collect();
         self.0.push(SourceFile { path, text, lines })
     }
+    /// Ordered paths and UTF-8 text used by this compilation.
+    pub fn documents(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.0.iter().map(|f| (f.path.as_str(), f.text.as_str()))
+    }
     pub(crate) fn files(&self) -> impl Iterator<Item = (SourceId, &str, &str)> {
         self.0
             .iter()

@@ -1,4 +1,10 @@
-# Axioven 0.6.0-dev · Scalar compilation and C exports
+# Axioven 0.7.0-dev · Editor diagnostics
+
+The [0.6 C boundary](https://github.com/ktoyou/axioven/actions/runs/49638025487) passed Core CI. The CLI and stdio language server now check the same sorted project snapshot. Six Node protocol tests passed against the built binary, including diagnostic parity with CLI checks for bank, transfer and protected. Unsaved multi-file edits, close recovery, stale versions, UTF-16 ranges, malformed JSON and shutdown were exercised. Three Rust tests cover byte framing, local URIs and Unicode positions.
+
+Local formatting, Clippy, build and all 101 ordinary Rust tests passed. The server checks the whole project and publishes its first diagnostic. It supports local file workspaces and never runs a solver or application. Next, check source-preserving formatting before enabling writes.
+
+## Historical Scalar compilation and C exports
 
 The [native and WASI backend](https://github.com/ktoyou/axioven/commit/3e158559f7bd016d580605fef48a5099c3f3c9eb) passed [Core CI](https://github.com/ktoyou/axioven/actions/runs/49636869566). A pure specified operation can now be exported to C. The [bank client](../examples/bank/client.c) returned 80, identified R4101 at specs/account.spec.axv line 3 column 14, then returned 75. A separate four-thread test made 8,000 calls across postcondition failures, overflow, invalid withdrawals and successes. Other tests checked Bool input validation, Unit results, private contracts, unsupported signatures and incomplete backend output. The host library exported only axioven_v1_call in the local macOS symbol inspection.
 

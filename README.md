@@ -5,7 +5,11 @@ A general-purpose, specification-first programming language designed for human-g
 
 The owner defines the contract. Humans or agents supply implementations. The compiler checks signatures, types and effects. The interpreter checks predicates on executed calls. An optional solver checks scalar contracts, numeric refinements, immutable records and calls on supported paths.
 
-## Axioven 0.6.0-dev · Standalone commands
+## Axioven 0.7.0-dev · Editor tools
+
+Use `axioven lsp` as a stdio language server for .axv and .spec.axv files. It checks unsaved documents together with the rest of the project. Errors point to the original source and related declarations. See [editor setup](docs/reference/cli.md#editor-diagnostics).
+
+## Standalone commands
 
 The [scalar instruction set](specs/compiler/executable-ir.md) makes evaluation order, runtime guards and early exits explicit. Compare the original bank withdrawal through the default interpreter and the lowered instructions.
 

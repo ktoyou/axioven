@@ -1,4 +1,4 @@
-# CLI 0.6 · Draft
+# CLI 0.7 · Draft
 Run from the directory containing axioven.toml. The file is a marker. Its values are currently ignored. Discovery sorts UTF-8 paths recursively within specs then src. Put only .spec.axv declarations in specs and ordinary .axv sources in src. Symlinks within these trees are rejected. Directories do not introduce namespaces.
 
 | Command | Behavior |
@@ -6,6 +6,7 @@ Run from the directory containing axioven.toml. The file is a marker. Its values
 | axioven --version | Print the package version |
 | axioven new NAME | Create a fresh directory, marker, specs and runnable main. Use ASCII letters, digits, hyphens and underscores |
 | axioven check | Analyze a library or executable without running it |
+| axioven lsp | Serve local editor projects over stdio with UTF-16 diagnostic ranges |
 | axioven run | Check then invoke a Unit main, supplying a ConsoleWriter only when explicitly granted |
 | axioven run --engine ir | Check the whole project, lower the entry graph and execute scalar instructions |
 | axioven build | Check and compile the entry graph into a host command |
@@ -17,6 +18,10 @@ Run from the directory containing axioven.toml. The file is a marker. Its values
 | axioven verify --strict | Fail when any runtime obligation, including value constraints, guards and failure conditions, lacks formal proof. Zero obligations pass vacuously |
 
 Exit 0 means the command succeeded. Exit 1 covers diagnostics, verified violations and unsatisfied strict mode. Human diagnostics use stderr. Add `--format json` to build, check, test or verify for a single JSON object on stdout, including on failure. Static failure returns the first diagnostic. Strict proof failure returns the report with strictFailed set.
+
+## Editor diagnostics
+
+Configure an LSP client to launch `axioven lsp` for .axv files under a workspace containing one or more projects. The server uses the nearest marker within a workspace folder. It checks all project files on each change and publishes the first error. Closing a document restores its disk version. Open documents may include new files. Save and watched-file notifications refresh disk state. The [editor protocol](../../specs/tooling/editor.md) describes limits, transport and coordinate conversion. No verification or application runs occur during editing.
 
 ## Building a command
 

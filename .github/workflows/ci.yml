@@ -11,6 +11,7 @@ jobs:
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
       - run: cargo build --workspace
+      - run: node --test tools/editor.test.mjs
       - run: rustup target add wasm32-wasip1
       - name: Compare standalone WASI commands with the interpreter
         run: cargo test --workspace wasm_ -- --ignored
