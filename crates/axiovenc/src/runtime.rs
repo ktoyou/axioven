@@ -1,3 +1,4 @@
+pub(crate) mod debug;
 use crate::{
     Result, Span, error,
     ir::{Program, Ty},
@@ -130,6 +131,7 @@ fn binary(op: Op, l: Value, r: Value, s: Span) -> Result<Value> {
     }
 }
 struct Machine<'a> {
+    debug: Option<debug::Trace<'a>>,
     program: &'a Program,
     out: &'a mut dyn Write,
 }
@@ -147,6 +149,7 @@ impl Machine<'_> {
         d: usize,
     ) -> Result<Option<usize>> {
         for (i, (_, condition)) in guards.iter().enumerate() {
+            self.visit(condition.span, env)?;
             if self.eval(condition, env, d)? == Value::Bool(true) {
                 return Ok(Some(i));
             }
@@ -160,6 +163,7 @@ impl Machine<'_> {
         env: &Env,
         d: usize,
     ) -> Result<()> {
+        self.visit(pred.span, env)?;
         if self.eval(pred, env, d)? == Value::Bool(true) {
             return Ok(());
         }
@@ -191,10 +195,26 @@ impl Machine<'_> {
                 (true, [Value::ConsoleWriter, value]) | (false, [value]) => value,
                 _ => return Err(invalid(site)),
             };
-            writeln!(self.out, "{value}")
-                .map_err(|e| error("R4004", "runtime", site, e.to_string()))?;
+            let out: &mut dyn Write = match &mut self.debug {
+                Some(trace) => trace.observer,
+                None => self.out,
+            };
+            writeln!(out, "{value}").map_err(|e| error("R4004", "runtime", site, e.to_string()))?;
             return Ok(Value::Unit);
         }
+        if let Some(trace) = &mut self.debug {
+            trace.frames.push(debug::DebugFrame {
+                name: n.trim_start_matches('@').into(),
+                ..Default::default()
+            });
+        }
+        let result = self.invoke(n, args, site, d);
+        if let Some(trace) = &mut self.debug {
+            trace.frames.pop();
+        }
+        result
+    }
+    fn invoke(&mut self, n: &str, args: Vec<Value>, site: Span, d: usize) -> Result<Value> {
         let f = self
             .program
             .0
@@ -211,6 +231,7 @@ impl Machine<'_> {
         // Entities are immutable. Every value enters the program through this guard.
         if f.constructor {
             for (_, pred) in &f.contracts {
+                self.visit(pred.span, &env)?;
                 if self.eval(pred, &env, d + 1)? != Value::Bool(true) {
                     let mut err = error("R4103", "runtime", pred.span, "Entity invariant violated");
                     err.related = Some(site);
@@ -240,7 +261,11 @@ impl Machine<'_> {
                 env.insert("result".into(), v);
             }
             for (after, e) in &f.contracts {
-                if *after == post && self.eval(e, &env, d + 1)? != Value::Bool(true) {
+                if *after != post {
+                    continue;
+                }
+                self.visit(e.span, &env)?;
+                if self.eval(e, &env, d + 1)? != Value::Bool(true) {
                     let mut err = if post {
                         error("R4102", "runtime", e.span, "Postcondition violated")
                     } else {
@@ -262,6 +287,7 @@ impl Machine<'_> {
     }
     fn block(&mut self, b: &[Stmt<Ty>], env: &mut Env, d: usize) -> Result<Option<Value>> {
         for s in b {
+            self.visit(debug::statement(s), env)?;
             match s {
                 Stmt::For(loop_) => {
                     let Value::List(items) = self.eval(&loop_.list, env, d + 1)? else {
@@ -273,6 +299,7 @@ impl Machine<'_> {
                             inner.insert(cursor.text.clone(), Value::Int(index as i64));
                         }
                         for pred in &loop_.invariants {
+                            self.visit(pred.span, &inner)?;
                             let checked = self.eval(pred, &inner, d + 1).map_err(|mut err| {
                                 err.loop_predicate = Some(pred.span);
                                 err.details["index"] = serde_json::json!(index);
@@ -468,6 +495,13 @@ impl Machine<'_> {
 impl Program {
     /// Run the Unit entry point, supplying only capabilities granted at the root.
     pub fn run(&self, out: &mut (impl Write + Send)) -> Result<()> {
+        self.execute(out, None)
+    }
+    fn execute<'a>(
+        &'a self,
+        out: &'a mut (impl Write + Send),
+        debug: Option<debug::Trace<'a>>,
+    ) -> Result<()> {
         let Some((entry, main)) = self
             .0
             .functions
@@ -502,9 +536,13 @@ impl Program {
             let worker = thread::Builder::new()
                 .stack_size(16 * 1024 * 1024)
                 .spawn_scoped(scope, move || {
-                    Machine { program: self, out }
-                        .call(entry, args, span, 0)
-                        .map(|_| ())
+                    Machine {
+                        program: self,
+                        out,
+                        debug,
+                    }
+                    .call(entry, args, span, 0)
+                    .map(|_| ())
                 })
                 .map_err(|e| error("R4004", "runtime", span, e.to_string()))?;
             worker.join().map_err(|_| invalid(span))?
@@ -665,6 +703,7 @@ impl Program {
         for case in &self.0.cases {
             let mut output = std::io::sink();
             let failure = Machine {
+                debug: None,
                 program: self,
                 out: &mut output,
             }
@@ -700,6 +739,7 @@ fn runtime_print_requires_the_host_writer_when_granted() {
     let program = crate::check(&files).unwrap();
     let mut buffer = vec![];
     let mut machine = Machine {
+        debug: None,
         program: &program,
         out: &mut buffer,
     };
@@ -820,6 +860,7 @@ impl Program {
     ) -> Option<serde_json::Value> {
         let mut sink = std::io::sink();
         let mut machine = Machine {
+            debug: None,
             program: self,
             out: &mut sink,
         };
@@ -840,6 +881,7 @@ impl Program {
         };
         let mut sink = std::io::sink();
         let mut machine = Machine {
+            debug: None,
             program: self,
             out: &mut sink,
         };
@@ -874,6 +916,7 @@ impl Program {
     ) -> Option<serde_json::Value> {
         let mut sink = std::io::sink();
         let mut machine = Machine {
+            debug: None,
             program: self,
             out: &mut sink,
         };
@@ -921,6 +964,7 @@ impl Program {
         };
         let mut sink = std::io::sink();
         let machine = Machine {
+            debug: None,
             program: self,
             out: &mut sink,
         };
@@ -948,6 +992,7 @@ impl Program {
         use serde_json::json;
         let mut sink = std::io::sink();
         let mut machine = Machine {
+            debug: None,
             program: self,
             out: &mut sink,
         };
@@ -1008,6 +1053,7 @@ impl Program {
         let (post, predicate) = f.contracts.get(index)?;
         let mut sink = std::io::sink();
         let mut machine = Machine {
+            debug: None,
             program: self,
             out: &mut sink,
         };

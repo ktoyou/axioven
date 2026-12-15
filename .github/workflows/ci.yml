@@ -11,7 +11,7 @@ jobs:
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
       - run: cargo build --workspace
-      - run: node --test tools/editor.test.mjs
+      - run: node --test tools/editor.test.mjs tools/debug.test.mjs
       - name: Check formatting of all Axioven examples
         run: for marker in examples/*/axioven.toml; do (cd "$(dirname "$marker")" && ../../target/debug/axioven fmt --check) || exit 1; done
       - run: rustup target add wasm32-wasip1

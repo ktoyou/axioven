@@ -1,6 +1,7 @@
 //! Project discovery, command dispatch and diagnostic presentation.
 #![forbid(unsafe_code)]
 mod build;
+mod debug;
 mod docs;
 mod editor;
 mod format;
@@ -17,7 +18,7 @@ use std::{
     process::ExitCode,
 };
 
-const USAGE: &str = "axioven --version | lsp | doc [--format json] | package (list | add DIR | remove NAME) [--format json] | fmt [--check] [--format json] | new NAME | check [--format json] | build [--target native|wasm] [--output FILE] [--format json] | build --target c-lib --export NAME --output DIR [--format json] | run [--engine ir] | test [--format json] | verify [--solver z3] [--strict] [--format json]";
+const USAGE: &str = "axioven --version | lsp | debug | doc [--format json] | package (list | add DIR | remove NAME) [--format json] | fmt [--check] [--format json] | new NAME | check [--format json] | build [--target native|wasm] [--output FILE] [--format json] | build --target c-lib --export NAME --output DIR [--format json] | run [--engine ir] | test [--format json] | verify [--solver z3] [--strict] [--format json]";
 fn issue(message: impl ToString) -> Value {
     json!({"schemaVersion":1,"code":"E0001","phase":"project","severity":"error","message":message.to_string(),"location":null,"related":[],"details":{}})
 }
@@ -96,6 +97,7 @@ fn dispatch(args: &[String], json: bool) -> Result<bool, Value> {
         return Err(issue(USAGE));
     };
     match (cmd.as_str(), rest) {
+        ("debug", []) => debug::serve().map_err(issue)?,
         ("lsp", []) => return editor::serve().map_err(issue),
         ("package", _) => return packages::command(rest, &mut out),
         ("fmt", _) => return format::command(rest, &mut out),

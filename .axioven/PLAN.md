@@ -96,3 +96,6 @@ Resolve and inspect local dependencies. Keep library modules isolated during bin
 
 ### Reference tools
 Keep public signatures during qualification. Join declaration locations with the checked requirement inventory and test both Markdown and JSON on source and library projects. Validate editor document symbols against the same index.
+
+### Source debugging
+Expose live interpreter stops for executable statements and contract clauses. Verify breakpoints, stepping, stack positions, output, redaction and termination over the framed adapter before wiring up the editor.

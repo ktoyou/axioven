@@ -50,6 +50,9 @@ impl Sources {
     pub(crate) fn owner(&self, id: SourceId) -> Option<&Arc<Package>> {
         self.0.get(id.0)?.owner.as_ref()
     }
+    pub(crate) fn text(&self, id: SourceId) -> &str {
+        self.0.get(id.0).map_or("", |file| file.text.as_str())
+    }
     /// Ordered paths and UTF-8 text used by this compilation.
     pub fn documents(&self) -> impl Iterator<Item = (&str, &str)> {
         self.0.iter().map(|f| (f.path.as_str(), f.text.as_str()))

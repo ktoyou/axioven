@@ -1,4 +1,10 @@
-# Axioven 0.7.0-dev · Public reference
+# Axioven 0.7.0-dev · Source debugging
+
+The [public reference](https://github.com/ktoyou/axioven/actions/runs/49645169611) passed Core CI. The live interpreter now exposes selected statement and predicate locations to a stdio debug adapter. Four interactive tests stepped into withdraw, checked both frames, inspected result 80 at a postcondition and returned to main before any output. A faulty credit matched the original interpreter diagnostic. A protected request was summarized without its payload. Disconnecting prevented the pending print. Invalid source failed launch.
+
+Local formatting, Clippy, build, 112 ordinary Rust tests and all 149 with each of Z3 5.5.0 and 4.13.3 passed. Nine editor protocol tests and four debug conversations passed. All ten projects passed the formatting gate. Debug control is synchronous at visible sites. Native debugging and arbitrary expression evaluation remain outside this version. Next, exercise both protocols through an actual VS Code extension.
+
+## Historical Public reference
 
 The [package change](https://github.com/ktoyou/axioven/actions/runs/49644457753) passed Core CI. All ten projects generated checked reference JSON. The verified transfer identifies Money as a Decimal value with two constraints, Account as an entity with two invariants and CanWithdraw as a concept with two conditions. The editor navigation test moved these symbols by one unsaved line and checked the exact UTF-16 name range. Tests matched bank requirement IDs against offline verification and excluded private helpers and protected fixtures.
 

@@ -7,6 +7,7 @@ Run from the directory containing axioven.toml. The manifest declares a package 
 | axioven new NAME | Create a fresh directory, marker, specs and runnable main. Use ASCII letters, digits, hyphens and underscores |
 | axioven check | Analyze a library or executable without running it |
 | axioven doc | Generate the checked public reference in Markdown or JSON |
+| axioven debug | Serve a live Debug Adapter Protocol session on stdio |
 | axioven lsp | Serve local editor projects over stdio with UTF-16 diagnostic ranges |
 | axioven fmt --check | Check a valid project, list formatting changes and exit 1 for drift without writing |
 | axioven fmt | Prepare the whole project, then replace changed files individually |
@@ -56,6 +57,12 @@ ledger = "packages/ledger"
 Paths are relative to the manifest declaring them. All resolved paths stay within the application root, outside src and specs. Library sources require named modules. A package can import public declarations from direct dependencies. Private symbols stay private. The root owns main and any project-wide architecture policy. The compiler checks the combined project. Root formatting leaves library files untouched.
 
 Use the optional trailing `--format json` for the graph. Changes validate the candidate manifest graph before publication. Run check to validate imports after an edit. The editor uses an enclosing application snapshot for open library files included in its graph. The [package design](../../specs/tooling/packages.md) limits resolution to 256 packages and excludes registry access.
+
+## Debugging
+
+Configure a [Debug Adapter Protocol](https://microsoft.github.io/debug-adapter-protocol/specification) client to start `axioven debug`. Send a launch request with the project directory in project or cwd. Set stopOnEntry to true for an initial stop. The adapter checks saved sources and publishes executable breakpoint lines during configuration. Send configurationDone to begin execution. A stop precedes evaluation of the selected statement or predicate.
+
+Use stepIn to enter a call, next to step within a frame, stepOut to return and continue to run to the next breakpoint. Set breakpoints on a specification to inspect inputs and the result while contracts are evaluated. Locals show numbers and Booleans. Secrets are redacted and strings and aggregate values are summarized. All application output travels through protocol events. The [debugger](../../specs/tooling/debug.md) is synchronous and interpreter-only. A stopped session supports disconnect. The adapter does not evaluate arbitrary expressions or modify values.
 
 ## Building a command
 

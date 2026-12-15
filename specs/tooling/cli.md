@@ -38,3 +38,5 @@ Use fmt with optional --check and --format json. Check mode reports drift and pe
 The [local package manager](packages.md) reads package names and dependency paths. Other manifest data is preserved. Use package list, package add DIR and package remove NAME.
 
 The doc command emits [checked reference documentation](documentation.md). Use --format json for machine-readable declarations.
+
+The debug command hosts the [debug adapter](debug.md) over stdio. Launch requests select a saved project. Output and faults use adapter events.

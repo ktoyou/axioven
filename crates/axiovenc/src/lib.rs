@@ -29,4 +29,5 @@ mod matching;
 mod modules;
 mod proof;
 mod runtime;
+pub use runtime::debug::{DebugFrame, Debugger};
 mod verify;
