@@ -36,3 +36,5 @@ The lsp command hosts the [editor protocol](editor.md) on standard input and out
 Use fmt with optional --check and --format json. Check mode reports drift and performs no writes. Default mode publishes checked replacements. See [formatting](format.md).
 
 The [local package manager](packages.md) reads package names and dependency paths. Other manifest data is preserved. Use package list, package add DIR and package remove NAME.
+
+The doc command emits [checked reference documentation](documentation.md). Use --format json for machine-readable declarations.

@@ -559,6 +559,15 @@ pub fn collect(
                     text: h.resolve(&name),
                     span: extra.domain.sites.get(i).copied().unwrap_or(Span::NONE),
                 };
+                if h.module.is_empty()
+                    || h.public.contains_key(&name)
+                    || name.strip_suffix("Error").is_some_and(|op| {
+                        h.public.contains_key(op) && extra.branches.contains_key(op)
+                    })
+                {
+                    all.reference
+                        .push(crate::documentation::Entry::domain(&t, &kind));
+                }
                 all.domain.register(&t, kind)?;
             }
         }
@@ -591,6 +600,8 @@ pub fn collect(
             all.cases.push(case)
         }
         for mut d in decls {
+            let public = h.public.contains_key(d.name.text.trim_start_matches('@'))
+                || (h.module.is_empty() && d.role != Role::Function);
             if d.name.text == "main"
                 && matches!(d.role, Role::Function | Role::Impl)
                 && main.replace(d.name.span).is_some()
@@ -613,6 +624,12 @@ pub fn collect(
                 h.ty(t, &d.params)
             }
             h.ty(&mut d.output, &d.params);
+            if public && d.role != Role::Impl {
+                all.reference.push(crate::documentation::Entry::declaration(
+                    &d,
+                    all.aliases.get(&d.name.text),
+                ));
+            }
             for (_, e) in &mut d.contracts {
                 h.expr(e, &scope)
             }

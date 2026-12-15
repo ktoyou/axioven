@@ -1,6 +1,7 @@
 //! Project discovery, command dispatch and diagnostic presentation.
 #![forbid(unsafe_code)]
 mod build;
+mod docs;
 mod editor;
 mod format;
 mod packages;
@@ -16,7 +17,7 @@ use std::{
     process::ExitCode,
 };
 
-const USAGE: &str = "axioven --version | lsp | package (list | add DIR | remove NAME) [--format json] | fmt [--check] [--format json] | new NAME | check [--format json] | build [--target native|wasm] [--output FILE] [--format json] | build --target c-lib --export NAME --output DIR [--format json] | run [--engine ir] | test [--format json] | verify [--solver z3] [--strict] [--format json]";
+const USAGE: &str = "axioven --version | lsp | doc [--format json] | package (list | add DIR | remove NAME) [--format json] | fmt [--check] [--format json] | new NAME | check [--format json] | build [--target native|wasm] [--output FILE] [--format json] | build --target c-lib --export NAME --output DIR [--format json] | run [--engine ir] | test [--format json] | verify [--solver z3] [--strict] [--format json]";
 fn issue(message: impl ToString) -> Value {
     json!({"schemaVersion":1,"code":"E0001","phase":"project","severity":"error","message":message.to_string(),"location":null,"related":[],"details":{}})
 }
@@ -117,7 +118,7 @@ fn dispatch(args: &[String], json: bool) -> Result<bool, Value> {
             }
             .map_err(issue)?
         }
-        ("check" | "verify" | "run" | "test", _) => {
+        ("check" | "verify" | "run" | "test" | "doc", _) => {
             let mut strict = false;
             let mut ir = false;
             let mut z3 = false;
@@ -144,7 +145,15 @@ fn dispatch(args: &[String], json: bool) -> Result<bool, Value> {
             }
             let sources = load()?;
             let p = check(&sources).map_err(|e| e.json(&sources))?;
-            if cmd == "test" {
+            if cmd == "doc" {
+                let report = p.documentation(&sources);
+                if json {
+                    writeln!(out, "{report}")
+                } else {
+                    docs::markdown(&report, &mut out)
+                }
+                .map_err(issue)?
+            } else if cmd == "test" {
                 let report = p.test(&sources).map_err(|e| e.json(&sources))?;
                 if json {
                     writeln!(out, "{report}").map_err(issue)?

@@ -8,5 +8,7 @@ For [local dependencies](packages.md) inside a workspace, use the enclosing cons
 ## Protocol
 Serve the [LSP 3.17](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/) subset over stdio with byte-counted UTF-8 JSON-RPC messages. Limit headers to 8 KiB and a body to 16 MiB. Support initialize, initialized, incremental and full sync, save, watched-file refresh, shutdown and exit. Accept local file URIs. Use zero-based UTF-16 code units for editor ranges. Keep COMP-DIAG-001 byte spans and one-based CLI coordinates unchanged. Use exclusive end positions. Reject edits splitting a surrogate pair. Count CRLF as one line break.
 
+For open documents provide formatting edits and public document symbols. Use the same checked snapshot as diagnostics. Return an empty symbol list on invalid source. The [reference index](documentation.md) supplies public names and selection ranges.
+
 ## Diagnostics and acceptance
 Publish the first compiler error by URI with its code, severity, message, original phase, range and related locations. Include document versions when available. Clear obsolete errors by publishing empty lists. Report unlocated project failures separately. Test the actual framed server with multiple unsaved documents, nested paths, encoded filenames, stale edits, cross-file errors, recovery and clean shutdown. Compare bank, transfer and protected with CLI diagnostics. Limit support to local projects on macOS and Linux for now.

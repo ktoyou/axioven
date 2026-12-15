@@ -93,3 +93,6 @@ Run the read-only path on the nine examples. Compare candidate text and executio
 
 ### Local packages
 Resolve and inspect local dependencies. Keep library modules isolated during binding and preserve their ownership across editor overlays and formatter candidates. Check graph edits and execution with a diamond dependency graph.
+
+### Reference tools
+Keep public signatures during qualification. Join declaration locations with the checked requirement inventory and test both Markdown and JSON on source and library projects. Validate editor document symbols against the same index.

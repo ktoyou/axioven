@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 mod cases;
 mod decimal;
+mod documentation;
 mod domain;
 mod lexer;
 mod source;

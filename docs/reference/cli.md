@@ -6,6 +6,7 @@ Run from the directory containing axioven.toml. The manifest declares a package 
 | axioven --version | Print the package version |
 | axioven new NAME | Create a fresh directory, marker, specs and runnable main. Use ASCII letters, digits, hyphens and underscores |
 | axioven check | Analyze a library or executable without running it |
+| axioven doc | Generate the checked public reference in Markdown or JSON |
 | axioven lsp | Serve local editor projects over stdio with UTF-16 diagnostic ranges |
 | axioven fmt --check | Check a valid project, list formatting changes and exit 1 for drift without writing |
 | axioven fmt | Prepare the whole project, then replace changed files individually |
@@ -27,6 +28,12 @@ Exit 0 means the command succeeded. Exit 1 covers diagnostics, verified violatio
 ## Editor diagnostics
 
 Configure an LSP client to launch `axioven lsp` for .axv files under a workspace containing one or more projects. The server uses the nearest marker within a workspace folder. It checks all project files on each change and publishes the first error. Closing a document restores its disk version. Open documents may include new files. Save and watched-file notifications refresh disk state. The [editor protocol](../../specs/tooling/editor.md) describes limits, transport and coordinate conversion. No verification or application runs occur during editing.
+
+## Public reference
+
+Use `axioven doc` in a valid project. Redirect stdout to a Markdown file to save the reference. The optional JSON form includes package names, qualified declarations, signatures, source locations, effect names, contract clauses and declared examples. A clause ID corresponds to the same requirement in offline verification. Concept definitions use means clauses. Ordered rejection rules include their reasons.
+
+Generating documentation performs static checks only. Run test for example outcomes and verify for evidence. Implementation bodies, private helpers and example payloads are omitted. See [TOOL-DOC-005](../../specs/tooling/documentation.md). The language server also handles textDocument/documentSymbol using the public index of the open file.
 
 ## Formatting
 

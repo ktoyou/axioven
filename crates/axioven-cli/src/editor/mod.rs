@@ -108,7 +108,7 @@ struct Server {
 }
 
 impl Server {
-    fn formatting(&self, id: &Value, params: &Value) -> Value {
+    fn document_request(&self, id: &Value, params: &Value, symbols: bool) -> Value {
         let Some(path) = params["textDocument"]["uri"].as_str().and_then(text::path) else {
             return error(id, -32602, "Expected a local document");
         };
@@ -125,6 +125,32 @@ impl Server {
         let Some(selected) = path.strip_prefix(root).ok().and_then(Path::to_str) else {
             return error(id, -32602, "Unknown document");
         };
+        if symbols {
+            let Ok(program) = axiovenc::check(&sources) else {
+                return reply(id, json!([]));
+            };
+            let reference = program.documentation(&sources);
+            let mut rows = vec![];
+            for entry in reference["declarations"].as_array().into_iter().flatten() {
+                if entry["location"]["file"] != selected {
+                    continue;
+                }
+                let Some((_, location)) = w.location(root, &sources, &entry["location"]) else {
+                    continue;
+                };
+                let kind = match entry["kind"].as_str() {
+                    Some("enum" | "lifecycle") => 10,
+                    Some("entity") => 23,
+                    Some("value") => 5,
+                    _ => 12,
+                };
+                rows.push(
+                    json!({"name":entry["name"],"detail":entry["signature"],"kind":kind,
+                    "range":location["range"],"selectionRange":location["range"]}),
+                );
+            }
+            return reply(id, json!(rows));
+        }
         let Ok(candidate) = axiovenc::format_document(&sources, selected) else {
             return error(id, -32803, "Fix project errors before formatting");
         };
@@ -233,7 +259,7 @@ impl Server {
             return vec![reply(
                 id,
                 json!({"capabilities":{"positionEncoding":"utf-16",
-                "documentFormattingProvider":true,"textDocumentSync":{"openClose":true,"change":2,"save":true}},
+                "documentFormattingProvider":true,"documentSymbolProvider":true,"textDocumentSync":{"openClose":true,"change":2,"save":true}},
                 "serverInfo":{"name":"axioven","version":env!("CARGO_PKG_VERSION")}}),
             )];
         }
@@ -245,7 +271,9 @@ impl Server {
             };
         }
         match method {
-            "textDocument/formatting" if request => vec![self.formatting(id, params)],
+            "textDocument/formatting" | "textDocument/documentSymbol" if request => {
+                vec![self.document_request(id, params, method == "textDocument/documentSymbol")]
+            }
             "shutdown" if request => {
                 self.shutdown = true;
                 vec![reply(id, Value::Null)]

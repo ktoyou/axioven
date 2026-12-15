@@ -1,4 +1,10 @@
-# Axioven 0.7.0-dev · Local packages
+# Axioven 0.7.0-dev · Public reference
+
+The [package change](https://github.com/ktoyou/axioven/actions/runs/49644457753) passed Core CI. All ten projects generated checked reference JSON. The verified transfer identifies Money as a Decimal value with two constraints, Account as an entity with two invariants and CanWithdraw as a concept with two conditions. The editor navigation test moved these symbols by one unsaved line and checked the exact UTF-16 name range. Tests matched bank requirement IDs against offline verification and excluded private helpers and protected fixtures.
+
+Formatting, Clippy, build, 112 ordinary Rust tests, nine Node protocol tests and the example formatting gate passed. Reference generation never executes the application or solver. Next, add source-level debugging and a VS Code client.
+
+## Historical Local packages
 
 The [formatter](https://github.com/ktoyou/axioven/actions/runs/49643527009) passed Core CI. The new [wallet example](../examples/packages) resolves ledger by path. The interpreter, native command and WASI command printed 80. Z3 proved its four stated requirements. The graph tests cover a shared dependency, cycles, attempted escapes, name mismatches, private symbols, direct dependency rules, root ownership and manifest preservation. Editing an unsaved ledger file updated the consuming application in the language server.
 

@@ -11,6 +11,8 @@ Use `axioven lsp` as a stdio language server for .axv and .spec.axv files. It ch
 
 Run `axioven fmt --check` to preview changed paths and `axioven fmt` to format a valid project. Editor formatting uses the same [source-preserving rules](specs/tooling/format.md).
 
+Run `axioven doc` to generate a Markdown reference or `axioven doc --format json` for the public declaration index. The editor uses the same index for document symbols. In the [verified project](examples/verified/specs/account.spec.axv), look for Money, Account and CanWithdraw to see how values, entities and concepts are defined.
+
 ## Local packages
 
 The [wallet project](examples/packages) imports an operation from its [ledger package](examples/packages/packages/ledger/specs/available.spec.axv). From the repository root, inspect the graph and run the checked application.

@@ -299,3 +299,22 @@ test("unsaved library changes invalidate the consuming application", (t) => {
   assert.equal(messages.filter((m) => m.params?.uri === main).length, 5);
   assert.equal(readFileSync(join(root, source), "utf8"), original);
 });
+
+test("document symbols share the public reference and unsaved ranges", (t) => {
+  const root = fixture(t, "verified"),
+    path = "specs/account.spec.axv",
+    uri = file(root, path);
+  const text = "// 🙂\n" + readFileSync(join(root, path), "utf8");
+  const response = session(root, [
+    open(uri, text),
+    msg("textDocument/documentSymbol", { textDocument: { uri } }, 32),
+  ]);
+  const entries = response.find((m) => m.id === 32).result;
+  const money = entries.find((s) => s.name === "bank.domain.Money");
+  assert.equal(money.detail, "bank.domain.Money based on Decimal");
+  assert.deepEqual(money.selectionRange, {
+    start: { line: 3, character: 10 },
+    end: { line: 3, character: 15 },
+  });
+  assert.equal(entries.length, 3);
+});

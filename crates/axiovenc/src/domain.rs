@@ -110,6 +110,7 @@ pub struct Case<T> {
 }
 #[derive(Default)]
 pub struct Extras {
+    pub reference: Vec<crate::documentation::Entry>,
     pub public_specs: std::collections::BTreeSet<String>,
     pub domain: Domain,
     pub branches: BTreeMap<String, Branches<()>>,

@@ -1128,3 +1128,108 @@ fn format_check_preflight_and_write() {
     assert_eq!(p.command(&["run"], true).stdout, b"80\n");
     p.command(&["fmt", "--check", "--check"], false);
 }
+
+#[test]
+fn public_reference_matches_offline_rules_and_skips_execution() {
+    let p = Project::new("reference");
+    p.bank();
+    p.write(
+        "src/main.axv",
+        "fn hidden()->Int{return 11;} fn main()->Unit{1/0;}",
+    );
+    let doc = p.json(&["doc", "--format", "json"], true);
+    assert_eq!(doc["declarations"].as_array().unwrap().len(), 1);
+    let entry = &doc["declarations"][0];
+    assert_eq!(
+        entry["signature"],
+        "withdraw(balance: Int, amount: Int) -> Int"
+    );
+    assert_eq!(entry["location"]["file"], "specs/account.spec.axv");
+    let offline = p.json(&["verify", "--format", "json"], true);
+    assert_eq!(entry["clauses"].as_array().unwrap().len(), 4);
+    for (i, c) in entry["clauses"].as_array().unwrap().iter().enumerate() {
+        let row = &offline["requirements"][i];
+        assert_eq!(c["id"], row["requirementId"]);
+        assert_eq!(c["text"], row["condition"]);
+        assert_eq!(c["location"], row["specification"]);
+    }
+    let markdown = String::from_utf8(p.command(&["doc"], true).stdout).unwrap();
+    assert!(markdown.contains("result == balance - amount"));
+    assert!(!markdown.contains("hidden") && !markdown.contains("Proven"));
+    p.write("src/main.axv", "@");
+    assert_eq!(
+        p.json(&["doc", "--format", "json"], false),
+        p.json(&["check", "--format", "json"], false)
+    );
+}
+
+#[test]
+fn domain_reference_preserves_concepts_effects_and_private_data() {
+    let reference = |name: &str| {
+        let base = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../examples")
+            .join(name);
+        let output = Command::new(BIN)
+            .current_dir(base)
+            .args(["doc", "--format", "json"])
+            .output()
+            .unwrap();
+        assert!(output.status.success());
+        let doc: Value = serde_json::from_slice(&output.stdout).unwrap();
+        doc["declarations"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| (e["name"].as_str().unwrap().to_owned(), e.clone()))
+            .collect::<std::collections::BTreeMap<_, _>>()
+    };
+    let project = reference("verified");
+    assert_eq!(
+        project["bank.domain.Money"]["signature"],
+        "bank.domain.Money based on Decimal"
+    );
+    assert_eq!(
+        project["bank.domain.CanWithdraw"]["clauses"][1]["text"],
+        "amount must not exceed balance - reserve"
+    );
+    assert_eq!(
+        project["bank.api.Transfer"]["examples"][0]["name"],
+        "LastCentFits"
+    );
+    assert_eq!(
+        reference("transfer")["Account"]["clauses"]
+            .as_array()
+            .unwrap()
+            .len(),
+        3
+    );
+    assert_eq!(
+        reference("packages")["bank.ledger.available"]["package"],
+        "ledger"
+    );
+    let protected = reference("protected");
+    assert_eq!(
+        protected["ui.console.display"]["effects"][0],
+        "Console.Write"
+    );
+    assert!(!protected.contains_key("app.forward"));
+    assert!(
+        !serde_json::to_string(&protected)
+            .unwrap()
+            .contains("fixture-only")
+    );
+    let payments = reference("payments");
+    let rules = payments["Transfer"]["clauses"].as_array().unwrap();
+    assert!(
+        rules
+            .iter()
+            .any(|r| r["reason"] == "InsufficientFunds"
+                && r["text"] == "when sender.balance < amount")
+    );
+    assert!(
+        reference("lifecycle")["bank.payments.Payment"]["signature"]
+            .as_str()
+            .unwrap()
+            .contains("starts at Submitted")
+    );
+}

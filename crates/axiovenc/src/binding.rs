@@ -209,6 +209,7 @@ pub fn bind(files: &Sources) -> Result<TypedModule> {
     }
     let protected = crate::secrets::check(&types, &out, &cases)?;
     Ok(TypedModule {
+        reference: extra.reference,
         public_specs: extra.public_specs,
         protected,
         architecture,

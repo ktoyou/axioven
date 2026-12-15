@@ -31,3 +31,5 @@
 - [TOOL-FMT-003](../specs/tooling/format.md) → lexical preservation, checked candidate project, idempotence, staged writes and LSP formatting
 
 - [TOOL-PKG-004](../specs/tooling/packages.md) → local add, remove, graph resolution, direct import rules and library overlays
+
+- [TOOL-DOC-005](../specs/tooling/documentation.md) → public declaration index, reference output, source navigation and redaction
