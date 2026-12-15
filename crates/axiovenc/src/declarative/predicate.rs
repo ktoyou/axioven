@@ -44,7 +44,16 @@ impl Context<'_> {
                 } if n == alias => *n = "result".into(),
                 _ => (),
             },
-            Node::Call(_, args) if matches!(self, Self::Example) => {
+            Node::Match(..) => return Err(invalid(e.span, "Match belongs in the implementation")),
+            Node::List(args) => {
+                for a in args {
+                    self.resolve(a)?
+                }
+            }
+            Node::Call(name, args)
+                if matches!(self, Self::Example)
+                    || matches!(name.as_str(), "get" | "len" | "Some" | "Ok" | "Err") =>
+            {
                 for arg in args {
                     self.resolve(arg)?
                 }

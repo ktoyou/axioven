@@ -5,7 +5,34 @@ A general-purpose, specification-first programming language designed for human-g
 
 The owner defines the contract. Humans or agents supply implementations. The compiler checks signatures, types and effects. The interpreter checks predicates on executed calls. Formal proof remains unknown.
 
-## Axioven 0.2.0-dev · Executable transfer specification
+## Axioven 0.3.0-dev · Language Foundations
+
+The [modular bank](examples/foundations) separates [domain concepts and payment states](examples/foundations/specs/domain.spec.axv), the [transfer contract](examples/foundations/specs/transfer.spec.axv), [cases](examples/foundations/specs/scenarios.spec.axv), ledger, queue and application. The contract imports a project-defined concept.
+
+```text
+    reject
+        when amount is zero
+            InvalidAmount
+        when sender.id = receiver.id
+            SameAccount
+        when sender satisfies InsufficientBalance(amount)
+            InsufficientFunds
+```
+
+Run from the repository root with stable Rust and Cargo.
+
+```sh
+cargo build --workspace
+cd examples/foundations
+../../target/debug/axioven check
+../../target/debug/axioven test
+../../target/debug/axioven run
+../../target/debug/axioven verify --format json
+```
+
+Both cases pass. The program prints three lines, `1`, `settled` and `insufficient funds`. The [caller](examples/foundations/src/main.axv) matches both outcomes and checks state transitions. See [Language Foundations](specs/language/foundations.md) for visibility, generic data, exhaustive matching and lists.
+
+## Executable transfer specification
 
 Use stable Rust with Cargo, rustfmt and Clippy. From the repository root run the [payments example](examples/payments/specs/transfer.spec.axv).
 

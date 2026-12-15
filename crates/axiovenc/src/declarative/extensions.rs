@@ -17,6 +17,7 @@ pub(super) fn declaration(
         return Err(invalid(name.span, "Empty declaration"));
     }
     match kind {
+        "lifecycle" => lifecycle(name, body, extra)?,
         "enum" => {
             let mut members = BTreeSet::new();
             for line in body {
@@ -270,5 +271,58 @@ fn examples(operation: &Token, mut body: &[Line], extra: &mut Extras) -> Result<
         }
         extra.cases.push(case)
     }
+    Ok(())
+}
+
+fn lifecycle(name: &Token, body: &[Line], extra: &mut Extras) -> Result<()> {
+    use crate::lifecycle::{Lifecycle, invalid};
+    let mut parts = sections(body, &["initial", "transitions", "terminal"])?;
+    let single = |l: &Line| -> Result<String> {
+        match l.items {
+            [id] if id.kind == K::Id => Ok(id.text.clone()),
+            _ => Err(invalid(l.span, "Expected a state identifier")),
+        }
+    };
+    let [start] = parts.remove("initial").unwrap_or_default() else {
+        return Err(invalid(name.span, "Expected exactly one initial state"));
+    };
+    let initial = single(start)?;
+    let mut graph = Lifecycle {
+        states: BTreeSet::from([initial.clone()]),
+        initial,
+        edges: Default::default(),
+        terminal: BTreeSet::new(),
+    };
+    for l in parts
+        .remove("terminal")
+        .ok_or_else(|| invalid(name.span, "Missing terminal states"))?
+    {
+        let state = single(l)?;
+        graph.states.insert(state.clone());
+        if !graph.terminal.insert(state) {
+            return Err(invalid(l.span, "Repeated terminal state"));
+        }
+    }
+    for l in parts
+        .remove("transitions")
+        .ok_or_else(|| invalid(name.span, "Missing transitions"))?
+    {
+        let [a, arrow, b] = l.items else {
+            return Err(invalid(l.span, "Expected State -> State"));
+        };
+        if a.kind != K::Id || word(arrow) != "->" || b.kind != K::Id {
+            return Err(invalid(l.span, "Invalid transition"));
+        }
+        graph.states.extend([a.text.clone(), b.text.clone()]);
+        if graph
+            .edges
+            .insert((a.text.clone(), b.text.clone()), l.span)
+            .is_some()
+        {
+            return Err(invalid(l.span, "Duplicate transition"));
+        }
+    }
+    graph.validate(name.span)?;
+    extra.domain.register(name, Kind::Lifecycle(graph))?;
     Ok(())
 }

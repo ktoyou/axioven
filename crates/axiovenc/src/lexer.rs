@@ -40,7 +40,9 @@ pub fn lex(file: SourceId, input: &str) -> Result<Vec<Token>> {
                 match text.as_str() {
                     "true" | "false" => TokenKind::Bool,
                     "fn" | "let" | "return" | "if" | "else" | "spec" | "implement" | "requires"
-                    | "ensures" | "effects" | "result" => TokenKind::Keyword,
+                    | "ensures" | "effects" | "result" | "match" | "for" | "in" | "struct" => {
+                        TokenKind::Keyword
+                    }
                     _ => TokenKind::Id,
                 }
             }
@@ -98,7 +100,7 @@ pub fn lex(file: SourceId, input: &str) -> Result<Vec<Token>> {
                 if let Some((_, x)) = it.next_if(|(_, x)| {
                     matches!(
                         (c, *x),
-                        ('-', '>') | ('=' | '!' | '<' | '>', '=') | ('&', '&') | ('|', '|')
+                        ('-' | '=', '>') | ('=' | '!' | '<' | '>', '=') | ('&', '&') | ('|', '|')
                     )
                 }) {
                     text.push(x)

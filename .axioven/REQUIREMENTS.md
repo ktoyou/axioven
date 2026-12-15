@@ -10,3 +10,4 @@
 - [TOOL-CLI-001](../specs/tooling/cli.md) → cli — Create projects, check, run, report verification evidence and reject missing proofs in strict mode
 - [LANG-SPEC-002](../specs/language/declarative.md) → declarative integration tests
 - [LANG-OUTCOME-003](../specs/language/outcomes.md) → outcomes and CLI tests
+- [LANG-FOUND-004](../specs/language/foundations.md) → foundations integration tests

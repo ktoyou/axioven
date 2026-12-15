@@ -12,8 +12,27 @@ use std::collections::{BTreeMap, BTreeSet};
 /// Fixtures may construct immutable data, but cannot run arbitrary application code.
 fn fixture(e: &Expr, decls: &BTreeMap<String, Decl>, types: &Types) -> Result<()> {
     match &e.node {
+        Node::Match(..) => {
+            return Err(error(
+                "E2201",
+                "examples",
+                e.span,
+                "Match belongs in the implementation",
+            ));
+        }
+        Node::List(items) => {
+            for item in items {
+                fixture(item, decls, types)?
+            }
+        }
         Node::Call(n, args) => {
-            if !decls.get(n).is_some_and(|d| d.role == Role::Entity)
+            if !matches!(
+                n.as_str(),
+                "Some" | "Ok" | "Err" | "None" | "initial" | "transition"
+            ) && !n
+                .split_once("::")
+                .is_some_and(|(family, _)| types.generic.variants.contains_key(family))
+                && !decls.get(n).is_some_and(|d| d.role == Role::Entity)
                 && !types
                     .domain
                     .names
@@ -102,7 +121,7 @@ fn project(e: &mut Expr, alias: &str, fields: &BTreeMap<String, Ty>, params: &[(
             project(a, alias, fields, params);
             project(b, alias, fields, params)
         }
-        Node::Call(_, args) => {
+        Node::List(args) | Node::Call(_, args) => {
             for a in args {
                 project(a, alias, fields, params)
             }
@@ -144,7 +163,7 @@ pub fn check_cases(
             id.span = span;
             let e = assemble(name, ty, span, &mut givens, decls)?;
             fixture(&e, decls, types)?;
-            let typed = checker.fixture(e)?;
+            let typed = checker.fixture(e, *t)?;
             types.expect(typed.span, typed.ty, *t)?;
             given.push((id, typed))
         }

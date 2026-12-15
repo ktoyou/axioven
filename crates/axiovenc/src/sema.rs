@@ -7,17 +7,20 @@ type Scope = BTreeMap<String, Ty>;
 pub struct Types {
     pub domain: Domain,
     pub outcomes: BTreeMap<String, Ty>,
-    names: BTreeMap<String, usize>,
+    pub names: BTreeMap<String, usize>,
+    pub generic: crate::generics::GenericTypes,
     pub fields: Vec<BTreeMap<String, Ty>>,
 }
 impl Types {
-    pub fn collect(decls: &BTreeMap<String, Decl>, domain: Domain) -> Result<Self> {
+    pub fn collect(decls: &BTreeMap<String, Decl>, domain: Domain, sums: &[Decl]) -> Result<Self> {
         let mut types = Self {
             domain,
             ..Self::default()
         };
         for d in decls.values() {
-            if types.domain.names.contains_key(&d.name.text) {
+            if types.domain.names.contains_key(&d.name.text)
+                || sums.iter().any(|sum| sum.name.text == d.name.text)
+            {
                 return Err(error(
                     "E2002",
                     "types",
@@ -30,7 +33,7 @@ impl Types {
         for (i, d) in entities.iter().enumerate() {
             if matches!(
                 d.name.text.as_str(),
-                "Int" | "String" | "Bool" | "Unit" | "Decimal"
+                "Int" | "String" | "Bool" | "Unit" | "Decimal" | "List"
             ) {
                 return Err(error(
                     "E2002",
@@ -40,20 +43,32 @@ impl Types {
                 ));
             }
             types.names.insert(d.name.text.clone(), i);
+            if !d.params.is_empty() {
+                types
+                    .generic
+                    .arity
+                    .insert(d.name.text.clone(), d.params.len());
+            }
         }
+        types.register_sums(sums)?;
         for d in &entities {
             let fields = types.signature(d)?.params.into_iter().collect();
             types.fields.push(fields);
+        }
+        let mut dependencies = vec![];
+        for fields in &types.fields {
+            let mut deps = BTreeSet::new();
+            for ty in fields.values() {
+                types.layout_dependencies(*ty, &mut deps)
+            }
+            dependencies.push(deps)
         }
         // A finite immutable value requires a finite layout.
         let mut ready = BTreeSet::new();
         for _ in 0..64 {
             let mut next = ready.clone();
-            for (i, fields) in types.fields.iter().enumerate() {
-                if fields
-                    .values()
-                    .all(|t| !matches!(t,Ty::Entity(j) if !ready.contains(j)))
-                {
+            for (i, deps) in dependencies.iter().enumerate() {
+                if deps.is_subset(&ready) {
                     next.insert(i);
                 }
             }
@@ -76,8 +91,21 @@ impl Types {
         }
         Ok(types)
     }
-    fn ty(&self, t: &Token) -> Result<Ty> {
-        match t.text.as_str() {
+    fn layout_dependencies(&self, ty: Ty, deps: &mut BTreeSet<usize>) {
+        if let Ty::Entity(i) = ty {
+            deps.insert(i);
+        }
+        if let Some((name, args)) = self.generic.shape(ty)
+            && let Some(i) = self.names.get(&name)
+        {
+            deps.insert(*i);
+            for t in args {
+                self.layout_dependencies(t, deps)
+            }
+        }
+    }
+    pub fn simple(&self, name: &str, span: Span) -> Result<Ty> {
+        match name {
             "Decimal" => Ok(Ty::Decimal),
             "Int" => Ok(Ty::Int),
             "String" => Ok(Ty::String),
@@ -89,21 +117,31 @@ impl Types {
                 .get(n)
                 .copied()
                 .or_else(|| self.names.get(n).copied().map(Ty::Entity))
-                .ok_or_else(|| error("E2001", "types", t.span, format!("Unknown type {n}"))),
+                .ok_or_else(|| error("E2001", "types", span, format!("Unknown type {n}"))),
         }
     }
     pub fn signature(&self, d: &Decl) -> Result<Signature> {
+        crate::generics::validate_params(d)?;
         let mut seen = BTreeSet::new();
         let mut params = vec![];
         for (n, t) in &d.args {
             if !seen.insert(&n.text) {
                 return Err(error("E2002", "resolution", n.span, "Duplicate parameter"));
             }
-            params.push((n.text.clone(), self.ty(t)?))
+            params.push((n.text.clone(), self.type_token(t, &d.params)?))
         }
         Ok(Signature {
             params,
-            output: self.ty(&d.output)?,
+            generics: d.params.clone(),
+            output: if d.role == Role::Entity && !d.params.is_empty() {
+                self.generic.apply(
+                    &d.name.text,
+                    (0..d.params.len()).map(Ty::Param).collect(),
+                    d.name.span,
+                )?
+            } else {
+                self.type_token(&d.output, &d.params)?
+            },
             span: d.name.span,
             console: false,
         })
@@ -125,6 +163,20 @@ impl Types {
                 .find(|(_, ty)| **ty == t)
                 .map(|(n, _)| n.clone())
                 .unwrap_or_default(),
+            Ty::Applied(_) => self
+                .generic
+                .shape(t)
+                .map(|(name, args)| {
+                    format!(
+                        "{}<{}>",
+                        name,
+                        args.into_iter()
+                            .map(|a| self.describe(a))
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    )
+                })
+                .unwrap_or_default(),
             _ => format!("{t:?}"),
         }
     }
@@ -144,10 +196,12 @@ impl Types {
         Ok(())
     }
 }
+#[derive(Clone)]
 pub struct Checker<'a> {
-    symbols: &'a Symbols,
-    types: &'a Types,
-    scopes: Vec<Scope>,
+    pub(super) symbols: &'a Symbols,
+    pub(super) parameters: Vec<Token>,
+    pub(super) types: &'a Types,
+    pub(super) scopes: Vec<Scope>,
     pub implicit_receiver: bool,
     output: Ty,
 }
@@ -155,21 +209,23 @@ impl<'a> Checker<'a> {
     pub fn new(symbols: &'a Symbols, sig: &Signature, types: &'a Types) -> Self {
         Self {
             symbols,
+            parameters: sig.generics.clone(),
             types,
             implicit_receiver: false,
             scopes: vec![sig.params.iter().cloned().collect()],
             output: sig.output,
         }
     }
-    pub fn fixture(&self, e: Expr) -> Result<Expr<Ty>> {
+    pub fn fixture(&self, e: Expr, want: Ty) -> Result<Expr<Ty>> {
         Self {
             symbols: self.symbols,
+            parameters: vec![],
             types: self.types,
             implicit_receiver: false,
             scopes: vec![],
             output: Ty::Unit,
         }
-        .expr(e)
+        .contextual(e, Some(want))
     }
     pub fn bind_local(&mut self, n: String, t: Ty) {
         if let Some(scope) = self.scopes.last_mut() {
@@ -177,10 +233,21 @@ impl<'a> Checker<'a> {
         }
     }
     pub fn expr(&self, e: Expr) -> Result<Expr<Ty>> {
+        self.contextual(e, None)
+    }
+    pub fn contextual(&self, e: Expr, want: Option<Ty>) -> Result<Expr<Ty>> {
         use Op::*;
         let span = e.span;
         let (node, ty) = match e.node {
-            Node::Variant(_) | Node::Wrap(_) => {
+            Node::Ascribe(t, inner) => {
+                let ty = self.types.type_token(&t, &self.parameters)?;
+                let checked = self.contextual(*inner, Some(ty))?;
+                self.types.expect(span, checked.ty, ty)?;
+                return Ok(checked);
+            }
+            Node::List(items) => return self.collection(items, want, span),
+            Node::Match(subject, arms) => return self.match_expr(*subject, arms, want, span),
+            Node::Transition(..) | Node::Tag(..) | Node::Variant(_) | Node::Wrap(_) => {
                 return Err(error(
                     "E2003",
                     "types",
@@ -193,6 +260,9 @@ impl<'a> Checker<'a> {
             Node::Bool(b) => (Node::Bool(b), Ty::Bool),
             Node::Str(s) => (Node::Str(s), Ty::String),
             Node::Name(n) => {
+                if n == "None" && !self.scopes.iter().any(|scope| scope.contains_key(&n)) {
+                    return self.tag("Option", "None", vec![], want, span);
+                }
                 if self.implicit_receiver && !self.scopes.iter().any(|scope| scope.contains_key(&n))
                 {
                     let base = Expr {
@@ -201,7 +271,12 @@ impl<'a> Checker<'a> {
                         ty: (),
                     };
                     return self.expr(Expr {
-                        node: Node::Field(Box::new(base), n),
+                        // A possible enum qualifier was resolved before type checking.
+                        // Implicit fields belong to the receiver in its original spelling.
+                        node: Node::Field(
+                            Box::new(base),
+                            n.rsplit('.').next().unwrap_or(&n).to_owned(),
+                        ),
                         span,
                         ty: (),
                     });
@@ -237,8 +312,28 @@ impl<'a> Checker<'a> {
                         node: Node::Variant(format!("{n}.{key}")),
                     });
                 }
+                if let Node::Name(n) = &base.node
+                    && self.types.generic.variants.contains_key(n)
+                    && !self.scopes.iter().any(|scope| scope.contains_key(n))
+                {
+                    return self.tag(n, &key, vec![], want, span);
+                }
                 let base = self.expr(*base)?;
                 let field = match base.ty {
+                    Ty::Applied(_) => {
+                        if let Some((n, args)) = self.types.generic.shape(base.ty)
+                            && let Some(t) = self
+                                .types
+                                .names
+                                .get(&n)
+                                .and_then(|i| self.types.fields.get(*i))
+                                .and_then(|fields| fields.get(&key))
+                        {
+                            Some(self.types.generic.substitute(*t, &args, span)?)
+                        } else {
+                            None
+                        }
+                    }
                     Ty::Entity(id) => self
                         .types
                         .fields
@@ -266,6 +361,18 @@ impl<'a> Checker<'a> {
                 (Node::Field(Box::new(base), key), field)
             }
             Node::Call(n, args) => {
+                match n.as_str() {
+                    "initial" | "transition" => return self.lifecycle(&n, args, span),
+                    "Some" | "None" => return self.tag("Option", &n, args, want, span),
+                    "Ok" | "Err" => return self.tag("Result", &n, args, want, span),
+                    "len" | "get" => return self.list_call(n, args, span),
+                    _ => (),
+                }
+                if let Some((family, label)) = n.rsplit_once("::")
+                    && self.types.generic.variants.contains_key(family)
+                {
+                    return self.tag(family, label, args, want, span);
+                }
                 if let Some(&ty) = self.types.domain.names.get(&n)
                     && let Some(Kind::Refined { base, .. }) = self.types.domain.kind(ty)
                 {
@@ -318,9 +425,17 @@ impl<'a> Checker<'a> {
                         },
                     ));
                 }
+                if let Some(sig) = sig
+                    && !sig.generics.is_empty()
+                {
+                    return self.generic_call(n, sig, args, want, span);
+                }
                 let args = args
                     .into_iter()
-                    .map(|a| self.expr(a))
+                    .enumerate()
+                    .map(|(i, a)| {
+                        self.contextual(a, sig.and_then(|sig| sig.params.get(i)).map(|(_, ty)| *ty))
+                    })
                     .collect::<Result<Vec<_>>>()?;
                 if let Some(s) = sig {
                     for (a, (_, t)) in args.iter().zip(&s.params) {
@@ -349,7 +464,7 @@ impl<'a> Checker<'a> {
             }
             Node::Binary(op, l, r) => {
                 let mut l = self.expr(*l)?;
-                let mut r = self.expr(*r)?;
+                let mut r = self.contextual(*r, Some(l.ty))?;
                 // A zero literal is a comparison boundary, never a constructed quantity.
                 if matches!(op, Eq | Ne | Lt | Le | Gt | Ge) {
                     let (zero, other) = if matches!(l.node, Node::Int(0)) {
@@ -415,6 +530,14 @@ impl<'a> Checker<'a> {
         let mut out = vec![];
         for s in b {
             out.push(match s {
+                Stmt::For(n, e, body) => {
+                    let e = self.expr(e)?;
+                    let item = self.element(e.ty, e.span)?;
+                    self.scopes.push(Scope::from([(n.text.clone(), item)]));
+                    let (body, _) = self.block(body)?;
+                    self.scopes.pop();
+                    Stmt::For(n, e, body)
+                }
                 Stmt::Let(n, e) => {
                     let e = self.expr(e)?;
                     if self
@@ -432,7 +555,9 @@ impl<'a> Checker<'a> {
                     Stmt::Let(n, e)
                 }
                 Stmt::Return(span, e) => {
-                    let e = e.map(|x| self.expr(x)).transpose()?;
+                    let e = e
+                        .map(|x| self.contextual(x, Some(self.output)))
+                        .transpose()?;
                     self.types.expect(
                         e.as_ref().map_or(span, |x| x.span),
                         e.as_ref().map_or(Ty::Unit, |x| x.ty),

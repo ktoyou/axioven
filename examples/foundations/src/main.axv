@@ -1,0 +1,41 @@
+module app
+import bank.api.Transfer
+import bank.domain.Account
+import bank.domain.Money
+import bank.domain.Payment
+import bank.queue.Entry
+import bank.queue.first
+
+fn submit(amount: Money) -> Result<Payment, TransferError> {
+    let sender = Account(1, Money(100.00));
+    let receiver = Account(2, Money(5.00));
+    let request = initial(Payment);
+    return match Transfer(sender, receiver, amount) {
+        Ok(receipt) => Ok(transition(transition(request, Approved), Settled)),
+        Err(reason) => Err(reason)
+    };
+}
+
+fn describe(entry: Entry<Money>) -> String {
+    return match submit(entry.item) {
+        Ok(state) => match state {
+            Submitted => "submitted",
+            Approved => "approved",
+            Declined => "declined",
+            Settled => "settled"
+        },
+        Err(reason) => match reason {
+            InvalidAmount => "invalid amount",
+            SameAccount => "same account",
+            InsufficientFunds => "insufficient funds"
+        }
+    };
+}
+
+fn main() -> Unit effects [Console.Write] {
+    let requests = [Entry(1, Money(20.00)), Entry(2, Money(120.00))];
+    print(match first(requests) { Some(entry) => entry.id, None => 0 });
+    for entry in requests {
+        print(describe(entry));
+    }
+}

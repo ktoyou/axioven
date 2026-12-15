@@ -22,3 +22,6 @@ Acceptance and tests — parser tests must group `1+2*3` as seven and reject `re
 
 ## Draft implementation bounds
 Each expression allows 96 entries into precedence parsing, counting the root, nested groups, arguments, unary operands and binary right operands. Blocks allow 32 levels including the function body. Exceeding either limit produces E1101. The reserved word result is also a primary expression, valid only within ensures. Literal magnitude 2^63 requires a directly preceding unary minus.
+
+## 0.3 extension
+[Language Foundations](foundations.md) extends the core productions with file headers, visibility, parametric types, patterns, collections and lifecycle declarations. Headerless files retain the shared root namespace.

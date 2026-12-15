@@ -1,4 +1,4 @@
-# CLI 0.2 · Draft
+# CLI 0.3 · Draft
 Run from the directory containing axioven.toml. The file is a marker. Its values are currently ignored. Discovery sorts UTF-8 paths recursively within specs then src. Put only .spec.axv declarations in specs and ordinary .axv sources in src. Symlinks within these trees are rejected. Directories do not introduce namespaces.
 
 | Command | Behavior |
@@ -27,6 +27,9 @@ Exit 0 means the command succeeded. Exit 1 covers diagnostics and unsatisfied st
 | E2012 | Unknown enum member or missing error type |
 | E2101–E2105 | File role, duplicate or reserved declaration, missing implementation, signature mismatch, missing spec |
 | E2201 | Invalid case, fixture or expected rejection |
+| E2301–E2303 | Invalid or ambiguous module reference, private symbol, import cycle |
+| E2401–E2403 | Invalid type application or inference, invalid arm, incomplete match |
+| E2501 | Invalid lifecycle graph or static transition |
 | E3001–E3002 | Forbidden effect, unknown or duplicate permission |
 | R4000–R4004 | Entry point, overflow, zero divisor, depth, I/O or worker startup |
 | R4006–R4007 | Inexact Decimal operation, inactive outcome payload |
@@ -34,6 +37,7 @@ Exit 0 means the command succeeded. Exit 1 covers diagnostics and unsatisfied st
 | R4101–R4102 | Failed precondition, failed postcondition |
 | R4103 | Failed entity invariant during construction |
 | R4104–R4105 | Failure predicate or value constraint violated |
+| R4201 | Forbidden dynamic state transition |
 | T5001–T5002 | Unexpected outcome or false expectation |
 
 ## Evidence

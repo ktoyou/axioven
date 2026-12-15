@@ -1,0 +1,32 @@
+module bank.api
+import bank.domain.Account
+import bank.domain.Money
+import bank.domain.InsufficientBalance
+import bank.domain.Receipt
+
+pub spec Transfer
+    input
+        sender: Account
+        receiver: Account
+        amount: Money
+    output
+        receipt: Receipt
+    reject
+        when amount is zero
+            InvalidAmount
+        when sender.id = receiver.id
+            SameAccount
+        when sender satisfies InsufficientBalance(amount)
+            InsufficientFunds
+    failure
+        sender remains unchanged
+        receiver remains unchanged
+    success
+        sender.balance decreases by amount
+        receiver.balance increases by amount
+    guarantees
+        sender.id remains unchanged
+        receiver.id remains unchanged
+        sender.balance + receiver.balance remains unchanged
+    effects
+        none

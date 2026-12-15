@@ -19,3 +19,8 @@ A future verification backend consumes typed obligations and explicit assumption
 
 ## Review boundaries
 The CLI compiles the files on disk. A successful check cannot establish that the owner approved those files. Enforce review policy through protected branches and required specification checks before delegating unattended changes.
+
+## 0.3 additions
+The module pass validates the file import graph and rewrites references to qualified symbol identities before binding. Imported implementations keep the original contract identity and both source locations. See [ADR 0010](../adr/0010.md).
+
+Each compilation interns applied types and checks generic bodies symbolically. The compiler parses Option and Result from the embedded prelude. Match checking resolves constructors, binds local payloads and checks coverage before execution. The effect walk includes every arm and loop body. The interpreter checks dynamic lifecycle edges against the validated graph. See [ADR 0011](../adr/0011.md).

@@ -14,3 +14,12 @@ Each step reads the corresponding requirement, implements its boundary, runs pos
 2. Collect nominal types before binding, distinguish rejected calls from traps and check exact arithmetic.
 3. Compile case fixtures and expectations through the normal checker. Run examples through the interpreter and compare their outcomes.
 4. Gate on the original bank, successful and rejected payments, corrupted implementations, all workspace checks and remote CI.
+
+## 0.3 Language Foundations
+1. Validate module paths, exports and dependency cycles before qualifying declarations.
+2. Bind imported contracts and check transitive effects across implementations.
+3. Check parametric structures and enums, prelude types, arm coverage and immutable iteration.
+4. Validate lifecycle graphs and check each transition. Run all four example projects and inspect strict evidence.
+
+## 0.4 First verification experiment
+Specify checked integer semantics and translation of straight-line preconditions and postconditions. Start with bank.withdraw. Compare a correct debit with an intentionally wrong credit. Replay any counterexample in the interpreter and preserve Unknown for unsupported operations and solver failures.

@@ -2,6 +2,8 @@ use crate::{Span, lexer::Token};
 #[derive(Debug, PartialEq, Eq)]
 pub enum Role {
     Spec,
+    Struct,
+    Sum,
     Entity,
     Concept,
     Impl,
@@ -10,6 +12,7 @@ pub enum Role {
 #[derive(Debug)]
 pub struct Decl {
     pub role: Role,
+    pub params: Vec<Token>,
     pub name: Token,
     pub args: Vec<(Token, Token)>,
     pub output: Token,
@@ -22,6 +25,7 @@ pub enum Stmt<T = ()> {
     Let(Token, Expr<T>),
     Return(Span, Option<Expr<T>>),
     Eval(Expr<T>),
+    For(Token, Expr<T>, Vec<Stmt<T>>),
     If(Expr<T>, Vec<Stmt<T>>, Vec<Stmt<T>>),
 }
 #[derive(Debug, Clone)]
@@ -31,7 +35,18 @@ pub struct Expr<T = ()> {
     pub node: Node<T>,
 }
 #[derive(Debug, Clone)]
+pub struct Arm<T = ()> {
+    pub label: Token,
+    pub binding: Option<Token>,
+    pub value: Expr<T>,
+}
+#[derive(Debug, Clone)]
 pub enum Node<T> {
+    Transition(Box<Expr<T>>, String),
+    Ascribe(Token, Box<Expr<T>>),
+    List(Vec<Expr<T>>),
+    Tag(String, Option<Box<Expr<T>>>),
+    Match(Box<Expr<T>>, Vec<Arm<T>>),
     Int(i64),
     Decimal(crate::decimal::Decimal),
     Variant(String),

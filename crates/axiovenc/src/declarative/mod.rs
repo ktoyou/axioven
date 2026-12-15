@@ -102,8 +102,8 @@ fn params(lines: &[Line]) -> Result<Vec<(Token, Token)>> {
     lines
         .iter()
         .map(|l| match l.items {
-            [n, c, t] if n.kind == K::Id && word(c) == ":" && t.kind == K::Id => {
-                Ok((n.clone(), t.clone()))
+            [n, c, t @ ..] if n.kind == K::Id && word(c) == ":" => {
+                Ok((n.clone(), crate::parser::type_operand(t, l.span)?))
             }
             _ => Err(invalid(l.span, "Expected name: Type")),
         })
@@ -139,6 +139,7 @@ pub fn parse(text: &str, tokens: Vec<Token>, extras: &mut Extras) -> Result<Vec<
         remaining = next;
         let mut d = Decl {
             role: Role::Spec,
+            params: vec![],
             name: name.clone(),
             args: vec![],
             output: name.clone(),
@@ -147,7 +148,7 @@ pub fn parse(text: &str, tokens: Vec<Token>, extras: &mut Extras) -> Result<Vec<
             body: vec![],
         };
         match word(kind) {
-            "enum" | "value" | "examples" => {
+            "enum" | "value" | "examples" | "lifecycle" => {
                 extensions::declaration(word(kind), name, body, extras)?;
                 continue;
             }

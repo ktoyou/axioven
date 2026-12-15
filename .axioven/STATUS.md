@@ -1,6 +1,17 @@
-# Axioven 0.2.0-dev · Specification Language
+# Axioven 0.3.0-dev · Language Foundations
 
-## Current work
+## Local validation
+All four contribution gates passed. The 45 Rust tests comprise 9 unit, 8 CLI, 9 declarative, 8 outcome and 11 foundations tests. The original bank printed 80. Transfer printed 800, 700 and 300. Payments passed nine cases and retained its previous output. The six-module foundations example passed both cases and printed 1, settled and insufficient funds on separate lines.
+
+The modular example imports a domain concept and binds a public spec to a separate ledger implementation. Tests cover private type exposure, invalid imports, transitive effects, generic contracts, nested fields, incomplete matches, immutable lists, invalid transitions and source locations on contract violations.
+
+## Limits and next step
+Strict verification exited 1 as expected on all four examples. Missing proofs were 4/4 for bank, 27/27 for transfer, 25/27 for payments and 13/15 for foundations. Two structural checks in each rejection suite establish immutable inputs. No solver is installed. A valid state graph does not establish progress or persistent transaction safety. Types use first-order inference. Modules have no import cycles or re-exports. See [the next experiment](PLAN.md) for the 0.4 integer verification scope.
+
+## Historical 0.2 baseline
+
+
+### Work at 0.2
 The first declarative compiler slice passed GitHub Actions on 597021f. LANG-OUTCOME-003 adds exact fixed-point arithmetic, constrained nominal values, enums, typed rejection, failure predicates and executable cases. Draft decisions are documented in ADR-0008 and ADR-0009. The original bank and the immutable transfer example remain supported.
 
 ## Local validation

@@ -42,6 +42,16 @@ impl Parser {
         }
     }
     fn eat(&mut self, w: &str) -> bool {
+        // In a type annotation the final angle bracket can touch the assignment.
+        if w == ">"
+            && self.word() == ">="
+            && let Some(t) = self.tokens.front_mut()
+        {
+            t.text = "=".into();
+            t.span.start += 1;
+            self.last_end = t.span.start;
+            return true;
+        }
         if self.word() == w {
             self.pop();
             true
@@ -92,7 +102,82 @@ impl Parser {
         }
         Ok(v)
     }
+    fn type_name(&mut self, depth: usize) -> Result<Token> {
+        if depth >= 24 {
+            return self.expected("a type nested less than 24 levels");
+        }
+        let mut name = self.id()?;
+        if self.eat("<") {
+            let args = self.list(">", |p| p.type_name(depth + 1))?;
+            if args.is_empty() {
+                return self.expected("type arguments");
+            }
+            name.text = format!(
+                "{}<{}>",
+                name.text,
+                args.into_iter()
+                    .map(|t| t.text)
+                    .collect::<Vec<_>>()
+                    .join(",")
+            );
+            name.span.end = self.last_end;
+        }
+        Ok(name)
+    }
+    fn type_params(&mut self) -> Result<Vec<Token>> {
+        if !self.eat("<") {
+            return Ok(vec![]);
+        }
+        let params = self.list(">", Self::id)?;
+        if params.is_empty() {
+            return self.expected("type parameters");
+        }
+        Ok(params)
+    }
+    fn data(&mut self, role: Role) -> Result<Decl> {
+        let name = self.id()?;
+        let params = self.type_params()?;
+        self.need("{")?;
+        let args = self.list("}", |p| {
+            let field = p.id()?;
+            let ty = if role == Role::Struct {
+                p.need(":")?;
+                p.type_name(0)?
+            } else if p.eat("(") {
+                let t = p.type_name(0)?;
+                p.need(")")?;
+                t
+            } else {
+                Token {
+                    kind: K::Id,
+                    text: String::new(),
+                    span: field.span,
+                }
+            };
+            Ok((field, ty))
+        })?;
+        if args.is_empty() {
+            return self.expected("at least one field or variant");
+        }
+        Ok(Decl {
+            role,
+            output: name.clone(),
+            name,
+            params,
+            args,
+            body: vec![],
+            contracts: vec![],
+            effects: vec![],
+        })
+    }
     fn decl(&mut self) -> Result<Decl> {
+        if self.eat("struct") {
+            return self.data(Role::Struct);
+        }
+        if self.peek().kind == K::Id && self.peek().text == "enum" {
+            self.pop();
+            return self.data(Role::Sum);
+        }
         let role = if self.eat("spec") {
             self.need("fn")?;
             Role::Spec
@@ -103,14 +188,15 @@ impl Parser {
             Role::Function
         };
         let name = self.id()?;
+        let params = self.type_params()?;
         self.need("(")?;
         let args = self.list(")", |p| {
             let n = p.id()?;
             p.need(":")?;
-            Ok((n, p.id()?))
+            Ok((n, p.type_name(0)?))
         })?;
         self.need("->")?;
-        let output = self.id()?;
+        let output = self.type_name(0)?;
         let mut contracts = vec![];
         if role == Role::Spec {
             self.need("{")?;
@@ -144,6 +230,7 @@ impl Parser {
         };
         Ok(Decl {
             role,
+            params,
             name,
             args,
             output,
@@ -160,6 +247,14 @@ impl Parser {
         let mut out = vec![];
         while !self.eat("}") {
             let span = self.peek().span;
+            if self.eat("for") {
+                let item = self.id()?;
+                self.need("in")?;
+                let list = self.expr()?;
+                let body = self.block(depth + 1)?;
+                out.push(Stmt::For(item, list, body));
+                continue;
+            }
             if self.eat("if") {
                 let c = self.expr()?;
                 let a = self.block(depth + 1)?;
@@ -173,8 +268,21 @@ impl Parser {
             }
             out.push(if self.eat("let") {
                 let id = self.id()?;
+                let ty = if self.eat(":") {
+                    Some(self.type_name(0)?)
+                } else {
+                    None
+                };
                 self.need("=")?;
-                Stmt::Let(id, self.expr()?)
+                let mut value = self.expr()?;
+                if let Some(t) = ty {
+                    value = Expr {
+                        span: value.span,
+                        ty: (),
+                        node: Node::Ascribe(t, Box::new(value)),
+                    }
+                }
+                Stmt::Let(id, value)
             } else if self.eat("return") {
                 Stmt::Return(
                     span,
@@ -209,11 +317,17 @@ impl Parser {
             let field = self.id()?;
             let mut span = left.span;
             span.end = field.span.end;
-            left = Expr {
-                span,
-                ty: (),
-                node: Node::Field(Box::new(left), field.text),
+            let node = if self.eat("(") {
+                let Node::Name(base) = left.node else {
+                    return self.expected("a variant constructor");
+                };
+                let args = self.list(")", |p| p.binary(1))?;
+                span.end = self.last_end;
+                Node::Call(format!("{base}::{}", field.text), args)
+            } else {
+                Node::Field(Box::new(left), field.text)
             };
+            left = Expr { span, ty: (), node };
         }
         while let Some((prec, op)) = operator(self.word()) {
             if prec < min {
@@ -267,6 +381,40 @@ impl Parser {
                         span.end = e.span.end;
                         Node::Unary(op, Box::new(e))
                     }
+                }
+                "[" => {
+                    self.pop();
+                    let items = self.list("]", |p| p.binary(1))?;
+                    span.end = self.last_end;
+                    Node::List(items)
+                }
+                "match" => {
+                    self.pop();
+                    let subject = self.binary(1)?;
+                    self.need("{")?;
+                    let arms = self.list("}", |p| {
+                        let label = if p.peek().kind == K::Bool {
+                            p.pop()
+                        } else {
+                            p.id()?
+                        };
+                        let binding = if p.eat("(") {
+                            let n = p.id()?;
+                            p.need(")")?;
+                            Some(n)
+                        } else {
+                            None
+                        };
+                        p.need("=>")?;
+                        let value = p.binary(1)?;
+                        Ok(Arm {
+                            label,
+                            binding,
+                            value,
+                        })
+                    })?;
+                    span.end = self.last_end;
+                    Node::Match(Box::new(subject), arms)
                 }
                 "result" => Node::Name(self.pop().text),
                 _ => match self.peek().kind {
@@ -346,4 +494,22 @@ pub(super) fn operand(tokens: &[Token], span: crate::Span) -> Result<Expr> {
         return p.expected("end of expression");
     }
     Ok(expr)
+}
+
+pub(super) fn type_operand(tokens: &[Token], span: crate::Span) -> Result<Token> {
+    let mut p = Parser {
+        tokens: tokens.to_vec().into(),
+        eof: Token {
+            kind: K::Eof,
+            text: String::new(),
+            span,
+        },
+        budget: 0,
+        last_end: 0,
+    };
+    let t = p.type_name(0)?;
+    if !p.tokens.is_empty() {
+        return p.expected("end of type");
+    }
+    Ok(t)
 }

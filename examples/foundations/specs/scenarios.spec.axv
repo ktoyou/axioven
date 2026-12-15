@@ -1,0 +1,26 @@
+module bank.tests
+import bank.domain.Money
+import bank.api.Transfer
+
+examples Transfer
+    case Settle
+        given
+            sender.id = 1
+            sender.balance = Money(100.00)
+            receiver.id = 2
+            receiver.balance = Money(5.00)
+            amount = Money(20.00)
+        expect
+            sender.balance = Money(80.00)
+            receiver.balance = Money(25.00)
+    case TooMuch
+        given
+            sender.id = 1
+            sender.balance = Money(10.00)
+            receiver.id = 2
+            receiver.balance = Money(5.00)
+            amount = Money(20.00)
+        expect
+            rejection is InsufficientFunds
+            sender remains unchanged
+            receiver remains unchanged

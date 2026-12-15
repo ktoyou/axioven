@@ -13,3 +13,6 @@ The cli tests must accept the positive case and detect the negative case at the 
 - Negative — `axioven verify --strict on bank fails`
 
 The [command reference](../../docs/reference/cli.md) defines Draft discovery, stream, strict mode and evidence semantics. The nested_sources_and_call_span test covers recursive discovery.
+
+## 0.3 extension
+Explicit module headers determine symbol identity independently of file discovery. Evidence and case reports identify operations by qualified name. Strict verification includes lifecycle edges. See [Language Foundations](../language/foundations.md).

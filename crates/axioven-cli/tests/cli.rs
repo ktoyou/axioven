@@ -59,7 +59,7 @@ fn cli() {
     let p = Project::new("cli");
     assert_eq!(
         p.command(&["--version"], true).stdout,
-        b"axioven 0.2.0-dev\n"
+        b"axioven 0.3.0-dev\n"
     );
     p.command(&["new", "bank"], false);
     assert_eq!(p.command(&["run"], true).stdout, b"Hello, Axioven!\n");
@@ -249,4 +249,32 @@ examples Double
             .unwrap()
             .contains("Failed Double.First")
     );
+}
+
+#[test]
+fn modular_bank_evidence() {
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/foundations");
+    let invoke = |args: &[&str], code| {
+        let out = Command::new(BIN)
+            .current_dir(&dir)
+            .args(args)
+            .output()
+            .unwrap();
+        assert_eq!(out.status.code(), Some(code), "{out:?}");
+        out.stdout
+    };
+    invoke(&["check"], 0);
+    assert_eq!(invoke(&["run"], 0), b"1\nsettled\ninsufficient funds\n");
+    let cases: Value = serde_json::from_slice(&invoke(&["test", "--format", "json"], 0)).unwrap();
+    assert_eq!(cases["total"], 2);
+    assert_eq!(cases["failed"], 0);
+    assert_eq!(cases["cases"][1]["operation"], "bank.api.Transfer");
+    let report: Value =
+        serde_json::from_slice(&invoke(&["verify", "--strict", "--format", "json"], 1)).unwrap();
+    assert_eq!(report["formalVerification"], "Unknown");
+    assert_eq!(report["missingProofs"], 13);
+    let req = &report["requirements"][0];
+    assert_eq!(req["symbol"], "bank.api.Transfer");
+    assert_eq!(req["specification"]["file"], "specs/transfer.spec.axv");
+    assert_eq!(req["implementation"]["file"], "src/ledger.axv");
 }

@@ -17,6 +17,7 @@ pub enum Bound {
 }
 #[derive(Debug)]
 pub enum Kind {
+    Lifecycle(crate::lifecycle::Lifecycle),
     Enumeration(BTreeSet<String>),
     Refined { base: Ty, checks: Vec<Constraint> },
     Outcome { value: Ty, error: Ty },
@@ -25,13 +26,22 @@ pub enum Kind {
 pub struct Domain {
     pub names: BTreeMap<String, Ty>,
     pub kinds: Vec<Kind>,
+    pub sites: Vec<Span>,
 }
 impl Domain {
     pub fn register(&mut self, name: &Token, kind: Kind) -> Result<Ty> {
         if self.names.contains_key(&name.text)
             || matches!(
                 name.text.as_str(),
-                "Int" | "String" | "Decimal" | "Bool" | "Unit" | "print"
+                "Int"
+                    | "String"
+                    | "Decimal"
+                    | "Bool"
+                    | "Unit"
+                    | "print"
+                    | "Option"
+                    | "Result"
+                    | "List"
             )
         {
             return Err(error(
@@ -44,6 +54,7 @@ impl Domain {
         let ty = Ty::Named(self.kinds.len());
         self.names.insert(name.text.clone(), ty);
         self.kinds.push(kind);
+        self.sites.push(name.span);
         Ok(ty)
     }
     pub fn kind(&self, ty: Ty) -> Option<&Kind> {

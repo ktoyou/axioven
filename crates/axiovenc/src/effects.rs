@@ -7,6 +7,18 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 type Calls<'a> = Vec<(&'a str, Span)>;
 fn calls<'a>(e: &'a Expr<Ty>, out: &mut Calls<'a>) {
     match &e.node {
+        Node::List(items) => {
+            for e in items {
+                calls(e, out)
+            }
+        }
+        Node::Match(subject, arms) => {
+            calls(subject, out);
+            for arm in arms {
+                calls(&arm.value, out)
+            }
+        }
+        Node::Transition(e, _) | Node::Tag(_, Some(e)) | Node::Ascribe(_, e) => calls(e, out),
         Node::Call(n, args) => {
             out.push((n, e.span));
             for a in args {
@@ -26,6 +38,10 @@ fn block<'a>(body: &'a [Stmt<Ty>], out: &mut Calls<'a>) {
         match s {
             Stmt::Let(_, e) | Stmt::Eval(e) | Stmt::Return(_, Some(e)) => calls(e, out),
             Stmt::Return(_, None) => (),
+            Stmt::For(_, e, b) => {
+                calls(e, out);
+                block(b, out)
+            }
             Stmt::If(c, a, b) => {
                 calls(c, out);
                 block(a, out);
@@ -57,7 +73,15 @@ pub fn check(files: &Sources) -> Result<Program> {
     let mut dependencies: BTreeMap<&str, usize> = edges
         .iter()
         .filter(|(name, _)| name.starts_with('@'))
-        .map(|(name, calls)| (name.as_str(), calls.len()))
+        .map(|(name, calls)| {
+            (
+                name.as_str(),
+                calls
+                    .iter()
+                    .filter(|(target, _)| target.starts_with('@'))
+                    .count(),
+            )
+        })
         .collect();
     let mut leaves: Vec<_> = dependencies
         .iter()

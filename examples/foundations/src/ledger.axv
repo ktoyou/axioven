@@ -1,0 +1,11 @@
+module bank.ledger
+import bank.api.Transfer
+import bank.domain.Account
+import bank.domain.Money
+import bank.domain.Receipt
+
+implement Transfer(sender: Account, receiver: Account, amount: Money) -> Receipt {
+    let debited = Account(sender.id, sender.balance - amount);
+    let credited = Account(receiver.id, receiver.balance + amount);
+    return Receipt(debited, credited);
+}

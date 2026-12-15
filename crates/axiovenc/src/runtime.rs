@@ -13,6 +13,8 @@ enum Value {
     Int(i64),
     Decimal(Decimal),
     Variant(String),
+    List(Arc<Vec<Value>>),
+    Tag(String, Option<Arc<Value>>),
     Outcome(std::result::Result<Arc<Value>, String>),
     Bool(bool),
     Str(String),
@@ -23,6 +25,18 @@ impl std::fmt::Display for Value {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Decimal(n) => write!(f, "{n}"),
+            Self::Tag(name, Some(payload)) => write!(f, "{name}({payload})"),
+            Self::Tag(name, None) => f.write_str(name),
+            Self::List(items) => {
+                f.write_str("[")?;
+                for (i, item) in items.iter().enumerate() {
+                    if i > 0 {
+                        f.write_str(", ")?
+                    }
+                    write!(f, "{item}")?
+                }
+                f.write_str("]")
+            }
             Self::Variant(n) => f.write_str(n),
             Self::Outcome(Ok(v)) => write!(f, "Accepted({v})"),
             Self::Outcome(Err(n)) => write!(f, "Rejected({n})"),
@@ -99,6 +113,18 @@ fn guard(depth: usize, s: Span) -> Result<()> {
 impl Machine<'_> {
     fn call(&mut self, n: &str, args: Vec<Value>, site: Span, d: usize) -> Result<Value> {
         guard(d, site)?;
+        if n == "len" || n == "get" {
+            return match args.as_slice() {
+                [Value::List(items)] => Ok(Value::Int(items.len() as i64)),
+                [Value::List(items), Value::Int(i)] => {
+                    Ok(match usize::try_from(*i).ok().and_then(|i| items.get(i)) {
+                        Some(v) => Value::Tag("Some".into(), Some(Arc::new(v.clone()))),
+                        None => Value::Tag("None".into(), None),
+                    })
+                }
+                _ => Err(invalid(site)),
+            };
+        }
         if n == "print" {
             let value = args.first().ok_or_else(|| invalid(site))?;
             writeln!(self.out, "{value}")
@@ -180,6 +206,18 @@ impl Machine<'_> {
     fn block(&mut self, b: &[Stmt<Ty>], env: &mut Env, d: usize) -> Result<Option<Value>> {
         for s in b {
             match s {
+                Stmt::For(n, e, body) => {
+                    let Value::List(items) = self.eval(e, env, d + 1)? else {
+                        return Err(invalid(e.span));
+                    };
+                    for item in items.iter() {
+                        let mut inner = env.clone();
+                        inner.insert(n.text.clone(), item.clone());
+                        if let Some(value) = self.block(body, &mut inner, d + 1)? {
+                            return Ok(Some(value));
+                        }
+                    }
+                }
                 Stmt::Let(n, e) => {
                     let v = self.eval(e, env, d + 1)?;
                     env.insert(n.text.clone(), v);
@@ -212,6 +250,64 @@ impl Machine<'_> {
         let s = e.span;
         guard(d, s)?;
         match &e.node {
+            Node::Transition(base, target) => {
+                let Value::Variant(state) = self.eval(base, env, d + 1)? else {
+                    return Err(invalid(s));
+                };
+                let Some((name, from)) = state.rsplit_once('.') else {
+                    return Err(invalid(s));
+                };
+                let Some(Kind::Lifecycle(graph)) = self.program.0.domain.kind(e.ty) else {
+                    return Err(invalid(s));
+                };
+                if !graph.allows(from, target) {
+                    let mut failure = error(
+                        "R4201",
+                        "runtime",
+                        s,
+                        format!("Forbidden transition {from} -> {target}"),
+                    );
+                    failure.symbol = Some(name.into());
+                    failure.details =
+                        serde_json::json!({"evidence":"Violated","from":from,"to":target});
+                    return Err(failure);
+                }
+                Ok(Value::Variant(format!("{name}.{target}")))
+            }
+            Node::Ascribe(..) => Err(invalid(s)),
+            Node::Tag(name, arg) => Ok(Value::Tag(
+                name.clone(),
+                arg.as_ref()
+                    .map(|a| self.eval(a, env, d + 1).map(Arc::new))
+                    .transpose()?,
+            )),
+            Node::List(items) => Ok(Value::List(Arc::new(
+                items
+                    .iter()
+                    .map(|a| self.eval(a, env, d + 1))
+                    .collect::<Result<_>>()?,
+            ))),
+            Node::Match(subject, arms) => {
+                let (label, payload) = match self.eval(subject, env, d + 1)? {
+                    Value::Tag(n, p) => (n, p),
+                    Value::Bool(b) => (b.to_string(), None),
+                    Value::Variant(n) => (n.rsplit('.').next().unwrap_or_default().into(), None),
+                    Value::Outcome(Ok(v)) => ("Ok".into(), Some(v)),
+                    Value::Outcome(Err(n)) => ("Err".into(), Some(Arc::new(Value::Variant(n)))),
+                    _ => return Err(invalid(s)),
+                };
+                let arm = arms
+                    .iter()
+                    .find(|arm| arm.label.text == label)
+                    .ok_or_else(|| invalid(s))?;
+                if let (Some(n), Some(value)) = (&arm.binding, payload) {
+                    let mut inner = env.clone();
+                    inner.insert(n.text.clone(), (*value).clone());
+                    self.eval(&arm.value, &inner, d + 1)
+                } else {
+                    self.eval(&arm.value, env, d + 1)
+                }
+            }
             Node::Decimal(n) => Ok(Value::Decimal(*n)),
             Node::Variant(n) => Ok(Value::Variant(n.clone())),
             Node::Wrap(arg) => {
@@ -270,7 +366,12 @@ impl Machine<'_> {
 impl Program {
     /// Run a parameterless Unit main. Bound combined call, branch and expression depth.
     pub fn run(&self, out: &mut (impl Write + Send)) -> Result<()> {
-        let Some(main) = self.0.functions.get("main") else {
+        let Some((entry, main)) = self
+            .0
+            .functions
+            .iter()
+            .find(|(n, _)| !n.starts_with('@') && n.rsplit('.').next() == Some("main"))
+        else {
             return Err(error(
                 "R4000",
                 "runtime",
@@ -295,7 +396,7 @@ impl Program {
                 .stack_size(16 * 1024 * 1024)
                 .spawn_scoped(scope, move || {
                     Machine { program: self, out }
-                        .call("main", vec![], span, 0)
+                        .call(entry, vec![], span, 0)
                         .map(|_| ())
                 })
                 .map_err(|e| error("R4004", "runtime", span, e.to_string()))?;

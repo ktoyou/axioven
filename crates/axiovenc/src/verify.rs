@@ -95,6 +95,18 @@ impl Program {
             }
         }
         for (name, ty) in &self.0.domain.names {
+            if let Some(Kind::Lifecycle(g)) = self.0.domain.kind(*ty) {
+                for ((from, to), site) in &g.edges {
+                    report.record(
+                        name,
+                        &format!("edge.{from}.{to}"),
+                        "transition",
+                        *site,
+                        *site,
+                        "validated state graph and runtime edge check",
+                    )
+                }
+            }
             if let Some(Kind::Refined { checks, .. }) = self.0.domain.kind(*ty) {
                 for (idx, c) in checks.iter().enumerate() {
                     report.record(

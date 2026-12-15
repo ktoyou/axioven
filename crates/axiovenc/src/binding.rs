@@ -12,44 +12,31 @@ pub fn bind(files: &Sources) -> Result<TypedModule> {
     let mut extra = Extras::default();
     let mut specs = Table::new();
     let mut bodies = Table::new();
-    for (id, path, text) in files.files() {
-        let tokens = crate::lexer::lex(id, text)?;
-        let decls = if path.ends_with(".spec.axv") && crate::declarative::recognizes(&tokens) {
-            crate::declarative::parse(text, tokens, &mut extra)?
-        } else {
-            crate::parser::parse(tokens)?
-        };
-        for d in decls {
-            if path.ends_with(".spec.axv")
-                != matches!(d.role, Role::Spec | Role::Concept | Role::Entity)
-            {
-                return Err(error(
-                    "E2101",
-                    "binding",
-                    d.name.span,
-                    "Only spec declarations belong in .spec.axv files",
-                ));
-            }
-            if d.name.text == "print" {
-                return Err(error("E2102", "binding", d.name.span, "print is reserved"));
-            }
-            let table = if d.role == Role::Spec {
-                &mut specs
-            } else {
-                &mut bodies
-            };
-            if let Some(old) = table.get(&d.name.text) {
-                let mut e = error(
-                    "E2102",
-                    "binding",
-                    d.name.span,
-                    format!("Duplicate declaration of {}", d.name.text),
-                );
-                e.related = Some(old.name.span);
-                return Err(e);
-            }
-            table.insert(d.name.text.clone(), d);
+    let mut sums = crate::parser::parse(crate::lexer::lex(
+        crate::Span::NONE.file,
+        include_str!("prelude.axv"),
+    )?)?;
+    for d in crate::modules::collect(files, &mut extra)? {
+        if d.role == Role::Sum {
+            sums.push(d);
+            continue;
         }
+        let table = if d.role == Role::Spec {
+            &mut specs
+        } else {
+            &mut bodies
+        };
+        if let Some(old) = table.get(&d.name.text) {
+            let mut e = error(
+                "E2102",
+                "binding",
+                d.name.span,
+                format!("Duplicate declaration of {}", d.name.text),
+            );
+            e.related = Some(old.name.span);
+            return Err(e);
+        }
+        table.insert(d.name.text.clone(), d);
     }
     for (n, s) in &specs {
         if !bodies.contains_key(n) {
@@ -61,13 +48,14 @@ pub fn bind(files: &Sources) -> Result<TypedModule> {
             ));
         }
     }
-    let mut types = Types::collect(&bodies, std::mem::take(&mut extra.domain))?;
+    let mut types = Types::collect(&bodies, std::mem::take(&mut extra.domain), &sums)?;
     let mut symbols = Symbols::new();
     for (n, d) in &bodies {
         let mut sig = types.signature(d)?;
         if let Some(s) = specs.get(n) {
             let required = types.signature(s)?;
             if d.role != Role::Impl
+                || required.generics.len() != sig.generics.len()
                 || required.params != sig.params
                 || required.output != sig.output
             {

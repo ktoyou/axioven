@@ -1,0 +1,35 @@
+module bank.domain
+
+pub value Money
+    based on Decimal
+    constraints
+        minimum is 0
+        precision is 2
+
+pub entity Account
+    fields
+        id: Int
+        balance: Money
+
+pub entity Receipt
+    fields
+        sender: Account
+        receiver: Account
+
+pub lifecycle Payment
+    initial
+        Submitted
+    transitions
+        Submitted -> Approved
+        Submitted -> Declined
+        Approved -> Settled
+    terminal
+        Settled
+        Declined
+
+pub concept InsufficientBalance
+    applies to Account
+    input
+        amount: Money
+    means
+        amount > balance

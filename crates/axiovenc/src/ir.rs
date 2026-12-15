@@ -3,11 +3,13 @@ use crate::{
     tree::{Expr, Stmt},
 };
 use std::collections::BTreeMap;
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Ty {
     Int,
     Decimal,
     Named(usize),
+    Applied(usize),
+    Param(usize),
     Bool,
     String,
     Unit,
@@ -15,6 +17,7 @@ pub enum Ty {
 }
 #[derive(Debug, Clone)]
 pub struct Signature {
+    pub generics: Vec<crate::lexer::Token>,
     pub params: Vec<(String, Ty)>,
     pub output: Ty,
     pub span: Span,
