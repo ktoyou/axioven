@@ -81,3 +81,178 @@ fn cursor_scope_and_nested_snapshots() {
         }
     }
 }
+
+fn verify(spec: &str, code: &str) -> Value {
+    let mut s = source(code);
+    s.add("api.spec.axv".into(), spec.into());
+    let r = check(&s).unwrap().verification_with_z3(&s);
+    assert_eq!(r["solverAvailable"], true);
+    r
+}
+fn row<'a>(r: &'a Value, id: &str) -> &'a Value {
+    r["requirements"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|x| x["requirementId"] == id)
+        .unwrap()
+}
+
+const SCAN: &str = "spec fn scan(xs:List<Int>)->Int{ensures result>=0; ensures result<=len(xs);}";
+const BODY: &str = "implement scan(xs:List<Int>)->Int{
+    for x at i in xs invariant i<=len(xs) {
+        if x<=0{return i;}
+    }
+    return len(xs);
+}";
+
+#[test]
+#[ignore = "requires z3 on PATH"]
+fn z3_iteration_symbolic_prefix_and_faults() {
+    let r = verify(SCAN, BODY);
+    assert_eq!(r["formalVerification"], "Proven", "{r}");
+    assert_eq!(r["proven"], 4);
+    for (clause, idx, code) in [
+        ("i<2", 2, "R4301"),
+        ("1/(i-2)<=1", 2, "R4002"),
+        ("i!=0", 0, "R4301"),
+    ] {
+        let r = verify(SCAN, &BODY.replace("i<=len(xs)", clause));
+        let w = &row(&r, "scan.loop.1.invariant.1")["counterexample"];
+        assert_eq!(w["code"], code, "{r}");
+        assert_eq!(w["replayed"], true);
+        assert_eq!(w["index"], idx);
+        let xs = w["inputs"]["xs"].as_array().unwrap();
+        assert_eq!(w["length"], xs.len());
+        assert!(xs.len() >= idx && xs[..idx].iter().all(|n| n.as_i64().unwrap() > 0));
+        assert_eq!(
+            row(&r, "scan.loop.1.progress")["formalVerification"],
+            "Proven"
+        );
+    }
+    let r = verify(SCAN, &BODY.replace("return i;", "return i-1;"));
+    let w = &row(&r, "scan.1")["counterexample"];
+    assert_eq!(w["result"], -1);
+    assert!(w["inputs"]["xs"][0].as_i64().unwrap() <= 0);
+    assert_eq!(row(&r, "scan.2")["formalVerification"], "Proven");
+}
+
+#[test]
+#[ignore = "requires z3 on PATH"]
+fn z3_iteration_early_return_and_late_heads() {
+    let r = verify(
+        SCAN,
+        &BODY
+            .replace("i<=len(xs)", "i==0")
+            .replace("if x<=0{return i;}", "return i;"),
+    );
+    assert_eq!(r["formalVerification"], "Proven", "{r}");
+    let r = verify(
+        SCAN,
+        &BODY
+            .replace("i<=len(xs)", "i<=1")
+            .replace("if x<=0{return i;}", "if i==1{return i;}"),
+    );
+    assert_eq!(r["formalVerification"], "Proven", "{r}");
+    // The bad position cannot fit in a replay model. A replay bound used
+    // accidentally as a proof bound would produce a false green verdict.
+    let r = verify(
+        "",
+        "fn late(xs:List<Int>)->Int{for x at i in xs invariant i<17 {x;} return 0;}",
+    );
+    let check = row(&r, "late.loop.1.invariant.1");
+    assert_eq!(check["formalVerification"], "Unknown", "{r}");
+    assert!(check["counterexample"].is_null());
+    // The same index in a production literal needs no list model.
+    let r = verify(
+        "",
+        "fn late()->Int{for x at i in [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17] invariant i<17 {x;} return 0;}",
+    );
+    assert_eq!(
+        row(&r, "late.loop.1.invariant.1")["counterexample"]["index"],
+        17,
+        "{r}"
+    );
+}
+
+#[test]
+#[ignore = "requires z3 on PATH"]
+fn z3_iteration_checks_each_production_site_in_prior_path_context() {
+    let spec = "spec fn debit(n:Int)->Int{requires n>0;ensures result>=0;}";
+    let body = "implement debit(n:Int)->Int{return n-1;}
+    fn batch()->Int{
+        for n at i in [1,2,0] invariant i<=3 {
+            if n==0 {return i;}
+            debit(n);
+        }
+        return 3;
+    }";
+    assert_eq!(verify(spec, body)["formalVerification"], "Proven");
+    let r = verify(spec, &body.replace("if n==0 {return i;}", ""));
+    let w = &row(&r, "debit.1")["counterexample"];
+    assert_eq!(w["inputs"]["n"], 0, "{r}");
+    assert_eq!(w["code"], "R4101");
+    let r = verify(spec, &body.replace("if n==0", "if i==1"));
+    assert_eq!(r["formalVerification"], "Proven", "{r}");
+    // An earlier iteration may use a different arm from the target.
+    let r = verify(
+        spec,
+        &body
+            .replace("if n==0 {return i;}", "")
+            .replace("debit(n);", "match n==0 {true=>debit(n),false=>1};"),
+    );
+    assert_eq!(row(&r, "debit.1")["formalVerification"], "Violated", "{r}");
+}
+
+#[test]
+#[ignore = "requires z3 on PATH"]
+fn z3_iteration_preserves_unknown_and_predicate_order() {
+    let r = verify(
+        "",
+        "fn f()->Int{for x at i in [1] invariant i==0 invariant 1/(1-i)>0 {x;} return 0;}",
+    );
+    assert_eq!(
+        row(&r, "f.loop.1.invariant.1")["formalVerification"],
+        "Violated"
+    );
+    assert_eq!(
+        row(&r, "f.loop.1.invariant.2")["formalVerification"],
+        "Proven",
+        "{r}"
+    );
+    for code in [
+        "fn f(xs:List<String>)->Int{for x in xs invariant true {x;} return 0;}",
+        "fn f()->Int{if false {for x in [0] invariant true {x;}}return 0;}",
+        "fn f()->Int{for x in [1] invariant true {for y in [2] invariant true {x+y;}}return 1;}",
+        "fn f()->Int{for x in [1] invariant true {f();}return 1;}",
+    ] {
+        let r = verify("", code);
+        assert_eq!(r["formalVerification"], "Unknown", "{r}");
+        assert_eq!(r["proven"], 0, "{r}");
+    }
+}
+
+#[test]
+#[ignore = "requires z3 on PATH"]
+fn z3_iteration_typed_list_caller_and_literal_equality() {
+    let spec = "spec fn keep(xs:List<Bool>)->List<Bool>{requires len(xs)>0; ensures result==xs;}";
+    let body="implement keep(xs:List<Bool>)->List<Bool>{for x at i in xs invariant i<=len(xs) {if x{return xs;}}return xs;}
+    fn caller()->Unit{keep([true,false]);}";
+    let r = verify(spec, body);
+    assert_eq!(r["formalVerification"], "Proven", "{r}");
+    let r = verify(spec, &body.replace("keep([true,false]);", "keep([]);"));
+    assert_eq!(
+        row(&r, "keep.1")["counterexample"]["inputs"]["xs"],
+        serde_json::json!([]),
+        "{r}"
+    );
+    let r = verify(
+        spec,
+        &body.replace("if x{return xs;}", "if x{return [false];}"),
+    );
+    assert_eq!(
+        row(&r, "keep.2")["counterexample"]["result"],
+        serde_json::json!([false]),
+        "{r}"
+    );
+}

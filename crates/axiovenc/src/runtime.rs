@@ -62,7 +62,16 @@ type Env = BTreeMap<String, Value>;
 fn replayable_trap(code: &str) -> bool {
     matches!(
         code,
-        "R4001" | "R4002" | "R4006" | "R4101" | "R4102" | "R4103" | "R4104" | "R4105" | "R4201"
+        "R4001"
+            | "R4002"
+            | "R4006"
+            | "R4101"
+            | "R4102"
+            | "R4103"
+            | "R4104"
+            | "R4105"
+            | "R4201"
+            | "R4301"
     )
 }
 fn invalid(span: Span) -> Box<crate::Diagnostic> {
@@ -244,10 +253,17 @@ impl Machine<'_> {
                             inner.insert(cursor.text.clone(), Value::Int(index as i64));
                         }
                         for pred in &loop_.invariants {
-                            if self.eval(pred, &inner, d + 1)? != Value::Bool(true) {
+                            let checked = self.eval(pred, &inner, d + 1).map_err(|mut err| {
+                                err.loop_predicate = Some(pred.span);
+                                err.details["index"] = serde_json::json!(index);
+                                err.details["length"] = serde_json::json!(items.len());
+                                err
+                            })?;
+                            if checked != Value::Bool(true) {
                                 let mut err =
                                     error("R4301", "runtime", pred.span, "Loop invariant violated");
                                 err.related = Some(loop_.span);
+                                err.loop_predicate = Some(pred.span);
                                 err.details = serde_json::json!({"evidence":"Violated","index":index,"length":items.len()});
                                 return Err(err);
                             }
@@ -644,6 +660,9 @@ impl Value {
             Self::Int(n) => json!(n),
             Self::Bool(b) => json!(b),
             Self::Variant(n) => json!(n),
+            Self::List(items) => serde_json::Value::Array(
+                items.iter().map(Value::model_json).collect::<Option<_>>()?,
+            ),
             Self::Decimal(n) => json!(n.to_string()),
             Self::Entity(_, fields) => {
                 let mut record = serde_json::Map::new();
@@ -681,6 +700,22 @@ impl Machine<'_> {
         leaves: &mut std::slice::Iter<'_, crate::proof::Scalar>,
     ) -> Option<Value> {
         use crate::proof::Scalar;
+        if let Some(element) = self.program.0.lists.get(&ty) {
+            let Scalar::Int(length) = *leaves.next()? else {
+                return None;
+            };
+            let count = usize::try_from(length).ok()?;
+            if count > crate::proof::REPLAY_ITEMS {
+                return None;
+            }
+            let values = (0..count)
+                .map(|_| self.decode(*element, leaves))
+                .collect::<Option<Vec<_>>>()?;
+            for _ in count..crate::proof::REPLAY_ITEMS {
+                leaves.next()?;
+            }
+            return Some(Value::List(Arc::new(values)));
+        }
         if matches!(ty, Ty::Entity(_)) {
             let (name, f) = self.program.constructor(ty).ok()?;
             let args = f
@@ -760,6 +795,41 @@ impl Program {
             _ => return None,
         }
         Some(w)
+    }
+
+    pub(crate) fn replay_iteration(
+        &self,
+        f: &crate::ir::Function,
+        pred: Span,
+        args: &[crate::proof::Scalar],
+        sources: &crate::Sources,
+    ) -> Option<serde_json::Value> {
+        let mut sink = std::io::sink();
+        let mut machine = Machine {
+            program: self,
+            out: &mut sink,
+        };
+        let (mut env, inputs) = machine.model_inputs(f, args)?;
+        for (post, e) in &f.contracts {
+            if !post && machine.eval(e, &env, 1).ok()? != Value::Bool(true) {
+                return None;
+            }
+        }
+        if machine
+            .first_match(&f.branches.rejects, &env, 1)
+            .ok()?
+            .is_some()
+        {
+            return None;
+        }
+        let err = machine.block(&f.body, &mut env, 1).err()?;
+        if err.loop_predicate != Some(pred) || !replayable_trap(err.code) {
+            return None;
+        }
+        Some(
+            serde_json::json!({"inputs":inputs,"index":err.details["index"],"length":err.details["length"],
+            "code":err.code,"trap":err.json(sources),"replayed":true}),
+        )
     }
 
     pub(crate) fn replay_constraint(

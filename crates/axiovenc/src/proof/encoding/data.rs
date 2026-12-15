@@ -10,6 +10,7 @@ impl Encoding<'_> {
         match self.program.0.domain.base(ty) {
             Ty::Bool => Ok("Bool".into()),
             Ty::Int | Ty::Decimal => Ok("Int".into()),
+            Ty::Applied(_) => self.list_sort(ty),
             Ty::Named(_) if self.program.0.domain.labels(ty).is_some() => Ok("Int".into()),
             Ty::Named(id) => {
                 let Some(Kind::Outcome { value, .. }) = self.program.0.domain.kind(ty) else {
@@ -95,7 +96,7 @@ impl Encoding<'_> {
     }
 
     // Flatten primitive leaves in declaration order. Model decoding uses the same order.
-    fn leaf(&mut self, ty: Ty) -> Checked<String> {
+    pub(super) fn leaf(&mut self, ty: Ty) -> Checked<String> {
         if matches!(self.program.0.domain.kind(ty), Some(Kind::Outcome { .. })) {
             return Err("Unsupported outcome model leaf");
         }
@@ -114,6 +115,9 @@ impl Encoding<'_> {
     }
 
     pub fn observe(&mut self, ty: Ty, x: &str) -> Checked<()> {
+        if matches!(ty, Ty::Applied(_)) {
+            return self.observe_list(ty, x);
+        }
         if matches!(ty, Ty::Entity(_)) {
             let (_, f) = self.program.constructor(ty)?;
             for (n, t) in &f.sig.params {
@@ -127,6 +131,9 @@ impl Encoding<'_> {
     }
 
     fn input(&mut self, ty: Ty) -> Checked<String> {
+        if matches!(ty, Ty::Applied(_)) {
+            return self.list_input(ty);
+        }
         if matches!(ty, Ty::Entity(_)) {
             let (_, f) = self.program.constructor(ty)?;
             let fields = self.inputs(f)?;

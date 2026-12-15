@@ -1,6 +1,8 @@
 //! COMP-VERIFY-001 through COMP-VERIFY-004. Proofs are opt-in and separate from runtime evidence.
 mod backend;
+mod iteration;
 mod lifecycle;
+pub(crate) const REPLAY_ITEMS: usize = 16;
 mod rejection;
 pub(crate) use rejection::Branch;
 mod encoding;

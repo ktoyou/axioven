@@ -1,0 +1,35 @@
+module bank.tests
+import bank.batch.Money
+import bank.batch.ReadyCount
+
+examples ReadyCount
+    case Empty
+        given
+            amounts = []
+            limit = Money(10.00)
+        expect
+            count = 0
+    case ExactLimit
+        given
+            amounts = [Money(0.01), Money(10.00)]
+            limit = Money(10.00)
+        expect
+            count = 2
+    case StopBeforeExcess
+        given
+            amounts = [Money(5.00), Money(10.00), Money(10.01), Money(1.00)]
+            limit = Money(10.00)
+        expect
+            count = 2
+    case ZeroAmount
+        given
+            amounts = [Money(1.00), Money(0.00), Money(1.00)]
+            limit = Money(10.00)
+        expect
+            count = 1
+    case ZeroLimit
+        given
+            amounts = [Money(0.00), Money(1.00)]
+            limit = Money(0.00)
+        expect
+            count = 0

@@ -70,10 +70,13 @@ impl Encoding<'_> {
         let path = self.bind(Ty::Bool, format!("(and {live} {})", term.safe))?;
         let x = term.value;
         // An expression site inside an arm depends only on that arm's prefix.
-        let selected = self.target.filter(|_| self.depth == 0).and_then(|target| {
-            arms.iter()
-                .position(|arm| crate::effects::contains(&arm.value, target))
-        });
+        let selected = self
+            .target
+            .filter(|_| self.depth == 0 && self.iteration_terms.is_none())
+            .and_then(|target| {
+                arms.iter()
+                    .position(|arm| crate::effects::contains(&arm.value, target))
+            });
         let mut result: Option<Term> = None;
         for (i, arm) in arms.iter().enumerate() {
             if selected.is_some_and(|index| i != index) {

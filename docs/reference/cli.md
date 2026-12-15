@@ -82,3 +82,11 @@ Plain verify lists the graph edges with static and runtime evidence. Selecting Z
 Identifiers include the qualified lifecycle name. Site ordinals follow the compiler's typed expression traversal in function name order. Use the reported locations to navigate the current build. An unused edge or an unreachable site remains Unknown. The verifier limits each lifecycle to 256 production sites. Test fixtures never establish edge coverage.
 
 The solver checks the projected state against the proposed caller inputs and path. The interpreter replays the projected step in isolation. Reachability is local to the function, assuming valid typed arguments. An edge witness does not imply the application will reach a terminal state. A malformed model, a missing solver or an unsupported path leaves the affected obligation Unknown.
+
+## Loop evidence
+
+Each explicit invariant has a loopInvariant row. The interpreter checks the predicate before looking up the current item, including at the final position. A false predicate raises R4301. The error reports index and length. The solver checks the predicate over every position reachable after earlier iterations and preceding predicates.
+
+With a solver, an annotated loop also has a loopProgress row. It checks that remaining length is nonnegative and strictly decreases on a normal advance. It assumes each individual step completes. Normal return, including the absence of body traps, is a separate exit obligation.
+
+The solver supports scalar lists, literals, len, immutable locals, early returns and supported calls in annotated loops. It reasons over all representable lengths. Concrete list replay stores at most 16 elements per list within the existing 256-leaf model budget. A longer counterexample stays Unknown. The input domain is never truncated to the replay limit. Nested symbolic loops, loops without annotations and unsupported elements can leave proofs Unknown.

@@ -1,0 +1,19 @@
+module bank.batch
+
+pub value Money
+    based on Decimal
+    constraints
+        minimum is 0
+        precision is 2
+
+// Count the consecutive payable amounts before the first blocked payment.
+pub spec ReadyCount
+    input
+        amounts: List<Money>
+        limit: Money
+    output
+        count: Int
+    guarantees
+        count is non-negative
+        count must not exceed len(amounts)
+        limit != 0 || count = 0

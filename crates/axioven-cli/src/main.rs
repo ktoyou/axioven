@@ -277,6 +277,14 @@ fn dispatch(args: &[String], json: bool) -> Result<bool, Value> {
                             }
                             let witness = &r["counterexample"];
                             if !witness.is_null() {
+                                if let Some(index) = witness.get("index") {
+                                    writeln!(
+                                        out,
+                                        "  Loop position {index} of {}",
+                                        witness["length"]
+                                    )
+                                    .map_err(issue)?;
+                                }
                                 if r["implementation"] != witness["call"] {
                                     writeln!(
                                         out,

@@ -832,3 +832,79 @@ fn z3_lifecycle_strict_coverage_and_illegal_dispatch() {
             .contains("R4201")
     );
 }
+
+#[test]
+#[ignore = "requires z3 on PATH"]
+fn z3_batch_invariants_and_false_results() {
+    let p = Project::new("batch-z3");
+    let source = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/batch");
+    for relative in [
+        "specs/batch.spec.axv",
+        "specs/cases.spec.axv",
+        "src/batch.axv",
+        "src/main.axv",
+    ] {
+        p.write(relative, fs::read(source.join(relative)).unwrap());
+    }
+    let strict = ["verify", "--solver", "z3", "--strict", "--format", "json"];
+    assert_eq!(p.command(&["run"], true).stdout, b"2\n");
+    let cases = p.json(&["test", "--format", "json"], true);
+    assert_eq!(cases["total"], 5);
+    assert_eq!(cases["failed"], 0);
+    let r = p.json(&strict, true);
+    assert_eq!(r["missingProofs"], 0);
+    assert_eq!(r["proven"], 9);
+    let rows = r["requirements"].as_array().unwrap();
+    assert_eq!(
+        rows.iter()
+            .filter(|row| row["kind"] == "loopInvariant")
+            .count(),
+        3
+    );
+    assert_eq!(
+        rows.iter()
+            .filter(|row| row["kind"] == "loopProgress")
+            .count(),
+        1
+    );
+    let code = include_str!("../../../examples/batch/src/batch.axv");
+    p.write(
+        "src/batch.axv",
+        code.replace("i <= len(amounts)", "i < len(amounts)"),
+    );
+    let r = p.json(&strict, false);
+    let row = r["requirements"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["condition"] == "i < len(amounts)")
+        .unwrap();
+    let w = &row["counterexample"];
+    assert_eq!(w["code"], "R4301", "{r}");
+    assert_eq!(w["replayed"], true);
+    assert_eq!(w["index"], w["length"]);
+    assert_eq!(w["trap"]["location"], row["specification"]);
+    assert_eq!(w["trap"]["related"][0], row["implementation"]);
+    let msg = String::from_utf8(p.command(&["verify", "--solver", "z3"], false).stdout).unwrap();
+    assert!(
+        msg.contains("R4301") && msg.contains("Loop position"),
+        "{msg}"
+    );
+    assert!(
+        p.json(&["test", "--format", "json"], false)["failed"]
+            .as_u64()
+            .unwrap()
+            >= 2
+    );
+    p.write("src/batch.axv", code.replace("return i;", "return i - 1;"));
+    let r = p.json(&strict, false);
+    let w = &r["requirements"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["condition"] == "count is non-negative")
+        .unwrap()["counterexample"];
+    assert_eq!(w["code"], "R4102", "{r}");
+    assert_eq!(w["result"], -1);
+    assert!(w["inputs"]["amounts"][0].is_string());
+}

@@ -179,6 +179,7 @@ pub fn bind(files: &Sources) -> Result<TypedModule> {
         );
     }
     Ok(TypedModule {
+        lists: types.generic.list_elements(),
         functions: out,
         domain: types.domain,
         cases,

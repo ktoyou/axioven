@@ -5,7 +5,37 @@ A general-purpose, specification-first programming language designed for human-g
 
 The owner defines the contract. Humans or agents supply implementations. The compiler checks signatures, types and effects. The interpreter checks predicates on executed calls. An optional solver checks scalar contracts, numeric refinements, immutable records and calls on supported paths.
 
-## Axioven 0.4.0-dev · Verifying payment states
+## Axioven 0.4.0-dev · Verifying batches
+
+The [batch implementation](examples/batch/src/batch.axv) stops at the first zero or over-limit amount. Its cursor counts the completed payments.
+
+```text
+for amount at i in amounts
+    invariant i >= 0
+    invariant i <= len(amounts)
+    invariant limit != 0 || i == 0
+{
+    if amount == 0 || amount > limit {
+        return i;
+    }
+}
+```
+
+The interpreter checks each invariant on entry, after each completed iteration and at normal exhaustion. The [contract](examples/batch/specs/batch.spec.axv) bounds the result and requires zero when the limit is zero. The [cases](examples/batch/specs/cases.spec.axv) exercise an empty batch, exact limit, excess amount, zero amount and zero limit.
+
+With Z3 on PATH, run from the repository root
+
+```sh
+cargo build --workspace
+cd examples/batch
+../../target/debug/axioven test
+../../target/debug/axioven verify --solver z3 --strict
+../../target/debug/axioven run
+```
+
+All nine obligations pass. The program prints `2`. Changing the second invariant to `i < len(amounts)` fails at exhaustion, including on an empty list. See [checked iteration](specs/language/iteration.md) and [the scope of the proof](docs/reference/cli.md).
+
+## Verifying payment states
 
 The [payment specification](examples/lifecycle/specs/payment.spec.axv) declares the states, legal moves and the business meaning of readiness for settlement.
 

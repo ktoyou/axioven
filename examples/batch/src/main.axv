@@ -1,0 +1,8 @@
+module app
+import bank.batch.Money
+import bank.batch.ReadyCount
+
+fn main() -> Unit effects [Console.Write] {
+    let queue = [Money(5.00), Money(10.00), Money(10.01), Money(1.00)];
+    print(ReadyCount(queue, Money(10.00)));
+}

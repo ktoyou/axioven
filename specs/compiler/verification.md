@@ -53,3 +53,13 @@ With a solver, report two independent obligations.
 As in COMP-VERIFY-002, quantify over functions independently. Respect entry conditions, ordered guards, the selected match arm, short circuit and early returns. The solver supplies the caller inputs and projected state. Replay the projected step through the interpreter in isolation. Require the exact expected edge for coverage and R4201 for a violation. Preserve both source locations. Never invoke main or examples to obtain proof evidence. Unknown fails strict mode. Plain verify retains the original graph report.
 
 Acceptance covers opaque typed state predicates, terminal states, guarded and unguarded inputs, shared targets, nested steps, module-qualified names, unreachable code, malformed models, unsupported sites, solver fallback, and a strict banking project with executable success and rejection cases. These obligations say nothing about eventual settlement, persistent state, concurrency or reachability from an application entry point.
+
+## COMP-VERIFY-005 · Immutable iteration · 0.4 · Draft
+
+For annotated loops over finite scalar lists, check every reached invariant in order. Include the head at index zero and the head at length. A head is reachable exactly when every smaller index has completed normally without returning. A predicate failure, an evaluation trap or a return prevents later iterations. A body proof uses the first noncontinuing index. A check inside a loop can occur at any reached index. Model the entire input length range. A finite limit for replaying concrete lists must never restrict the search for violations.
+
+Prove progress separately. The remaining length is nonnegative at each head. Whenever the body continues, incrementing the cursor is representable and the new rank is strictly smaller and nonnegative. This proves termination of the iteration control, conditional on execution of individual steps. A trap is still a failure of a normal-return guarantee.
+
+An infeasible head, unsupported body, nested symbolic loop, solver failure or unconfirmed model gives Unknown. Plain unannotated loops retain their conservative proof status. Replay a candidate failure of a pure operation with its original list and verify the exact failed predicate. A projected call inside a loop follows COMP-VERIFY-002.
+
+Acceptance covers the empty list, early returns, late faults, typed list inputs, literals, call sites, checked arithmetic, non-vacuity and replay limits. A banking example must pass strict mode. Mutations must fail with concrete evidence.

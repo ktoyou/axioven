@@ -2,6 +2,7 @@
 //! The live condition tracks which paths can reach a construction or call.
 mod data;
 mod finite;
+mod iteration;
 use super::{Checked, Scalar};
 use crate::{
     Program,
@@ -70,6 +71,9 @@ pub(super) struct Encoding<'a> {
     program: &'a Program,
     records: BTreeSet<usize>,
     outcomes: BTreeSet<usize>,
+    lists: BTreeSet<usize>,
+    iteration_terms: Option<Vec<(String, String)>>,
+    probe: Option<(crate::Span, Option<usize>)>,
     next: usize,
     depth: usize,
     frames: usize,
@@ -84,6 +88,9 @@ impl<'a> Encoding<'a> {
             program,
             records: BTreeSet::new(),
             outcomes: BTreeSet::new(),
+            lists: BTreeSet::new(),
+            iteration_terms: None,
+            probe: None,
             next: 0,
             depth: 0,
             frames: 0,
@@ -93,7 +100,10 @@ impl<'a> Encoding<'a> {
     }
 
     fn capture(&mut self, e: &Expr<Ty>, live: &str, safe: &str, args: Vec<String>) {
-        if self.depth == 0 && self.target.is_some_and(|target| std::ptr::eq(e, target)) {
+        if self.probe.is_none()
+            && self.depth == 0
+            && self.target.is_some_and(|target| std::ptr::eq(e, target))
+        {
             self.captured = Some(Site {
                 live: format!("(and {live} {safe})"),
                 undefined: (safe != "true").then(|| format!("(and {live} (not {safe}))")),
@@ -198,6 +208,9 @@ impl<'a> Encoding<'a> {
         let n = format!("v{}", self.next);
         self.next += 1;
         let sort = self.sort(t)?;
+        if let Some(terms) = &mut self.iteration_terms {
+            terms.push((n.clone(), expr.clone()));
+        }
         self.text.push_str(&format!(
             "(declare-const {n} {})\n(assert (= {n} {expr}))\n",
             sort
@@ -220,6 +233,13 @@ impl<'a> Encoding<'a> {
             values.push(t.value);
         }
         self.capture(e, &path, "true", values.clone());
+        if n == "len" {
+            let (id, _) = self.list_type(args[0].ty)?;
+            return Ok(Term {
+                value: format!("(size{id} {})", values[0]),
+                safe: path,
+            });
+        }
         // Site queries assume successful console output and never perform I/O.
         // Unit has one possible value, represented by false for equality.
         if n == "print" && self.target.is_some() {
@@ -287,6 +307,7 @@ impl<'a> Encoding<'a> {
     fn raw(&mut self, e: &Expr<Ty>, env: &Env, live: &str) -> Checked<Term> {
         use Op::*;
         match &e.node {
+            Node::List(items) => self.list_literal(e.ty, items, env, live),
             Node::Call(n, args) => self.call(e, n, args, env, live),
             Node::InState(subject, label) => {
                 let t = self.expr(subject, env, live)?;
@@ -474,7 +495,7 @@ impl<'a> Encoding<'a> {
                     }
                 }
                 Stmt::Return(_, None) => return Ok("false".into()),
-                Stmt::For(..) => return Err("Loops are unsupported"),
+                Stmt::For(loop_) => live = self.iterate(loop_, &env, &live, returns)?,
             }
         }
         Ok(live)

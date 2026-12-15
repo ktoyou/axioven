@@ -12,6 +12,7 @@ enum Obligation<'a> {
     Branch(&'a Function, Branch),
     Edge(Ty, &'a str, &'a str),
     Step(Occurrence<'a>),
+    Loop(&'a Function, &'a crate::tree::Iteration<Ty>, Option<usize>),
     Other(&'a str),
 }
 
@@ -61,6 +62,8 @@ impl Report<'_> {
             Obligation::Branch(_, Branch::Failure(_)) => "failure",
             Obligation::Edge(..) => "transition",
             Obligation::Step(_) => "transitionSite",
+            Obligation::Loop(_, _, Some(_)) => "loopInvariant",
+            Obligation::Loop(_, _, None) => "loopProgress",
             Obligation::Other(kind) => kind,
         };
         let mut row = json!({
@@ -78,6 +81,21 @@ impl Report<'_> {
             evidence.push(json!({"mechanism":mechanism,"result":"RuntimeEnforced"}));
             if let Some(proofs) = &self.proofs {
                 let outcome = match obligation {
+                    Obligation::Loop(f, loop_, clause) => {
+                        row["proofScope"] = if clause.is_some() {
+                            json!(
+                                "Every reached loop head, including empty input and normal exhaustion"
+                            )
+                        } else {
+                            json!(
+                                "Remaining length is nonnegative and decreases on every normal advance, assuming individual steps complete"
+                            )
+                        };
+                        row["cursor"] = json!(loop_.cursor.as_ref().map(|n| &n.text));
+                        proofs
+                            .ready
+                            .and_then(|_| proofs.iteration(name, f, loop_, clause))
+                    }
                     Obligation::Edge(ty, from, to) => {
                         row["from"] = json!(from);
                         row["to"] = json!(to);
@@ -211,10 +229,20 @@ impl Program {
                     report.record(
                         name,
                         &format!("loop.{ordinal}.invariant.{}", i + 1),
-                        Obligation::Other("loopInvariant"),
+                        Obligation::Loop(f, loop_, Some(i)),
                         pred.span,
                         loop_.span,
                         "interpreter loop head check",
+                    );
+                }
+                if report.proofs.is_some() && !loop_.invariants.is_empty() {
+                    report.record(
+                        name,
+                        &format!("loop.{ordinal}.progress"),
+                        Obligation::Loop(f, loop_, None),
+                        loop_.span,
+                        loop_.span,
+                        "finite snapshot iteration",
                     );
                 }
             });

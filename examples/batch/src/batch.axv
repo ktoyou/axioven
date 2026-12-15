@@ -1,0 +1,14 @@
+module bank.batch
+
+implement ReadyCount(amounts: List<Money>, limit: Money) -> Int {
+    for amount at i in amounts
+        invariant i >= 0
+        invariant i <= len(amounts)
+        invariant limit != 0 || i == 0
+    {
+        if amount == 0 || amount > limit {
+            return i;
+        }
+    }
+    return len(amounts);
+}

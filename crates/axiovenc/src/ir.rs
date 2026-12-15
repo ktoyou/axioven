@@ -34,6 +34,7 @@ pub struct Function {
 }
 #[derive(Debug)]
 pub(crate) struct TypedModule {
+    pub lists: BTreeMap<Ty, Ty>,
     pub functions: BTreeMap<String, Function>,
     pub domain: crate::domain::Domain,
     pub cases: Vec<crate::domain::Case<Ty>>,

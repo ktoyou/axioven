@@ -20,6 +20,21 @@ pub fn bad(s: Span, msg: impl Into<String>) -> Box<crate::Diagnostic> {
     error("E2401", "types", s, msg)
 }
 impl GenericTypes {
+    pub fn list_elements(&self) -> BTreeMap<Ty, Ty> {
+        self.pool
+            .borrow()
+            .entries
+            .iter()
+            .enumerate()
+            .filter_map(|(id, (name, args, _))| {
+                if name == "List" {
+                    Some((Ty::Applied(id), *args.first()?))
+                } else {
+                    None
+                }
+            })
+            .collect()
+    }
     pub fn shape(&self, ty: Ty) -> Option<(String, Vec<Ty>)> {
         let Ty::Applied(i) = ty else { return None };
         self.pool

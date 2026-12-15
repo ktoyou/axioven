@@ -1,4 +1,12 @@
-# Axioven 0.4.0-dev · Checked iteration
+# Axioven 0.4.0-dev · Symbolic iteration
+
+[Runtime loop checks](https://github.com/ktoyou/axioven/commit/2ce7756eb886bd0b3c38414318aa602df55dcd1d) passed [Core CI](https://github.com/ktoyou/axioven/actions/runs/49614089493). Local fmt, Clippy, build, 55 default tests and the full 86-test suite with Z3 5.5.0 passed. All eight projects passed check and produced the expected output. All 32 declared cases passed. Earlier strict results are unchanged.
+
+The [batch example](../examples/batch) passes strict verification with nine proofs covering three invariants, one progress obligation, three exit predicates and two Money constraints. The interpreter reproduced a failed final head (R4301), division by zero at a later head (R4002) and a negative count (R4102). Proofs range over all signed nonnegative lengths. A symbolic counterexample requiring 17 elements stays Unknown under the 16-element replay budget. The same fault in a literal list replays at index 17.
+
+The proof of decreasing rank assumes each step completes. Unannotated and nested loops, recursion, and unsupported element types remain conservative. The batch exit clauses currently establish bounds and the zero-limit rule. Next, specify exactly which prefix is ready and verify it independently of the algorithm.
+
+## Historical checked iteration
 
 The [lifecycle changes](https://github.com/ktoyou/axioven/commit/6a8b43ad3e6d8bc7d75eb274293224caaf5485f4) passed [Core CI](https://github.com/ktoyou/axioven/actions/runs/49613323800). The [iteration extension](../specs/language/iteration.md) adds an optional zero-based cursor and pure invariant clauses. The interpreter checks the empty, initial and final heads. R4301 reports the snapshot length, position and both source locations. Nested shadowing, early return, arithmetic traps and forbidden effects have regression tests.
 
