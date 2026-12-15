@@ -23,11 +23,22 @@ impl<'a> Encoding<'a> {
         Ok((id, item))
     }
 
+    fn valid_cell(&self, item: Ty, v: &str) -> Checked<String> {
+        match self.program.0.domain.labels(item) {
+            Some(members) => Ok(format!("(and (>= {v} 0) (< {v} {}))", members.len())),
+            None if item == Ty::Bool => Ok("true".into()),
+            None => self.valid(item, v),
+        }
+    }
+
     pub(super) fn list_sort(&mut self, ty: Ty) -> Checked<String> {
         let (id, item) = self.list_type(ty)?;
         if self.lists.insert(id) {
             let sort = self.sort(item)?;
-            self.text.push_str(&format!("(declare-datatype L{id} ((list{id} (size{id} Int) (data{id} (Array Int {sort})))))\n"));
+            let valid = self.valid_cell(item, "cell")?;
+            self.text.push_str(&format!(
+                "(declare-datatype L{id} ((list{id} (size{id} Int) (data{id} (Array Int {sort})) (fallback{id} {sort}))))\n(define-fun read{id} ((xs L{id}) (i Int)) {sort} (let ((cell (select (data{id} xs) i))) (ite {valid} cell (fallback{id} xs))))\n"
+            ));
         }
         Ok(format!("L{id}"))
     }
@@ -37,8 +48,12 @@ impl<'a> Encoding<'a> {
     pub(super) fn observe_list(&mut self, ty: Ty, x: &str) -> Checked<()> {
         let (id, item) = self.list_type(ty)?;
         self.observe(Ty::Int, &format!("(size{id} {x})"))?;
+        let pad = if item == Ty::Bool { "false" } else { "0" };
         for i in 0..REPLAY_ITEMS {
-            self.observe(item, &format!("(select (data{id} {x}) {i})"))?;
+            self.observe(
+                item,
+                &format!("(ite (< {i} (size{id} {x})) (read{id} {x} {i}) {pad})"),
+            )?;
         }
         Ok(())
     }
@@ -49,23 +64,13 @@ impl<'a> Encoding<'a> {
         let x = format!("xs{}", self.params.len());
         let len = format!("n{x}");
         let cell_sort = self.sort(item)?;
-        let valid = |v: &str| -> Checked<String> {
-            match self.program.0.domain.labels(item) {
-                Some(members) => Ok(format!("(and (>= {v} 0) (< {v} {}))", members.len())),
-                None if item == Ty::Bool => Ok("true".into()),
-                None => self.valid(item, v),
-            }
-        };
         // Map arbitrary raw arrays onto exactly the well-typed snapshots.
         // Every valid input is its own preimage. Empty element types may
-        // still have an empty list. Canonical padding preserves equality.
-        let pad = if item == Ty::Bool { "false" } else { "0" };
-        let raw = format!("(select cells{x} j)");
+        // still have an empty list. Read only cells within the given length.
         let fallback = format!("default{x}");
-        let valid_default = valid(&fallback)?;
-        let valid_raw = valid(&raw)?;
+        let valid_default = self.valid_cell(item, &fallback)?;
         self.text.push_str(&format!(
-            "(declare-const {len} Int)\n(assert (and (>= {len} 0) {}))\n(declare-const cells{x} (Array Int {cell_sort}))\n(declare-const {fallback} {cell_sort})\n(assert (=> (> {len} 0) {valid_default}))\n(define-fun {x} () {sort} (list{id} {len} (lambda ((j Int)) (ite (and (<= 0 j) (< j {len})) (ite {valid_raw} {raw} {fallback}) {pad}))))\n", range(&len)
+            "(declare-const {len} Int)\n(assert (and (>= {len} 0) {}))\n(declare-const cells{x} (Array Int {cell_sort}))\n(declare-const {fallback} {cell_sort})\n(assert (=> (> {len} 0) {valid_default}))\n(define-fun {x} () {sort} (list{id} {len} cells{x} {fallback}))\n", range(&len)
         ));
         self.observe_list(ty, &x)?;
         Ok(x)
@@ -89,7 +94,7 @@ impl<'a> Encoding<'a> {
             data = format!("(store {data} {i} {})", t.value);
         }
         Ok(Term {
-            value: self.bind(ty, format!("(list{id} {} {data})", items.len()))?,
+            value: self.bind(ty, format!("(list{id} {} {data} {pad})", items.len()))?,
             safe,
         })
     }
@@ -153,7 +158,7 @@ impl<'a> Encoding<'a> {
             let in_body = self.bind(Ty::Bool, format!("(and {active} (< {index} {len}))"))?;
             inner.insert(
                 loop_.item.text.clone(),
-                format!("(select (data{id} {}) {index})", xs.value),
+                format!("(read{id} {} {index})", xs.value),
             );
             let next = self.block(&loop_.body, inner, in_body, returns)?;
             Ok((exit, next))

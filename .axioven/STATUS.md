@@ -1,5 +1,7 @@
 # Axioven 0.4.0-dev · Symbolic iteration
 
+The [first solver CI run for iteration](https://github.com/ktoyou/axioven/actions/runs/49615477468) returned Unknown for a wrong list result on Z3 4.13.3. Reproduced locally on that version. The corrected encoding uses a typed read function and compares observable cells, including inside records. Length mismatches and empty inputs have regression tests. All 88 tests now pass locally on both 4.13.3 and 5.5.0. Formatting, Clippy, build and the default suite passed.
+
 [Runtime loop checks](https://github.com/ktoyou/axioven/commit/2ce7756eb886bd0b3c38414318aa602df55dcd1d) passed [Core CI](https://github.com/ktoyou/axioven/actions/runs/49614089493). Local fmt, Clippy, build, 55 default tests and the full 86-test suite with Z3 5.5.0 passed. All eight projects passed check and produced the expected output. All 32 declared cases passed. Earlier strict results are unchanged.
 
 The [batch example](../examples/batch) passes strict verification with nine proofs covering three invariants, one progress obligation, three exit predicates and two Money constraints. The interpreter reproduced a failed final head (R4301), division by zero at a later head (R4002) and a negative count (R4102). Proofs range over all signed nonnegative lengths. A symbolic counterexample requiring 17 elements stays Unknown under the 16-element replay budget. The same fault in a literal list replays at index 17.

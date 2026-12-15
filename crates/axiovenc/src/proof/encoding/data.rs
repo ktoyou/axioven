@@ -166,3 +166,46 @@ impl Encoding<'_> {
         Ok(env)
     }
 }
+
+impl Encoding<'_> {
+    // The raw array, its padding and the fallback are private implementation
+    // details. Equality observes only length and valid positions, including
+    // when lists are nested in records or generated outcomes.
+    pub(super) fn equality(&mut self, ty: Ty, a: &str, b: &str) -> Checked<String> {
+        if self.lists.is_empty() {
+            return Ok(format!("(= {a} {b})"));
+        }
+        if self.program.0.lists.contains_key(&ty) {
+            let (id, _) = self.list_type(ty)?;
+            return Ok(format!(
+                "(and (= (size{id} {a}) (size{id} {b})) (forall ((k Int)) (=> (and (<= 0 k) (< k (size{id} {a}))) (= (read{id} {a} k) (read{id} {b} k)))))"
+            ));
+        }
+        if let Ty::Entity(_) = ty {
+            let (_, constructor) = self.program.constructor(ty)?;
+            let mut eq = String::from("(and true");
+            for (field, field_ty) in &constructor.sig.params {
+                let left = self.project(ty, field, a)?;
+                let right = self.project(ty, field, b)?;
+                let same = self.equality(*field_ty, &left, &right)?;
+                eq.push(' ');
+                eq.push_str(&self.bind(Ty::Bool, same)?);
+            }
+            eq.push(')');
+            return Ok(eq);
+        }
+        if let (Ty::Named(id), Some(Kind::Outcome { value, .. })) =
+            (ty, self.program.0.domain.kind(ty))
+        {
+            let payload = self.equality(
+                *value,
+                &format!("(payload{id} {a})"),
+                &format!("(payload{id} {b})"),
+            )?;
+            return Ok(format!(
+                "(and (= ((_ is accepted{id}) {a}) ((_ is accepted{id}) {b})) (ite ((_ is accepted{id}) {a}) {payload} (= (reason{id} {a}) (reason{id} {b}))))"
+            ));
+        }
+        Ok(format!("(= {a} {b})"))
+    }
+}

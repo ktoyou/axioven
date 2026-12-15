@@ -211,6 +211,13 @@ impl<'a> Encoding<'a> {
         if let Some(terms) = &mut self.iteration_terms {
             terms.push((n.clone(), expr.clone()));
         }
+        if self.program.0.lists.contains_key(&t) {
+            // Preserve list-valued branches as definitions so the solver
+            // can simplify selectors before reasoning about their arrays.
+            self.text
+                .push_str(&format!("(define-fun {n} () {sort} {expr})\n"));
+            return Ok(n);
+        }
         self.text.push_str(&format!(
             "(declare-const {n} {})\n(assert (= {n} {expr}))\n",
             sort
@@ -384,6 +391,14 @@ impl<'a> Encoding<'a> {
                     _ => right.safe,
                 };
                 let formula = match op {
+                    Eq | Ne => {
+                        let same = self.equality(l.ty, &a, &b)?;
+                        if *op == Eq {
+                            same
+                        } else {
+                            format!("(not {same})")
+                        }
+                    }
                     Mul | Div if e.ty == Ty::Decimal => {
                         let (num, den) = if *op == Mul {
                             (format!("(* {a} {b})"), "1000000".to_owned())
@@ -418,8 +433,6 @@ impl<'a> Encoding<'a> {
                             Add => "+",
                             Sub => "-",
                             Mul => "*",
-                            Eq => "=",
-                            Ne => "distinct",
                             Lt => "<",
                             Le => "<=",
                             Gt => ">",

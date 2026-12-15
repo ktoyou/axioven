@@ -256,3 +256,52 @@ fn z3_iteration_typed_list_caller_and_literal_equality() {
         "{r}"
     );
 }
+
+#[test]
+#[ignore = "requires z3 on PATH"]
+fn z3_list_equality_checks_length_and_only_the_observable_elements() {
+    for (left, right, op) in [
+        ("[0]", "[0,0]", "!="),
+        ("[1,2]", "[1,3]", "!="),
+        ("[1,2]", "[1,2]", "=="),
+    ] {
+        let r = verify(
+            "spec fn test()->Bool{ensures result;}",
+            &format!("implement test()->Bool{{return {left}{op}{right};}}"),
+        );
+        assert_eq!(r["formalVerification"], "Proven", "{r}");
+    }
+    let r = verify(
+        "spec fn equal(xs:List<Int>)->Bool{ensures result;}",
+        "implement equal(xs:List<Int>)->Bool{return xs==xs;}",
+    );
+    assert_eq!(r["formalVerification"], "Proven", "{r}");
+}
+
+#[test]
+#[ignore = "requires z3 on PATH"]
+fn z3_list_fields_compare_as_snapshots_including_empty_inputs() {
+    let spec = "entity Queue
+    fields
+        data: List<Int>
+spec Copy
+    input
+        q: Queue
+    output
+        copied: Queue
+    rules
+        len(q.data) = 0
+    guarantees
+        copied = q";
+    let good = "implement Copy(q:Queue)->Queue{let xs:List<Int>=[];return Queue(xs);}
+    fn main()->Unit{let data:List<Int>=[];Copy(Queue(data));}";
+    let r = verify(spec, good);
+    assert_eq!(r["formalVerification"], "Proven", "{r}");
+    let r = verify(
+        spec,
+        &good.replace("return Queue(xs);", "return Queue([0]);"),
+    );
+    let w = &row(&r, "Copy.2")["counterexample"];
+    assert_eq!(w["inputs"]["q"]["data"], serde_json::json!([]), "{r}");
+    assert_eq!(w["result"]["data"], serde_json::json!([0]));
+}
