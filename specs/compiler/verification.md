@@ -28,3 +28,15 @@ For postconditions of rejecting operations, require all entry conditions and nor
 Acceptance includes guarded and unsafe variable calls, nested account values, exact cents, corrupted balances, invalid constructor arguments, and an end-to-end withdrawal whose program obligations all pass strict verification. Retain the original bank and confirm that a transfer credit can overflow without a receiver capacity rule.
 
 The proposed extension treats a possible trap before numeric validation as a coverage gap for that constraint. An independently reproduced predicate or arithmetic failure takes precedence over missing evidence. The verified transfer uses a caller-supplied receiver limit, checks capacity by subtraction, and compares the two balance deltas. This example does not revise the original transfer specifications.
+
+## COMP-VERIFY-003 · Ordered rejection and failure · Draft for review
+
+Use the checked input types, their invariants and all normally true entry predicates as the initial domain. At guard i, evaluate only paths for which every preceding guard evaluated normally to false. Split the remaining inputs into a trap, a first match and a normal false continuation. Only the continuation can reach the next guard or the success body. Distinguish rules by position even if several produce the same reason.
+
+A guard earns Proven when its trap search is unsatisfiable and there exists an input that selects it first. Replay the selection through the interpreter and report the input, ordinal and reason separately from counterexamples. A replayed evaluation trap is Violated. An empty first-match set, including shadowing by earlier rules, is Unknown and fails strict verification. This checks safety and reachability under the declared order. The intended business priority remains an owner decision.
+
+Independently check each ordinary failure predicate on the union of first matches. It must evaluate normally to true on original inputs. Do not assume sibling failure predicates. An empty rejection domain is Unknown. A false predicate or a trap is Violated only after interpreter replay confirms entry, the first matching guard, and the fault. The implementation and success predicates never run in this replay. A guard trap is not a rejection. Immutable input guarantees retain structural evidence only. No rollback or external storage claim follows.
+
+Unsupported translations, incomplete models, solver failures and replay mismatches remain Unknown. Site checks in failure expressions use the rejection domain. Plain verify retains its no-solver semantics.
+
+Acceptance covers overlapping rules, repeated reason names, shadowed guards, empty domains, short-circuit evaluation, unsafe guard reordering, false and trapping failure predicates, unchanged inputs, and a strict banking example with successful and rejected cases. Keep earlier examples and offline verification compatible.

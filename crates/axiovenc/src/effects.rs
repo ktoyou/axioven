@@ -62,6 +62,12 @@ fn block<'a>(b: &'a [Stmt<Ty>], out: &mut Calls<'a>) {
     visit_block(b, &mut |e| record_call(e, out))
 }
 
+pub(crate) fn contains(root: &Expr<Ty>, target: &Expr<Ty>) -> bool {
+    let mut found = false;
+    visit(root, &mut |e| found |= std::ptr::eq(e, target));
+    found
+}
+
 /// Independent coverage inventory. A partial symbolic walk cannot silently skip a site.
 pub(crate) fn expressions<'a>(f: &'a crate::ir::Function, mut emit: impl FnMut(&'a Expr<Ty>)) {
     visit_block(&f.body, &mut emit);

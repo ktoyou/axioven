@@ -312,3 +312,185 @@ fn z3_undefined_values_cannot_pass_by_vacuity() {
         assert_eq!(r["missingProofs"], 2);
     }
 }
+
+fn obligation<'a>(r: &'a Value, id: &str) -> &'a Value {
+    r["requirements"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["requirementId"] == id)
+        .unwrap()
+}
+
+const CHECK_DEBIT: &str = "spec Debit
+    input
+        n: Int
+    output
+        remaining: Int
+    rules
+        n >= 0
+    reject
+        when n is zero
+            Empty
+        when n < 2
+            TooSmall
+    failure
+        n remains unchanged
+        n < 2
+    guarantees
+        remaining = n - 2";
+const DEBIT_IMPL: &str =
+    "implement Debit(n:Int)->Int{return n-2;} fn main()->Unit{Debit(0); Debit(1); Debit(2);}";
+
+#[test]
+#[ignore = "requires z3 on PATH"]
+fn z3_ordered_reasons_and_independent_failure_guarantees() {
+    let r = verify(CHECK_DEBIT, DEBIT_IMPL);
+    assert_eq!(r["formalVerification"], "Proven", "{r}");
+    assert_eq!(r["proven"], 5);
+    assert_eq!(r["missingProofs"], 0);
+    for (i, reason) in [(1, "Empty"), (2, "TooSmall")] {
+        let row = obligation(&r, &format!("Debit.reject.{i}"));
+        let w = &row["selectionWitness"];
+        assert_eq!(w["reason"], reason);
+        assert_eq!(w["guardIndex"], i);
+        assert_eq!(w["inputs"]["n"], i - 1);
+        assert_eq!(w["replayed"], true);
+        assert!(row["counterexample"].is_null());
+        assert_eq!(row["assumptions"].as_array().unwrap().len(), i as usize);
+    }
+    let unchanged = obligation(&r, "Debit.unchanged.n");
+    assert_eq!(unchanged["evidence"][1]["result"], "StaticChecked");
+    assert!(unchanged["formalVerification"].is_null());
+
+    // Each failure predicate must hold for both reasons, regardless of earlier faults.
+    let bad = CHECK_DEBIT.replace(
+        "        n < 2\n    guarantees",
+        "        n = 0\n        n = 1\n        1 / n > 0\n    guarantees",
+    );
+    let r = verify(&bad, DEBIT_IMPL);
+    assert_eq!(r["violated"], 3, "{r}");
+    for (i, reason, n, code) in [
+        (1, "TooSmall", 1, "R4104"),
+        (2, "Empty", 0, "R4104"),
+        (3, "Empty", 0, "R4002"),
+    ] {
+        let row = obligation(&r, &format!("Debit.failure.{i}"));
+        let w = &row["counterexample"];
+        assert_eq!(w["reason"], reason);
+        assert_eq!(w["inputs"]["n"], n);
+        assert_eq!(w["code"], code);
+        assert_eq!(w["guard"]["file"], "api.spec.axv");
+        assert_eq!(w["guardIndex"], n + 1);
+        assert_eq!(w["replayed"], true);
+        assert_eq!(row["formalVerification"], "Violated");
+    }
+    assert_eq!(obligation(&r, "Debit.2")["formalVerification"], "Proven");
+}
+
+#[test]
+#[ignore = "requires z3 on PATH"]
+fn z3_reordered_guard_traps_are_not_rejections() {
+    let safe = CHECK_DEBIT
+        .replace("when n < 2", "when 1 / n > 0")
+        .replace("TooSmall", "Empty");
+    let r = verify(&safe, DEBIT_IMPL);
+    assert_eq!(r["formalVerification"], "Proven", "{r}");
+    assert_eq!(
+        obligation(&r, "Debit.reject.2")["selectionWitness"]["inputs"]["n"],
+        1
+    );
+    let broken = safe.replace("when n is zero", "when 1 / n > 0").replacen(
+        "when 1 / n > 0\n            Empty\n    failure",
+        "when n is zero\n            Empty\n    failure",
+        1,
+    );
+    let r = verify(&broken, DEBIT_IMPL);
+    let guard = obligation(&r, "Debit.reject.1");
+    assert_eq!(guard["formalVerification"], "Violated", "{r}");
+    let w = &guard["counterexample"];
+    assert_eq!(w["code"], "R4002");
+    assert_eq!(w["inputs"]["n"], 0);
+    assert!(w["reason"].is_null());
+    assert_eq!(
+        obligation(&r, "Debit.reject.2")["formalVerification"],
+        "Unknown"
+    );
+    assert_eq!(
+        obligation(&r, "Debit.failure.1")["formalVerification"],
+        "Proven"
+    );
+    let lazy = CHECK_DEBIT.replace("when n is zero", "when n = 0 || 1 / n < 0");
+    assert_eq!(verify(&lazy, DEBIT_IMPL)["formalVerification"], "Proven");
+}
+
+#[test]
+#[ignore = "requires z3 on PATH"]
+fn z3_rejection_coverage_cannot_be_vacuous() {
+    let shadowed = CHECK_DEBIT.replace("when n is zero", "when n < 2");
+    let r = verify(&shadowed, DEBIT_IMPL);
+    assert_eq!(r["formalVerification"], "Unknown");
+    assert_eq!(r["missingProofs"], 1);
+    assert_eq!(
+        obligation(&r, "Debit.reject.2")["formalVerification"],
+        "Unknown"
+    );
+    assert_eq!(
+        obligation(&r, "Debit.failure.1")["formalVerification"],
+        "Proven"
+    );
+    let empty = CHECK_DEBIT.replace("n >= 0", "n >= 2");
+    let r = verify(
+        &empty,
+        "implement Debit(n:Int)->Int{return n-2;} fn main()->Unit{Debit(2);}",
+    );
+    for id in ["Debit.reject.1", "Debit.reject.2", "Debit.failure.1"] {
+        assert_eq!(obligation(&r, id)["formalVerification"], "Unknown");
+    }
+    assert_eq!(obligation(&r, "Debit.2")["formalVerification"], "Proven");
+    let unknown = "spec Check\n    input\n        s: String\n    output\n        ok: Bool\n    reject\n        when s = \"\"\n            Blank\n    failure\n        s = \"\"";
+    let r = verify(unknown, "implement Check(s:String)->Bool{return true;}");
+    assert_eq!(r["proven"], 0);
+    assert_eq!(r["missingProofs"], 2);
+}
+
+#[test]
+#[ignore = "requires z3 on PATH"]
+fn z3_failure_sites_use_original_inputs_and_skip_the_body() {
+    let spec = "value Amount
+    based on Int
+    constraints
+        minimum is 0
+spec Check
+    input
+        a: Amount
+        b: Amount
+    output
+        resultValue: Int
+    reject
+        when a >= b
+            NotSmaller
+    failure
+        a - b >= 0
+    effects
+        allow Console.Write";
+    let r = verify(
+        spec,
+        "implement Check(a:Amount,b:Amount)->Int{print(1);return 1/0;}",
+    );
+    assert_eq!(r["formalVerification"], "Proven", "{r}");
+    assert_eq!(r["proven"], 3);
+    let r = verify(
+        &spec.replace("a - b", "b - a"),
+        "implement Check(a:Amount,b:Amount)->Int{print(1);return 1/0;}",
+    );
+    assert_eq!(r["violated"], 2, "{r}");
+    assert_eq!(
+        obligation(&r, "Check.failure.1")["counterexample"]["code"],
+        "R4105"
+    );
+    assert_eq!(
+        obligation(&r, "Amount.constraint.1")["counterexample"]["code"],
+        "R4105"
+    );
+}

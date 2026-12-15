@@ -5,7 +5,36 @@ A general-purpose, specification-first programming language designed for human-g
 
 The owner defines the contract. Humans or agents supply implementations. The compiler checks signatures, types and effects. The interpreter checks predicates on executed calls. An optional solver checks scalar contracts, numeric refinements, immutable records and calls on supported paths.
 
-## Axioven 0.4.0-dev · Verifying a bank transfer
+## Axioven 0.4.0-dev · Verifying rejections
+
+The [rejection contract](examples/rejections/specs/transfer.spec.axv) checks the receiver's current balance before subtracting it from the limit. The second guard is safe only when the first is false.
+
+```text
+        when receiver.balance > limit
+            AlreadyAboveLimit
+        when amount > limit - receiver.balance
+            CreditLimitExceeded
+    failure
+        sender remains unchanged
+        receiver remains unchanged
+        sender satisfies TransferBlocked(receiver, amount, limit)
+```
+
+The [domain definition](examples/rejections/specs/accounts.spec.axv) gives an independent condition for blocking a transfer. Changing the last comparison to `>=` would incorrectly reject a valid credit filling the last cent of capacity. The verifier reproduces that failure as R4104. Reversing the guards can violate the nonnegative Money constraint and trap with R4105.
+
+With a trusted Z3 executable on PATH, run from the repository root
+
+```sh
+cargo build --workspace
+cd examples/rejections
+../../target/debug/axioven test
+../../target/debug/axioven verify --solver z3 --strict
+../../target/debug/axioven run
+```
+
+The [six cases](examples/rejections/specs/cases.spec.axv) cover five rejection reasons and one successful credit. Strict verification discharges 15 proof obligations. The two unchanged inputs have separate static evidence. Each guard has a replayed input that selects it first. A guard hidden by earlier conditions stays Unknown. The application prints `TransferError.CreditLimitExceeded`.
+
+## Verifying a bank transfer
 
 The [account specification](examples/verified/specs/account.spec.axv) defines Money, Account and CanWithdraw. The [transfer contract](examples/verified/specs/transfer.spec.axv) uses them to preserve a reserve and prevent overflow on credit.
 

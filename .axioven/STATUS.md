@@ -1,4 +1,24 @@
-# Axioven 0.4.0-dev · Symbolic callers and immutable data
+# Axioven 0.4.0-dev · Ordered rejection and failure
+
+## Local evidence
+Formatting, workspace Clippy with warnings denied, tests and build passed. The ordinary suite ran 50 tests. The full local run with Z3 5.5.0 passed 67 tests, including 17 solver tests. All six projects passed check and produced the expected output. All 19 declared cases passed. Without solver selection every strict report stayed Unknown with exit 1. No remote CI result is claimed for 0.4.
+
+| Project | Cases executed | Strict with Z3 | Proven | Violated | Missing including violations | Selectable guards |
+| --- | ---: | --- | ---: | ---: | ---: | ---: |
+| bank | 0 | Proven | 4 | 0 | 0 | 0 |
+| transfer | 0 | Unknown | 0 | 0 | 27 | 0 |
+| payments | 9 | Violated | 9 | 14 | 16 | 7 |
+| foundations | 2 | Violated | 3 | 5 | 10 | 3 |
+| verified | 2 | Proven | 19 | 0 | 0 | 0 |
+| rejections | 6 | Proven | 15 | 0 | 0 | 5 |
+
+The [new transfer](../examples/rejections/specs/transfer.spec.axv) proves five ordered guard obligations, one failure predicate, six exit clauses, two numeric constraints and one entity invariant. Two immutable input guarantees are static. Mutation tests reproduced a negative capacity computation (R4105) and a wrongful rejection at exact capacity (R4104). Repeated reason labels, shadowing, division by zero, empty domains, unsupported types and a mismatched model have regression coverage.
+
+## Limits and next step
+[COMP-VERIFY-003](../specs/compiler/verification.md) and [ADR 0014](../docs/adr/0014.md) describe the proposed semantics. A selection witness confirms a possible first match. The solver checks guard safety over the reachable prefix. Business priority remains an owner decision. No rollback or external side effect guarantee follows. The existing credit overflow in payments and foundations still invalidates their exit proofs. Next, define formal lifecycle transition obligations. Loop invariants and termination remain open.
+
+## Historical symbolic callers and immutable data
+
 
 ## Current evidence
 All four contribution gates passed locally. The standard run passed 48 tests. With Z3 5.5.0 on PATH the full run passed all 60, including 12 solver tests. No 0.4 remote CI result is claimed.

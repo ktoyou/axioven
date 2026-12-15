@@ -20,3 +20,4 @@ jobs:
         run: cargo test --workspace z3_ -- --ignored
       - run: cd examples/bank && ../../target/debug/axioven verify --solver z3 --strict
       - run: cd examples/verified && ../../target/debug/axioven verify --solver z3 --strict
+      - run: cd examples/rejections && ../../target/debug/axioven test && ../../target/debug/axioven verify --solver z3 --strict

@@ -1,0 +1,10 @@
+fn main() -> Unit effects [Console.Write] {
+    let limit = Money(9223372036854.77);
+    let sender = Account(1, Money(10.00));
+    let receiver = Account(2, limit);
+    let payment = Transfer(sender, receiver, Money(0.01), limit);
+    match payment {
+        Ok(receipt) => print(receipt.receiver.balance),
+        Err(reason) => print(reason)
+    };
+}

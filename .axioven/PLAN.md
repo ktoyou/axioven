@@ -35,3 +35,9 @@ Specify checked integer semantics and translation of straight-line preconditions
 3. Prove each entry predicate, value bound and entity invariant before assuming it on the corresponding new value. Replay projected models.
 4. Exercise a strict verified withdrawal and mutated accounts. Audit existing transfer examples for arithmetic traps and run all contribution gates.
 5. Demonstrate a separate capacity-checked transfer. Compare debit and credit without summing potentially overflowing balances. Confirm the last cent fits and that a credit above the limit leaves the snapshots unchanged.
+
+## 0.4 Ordered rejection and failure
+1. Share the ordered path split between successful exits, rejection obligations and site coverage.
+2. Check guard totality and first-match reachability. Replay witnesses against original inputs without running the implementation.
+3. Prove each failure predicate independently on all rejected inputs. Report the responsible rule and any reproducible fault.
+4. Exercise a strict bank example, invalid guard order, failure mutations, solver fallback, regression suites and contribution gates.

@@ -1,0 +1,60 @@
+examples Transfer
+    case ZeroBeforeSameAccount
+        given
+            sender = Account(1, Money(10.00))
+            receiver = Account(1, Money(10.00))
+            amount = Money(0.00)
+            limit = Money(10.00)
+        expect
+            rejection is InvalidAmount
+            sender remains unchanged
+            receiver remains unchanged
+    case SameBeforeInsufficient
+        given
+            sender = Account(1, Money(10.00))
+            receiver = Account(1, Money(10.00))
+            amount = Money(11.00)
+            limit = Money(10.00)
+        expect
+            rejection is SameAccount
+            sender remains unchanged
+            receiver remains unchanged
+    case InsufficientBeforeLimit
+        given
+            sender = Account(1, Money(10.00))
+            receiver = Account(2, Money(12.00))
+            amount = Money(11.00)
+            limit = Money(10.00)
+        expect
+            rejection is InsufficientFunds
+            sender remains unchanged
+            receiver remains unchanged
+    case AboveLimitBeforeSubtraction
+        given
+            sender = Account(1, Money(10.00))
+            receiver = Account(2, Money(12.00))
+            amount = Money(1.00)
+            limit = Money(10.00)
+        expect
+            rejection is AlreadyAboveLimit
+            sender remains unchanged
+            receiver remains unchanged
+    case OneCentTooMuch
+        given
+            sender = Account(1, Money(10.00))
+            receiver = Account(2, Money(9223372036854.77))
+            amount = Money(0.01)
+            limit = Money(9223372036854.77)
+        expect
+            rejection is CreditLimitExceeded
+            sender remains unchanged
+            receiver remains unchanged
+    case LastCentFits
+        given
+            sender = Account(1, Money(10.00))
+            receiver = Account(2, Money(9223372036854.76))
+            amount = Money(0.01)
+            limit = Money(9223372036854.77)
+        expect
+            sender.balance = Money(9.99)
+            receiver.balance = Money(9223372036854.77)

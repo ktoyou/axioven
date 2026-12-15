@@ -1,0 +1,26 @@
+value Money
+    based on Decimal
+    constraints
+        minimum is 0
+        precision is 2
+
+entity Account
+    fields
+        id: Int
+        balance: Money
+    invariants
+        id is positive
+
+entity Receipt
+    fields
+        sender: Account
+        receiver: Account
+
+concept TransferBlocked
+    applies to Account
+    input
+        receiver: Account
+        amount: Money
+        limit: Money
+    means
+        amount = 0 || id = receiver.id || amount > balance || receiver.balance > limit || amount > limit - receiver.balance

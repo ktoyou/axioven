@@ -111,6 +111,34 @@ fn guard(depth: usize, s: Span) -> Result<()> {
     Ok(())
 }
 impl Machine<'_> {
+    fn first_match(
+        &mut self,
+        guards: &[(crate::lexer::Token, Expr<Ty>)],
+        env: &Env,
+        d: usize,
+    ) -> Result<Option<usize>> {
+        for (i, (_, condition)) in guards.iter().enumerate() {
+            if self.eval(condition, env, d)? == Value::Bool(true) {
+                return Ok(Some(i));
+            }
+        }
+        Ok(None)
+    }
+    fn check_failure(
+        &mut self,
+        pred: &Expr<Ty>,
+        selected: &(crate::lexer::Token, Expr<Ty>),
+        env: &Env,
+        d: usize,
+    ) -> Result<()> {
+        if self.eval(pred, env, d)? == Value::Bool(true) {
+            return Ok(());
+        }
+        let mut err = error("R4104", "runtime", pred.span, "Failure condition violated");
+        err.related = Some(selected.1.span);
+        err.details = serde_json::json!({"evidence":"Violated","reason":selected.0.text});
+        Err(err)
+    }
     fn call(&mut self, n: &str, args: Vec<Value>, site: Span, d: usize) -> Result<Value> {
         guard(d, site)?;
         if n == "len" || n == "get" {
@@ -159,25 +187,18 @@ impl Machine<'_> {
         }
         for post in [false, true] {
             if post {
-                for (reason, condition) in &f.branches.rejects {
-                    if self.eval(condition, &env, d + 1)? == Value::Bool(true) {
-                        for pred in &f.branches.failure {
-                            if self.eval(pred, &env, d + 1)? != Value::Bool(true) {
-                                let mut err = error(
-                                    "R4104",
-                                    "runtime",
-                                    pred.span,
-                                    "Failure condition violated",
-                                );
-                                err.related = Some(condition.span);
-                                err.symbol = Some(n.into());
-                                err.details =
-                                    serde_json::json!({"evidence":"Violated","reason":reason.text});
-                                return Err(err);
-                            }
-                        }
-                        return Ok(Value::Outcome(Err(format!("{n}Error.{}", reason.text))));
+                if let Some(i) = self.first_match(&f.branches.rejects, &env, d + 1)? {
+                    let selected = &f.branches.rejects[i];
+                    for pred in &f.branches.failure {
+                        self.check_failure(pred, selected, &env, d + 1)
+                            .map_err(|mut err| {
+                                if err.code == "R4104" {
+                                    err.symbol = Some(n.into())
+                                }
+                                err
+                            })?;
                     }
+                    return Ok(Value::Outcome(Err(format!("{n}Error.{}", selected.0.text))));
                 }
                 let v = self.block(&f.body, &mut env, d + 1)?.unwrap_or(Value::Unit);
                 env.insert("result".into(), v);
@@ -701,6 +722,70 @@ impl Program {
         Some(
             serde_json::json!({"replayed":true,"code":err.code,"inputs":{"value":value.model_json()?},"trap":diagnostic}),
         )
+    }
+
+    /// Re-evaluate the exact rejection prefix. A guard witness confirms dispatch
+    /// only. A failure witness tests one clause on the original input snapshot.
+    pub(crate) fn replay_branch(
+        &self,
+        f: &crate::ir::Function,
+        branch: crate::proof::Branch,
+        args: &[crate::proof::Scalar],
+        sources: &crate::Sources,
+        violation: bool,
+    ) -> Option<serde_json::Value> {
+        use crate::proof::Branch;
+        use serde_json::json;
+        let mut sink = std::io::sink();
+        let mut machine = Machine {
+            program: self,
+            out: &mut sink,
+        };
+        let (env, inputs) = machine.model_inputs(f, args)?;
+        for (post, e) in &f.contracts {
+            if !post && machine.eval(e, &env, 1).ok()? != Value::Bool(true) {
+                return None;
+            }
+        }
+        let guards = &f.branches.rejects;
+        let (index, e) = match branch {
+            Branch::Reject(i) => {
+                if machine.first_match(&guards[..i], &env, 1).ok()?.is_some() {
+                    return None;
+                }
+                (i, &guards[i].1)
+            }
+            Branch::Failure(i) => {
+                let first = machine.first_match(guards, &env, 1).ok()??;
+                (first, &f.branches.failure[i])
+            }
+        };
+        let (reason, guard) = &guards[index];
+        let mut w = json!({"inputs":inputs,"replayed":true,"guardIndex":index+1,"guard":sources.location(guard.span)});
+        let fault = match branch {
+            Branch::Reject(_) => match machine.eval(e, &env, 1) {
+                Ok(Value::Bool(true)) if !violation => {
+                    w["reason"] = json!(reason.text);
+                    return Some(w);
+                }
+                Err(err) if violation => err,
+                _ => return None,
+            },
+            Branch::Failure(_) if violation => {
+                w["reason"] = json!(reason.text);
+                machine.check_failure(e, &guards[index], &env, 1).err()?
+            }
+            _ => return None,
+        };
+        if !matches!(
+            fault.code,
+            "R4001" | "R4002" | "R4006" | "R4101" | "R4102" | "R4103" | "R4104" | "R4105"
+        ) {
+            return None;
+        }
+        w["code"] = json!(fault.code);
+        w["trap"] = fault.json(sources);
+        Some(w)
     }
 
     // Replay one translated obligation. Earlier exit predicates must not mask

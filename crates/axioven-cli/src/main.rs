@@ -244,10 +244,27 @@ fn dispatch(args: &[String], json: bool) -> Result<bool, Value> {
                                 writeln!(out, "  {}", string(&r["limitations"][0]))
                                     .map_err(issue)?;
                             }
+                            if let Some(reason) = r["reason"].as_str() {
+                                writeln!(out, "  Guard {} — {reason}", r["guardIndex"])
+                                    .map_err(issue)?;
+                                if let Some(inputs) = r["selectionWitness"].get("inputs") {
+                                    writeln!(out, "  Replayed first match — {inputs}")
+                                        .map_err(issue)?;
+                                }
+                            }
                             let witness = &r["counterexample"];
                             if !witness.is_null() {
                                 writeln!(out, "  {}implementation", location(&r["implementation"]))
                                     .map_err(issue)?;
+                                if let Some(reason) = witness["reason"].as_str() {
+                                    writeln!(
+                                        out,
+                                        "  {}first match {} — {reason}",
+                                        location(&witness["guard"]),
+                                        witness["guardIndex"]
+                                    )
+                                    .map_err(issue)?;
+                                }
                                 if !witness["call"].is_null() {
                                     writeln!(
                                         out,

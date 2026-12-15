@@ -1,0 +1,33 @@
+spec Transfer
+    input
+        sender: Account
+        receiver: Account
+        amount: Money
+        limit: Money
+    output
+        receipt: Receipt
+    reject
+        when amount is zero
+            InvalidAmount
+        when sender.id = receiver.id
+            SameAccount
+        when amount > sender.balance
+            InsufficientFunds
+        when receiver.balance > limit
+            AlreadyAboveLimit
+        when amount > limit - receiver.balance
+            CreditLimitExceeded
+    failure
+        sender remains unchanged
+        receiver remains unchanged
+        sender satisfies TransferBlocked(receiver, amount, limit)
+    success
+        sender.balance decreases by amount
+        receiver.balance increases by amount
+    guarantees
+        sender.id remains unchanged
+        receiver.id remains unchanged
+        receipt.receiver.balance must not exceed limit
+        sender.balance - receipt.sender.balance = receipt.receiver.balance - receiver.balance
+    effects
+        none

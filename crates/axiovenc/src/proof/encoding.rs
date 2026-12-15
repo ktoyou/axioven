@@ -37,6 +37,26 @@ pub(super) fn literal(x: Scalar) -> String {
     }
 }
 
+pub(super) struct Guard {
+    pub selected: String,
+    pub trap: String,
+}
+pub(super) struct Decision {
+    pub success: String,
+    pub guards: Vec<Guard>,
+}
+impl Decision {
+    pub fn rejected(&self) -> String {
+        let mut union = String::from("(or false");
+        for guard in &self.guards {
+            union.push(' ');
+            union.push_str(&guard.selected);
+        }
+        union.push(')');
+        union
+    }
+}
+
 pub(super) struct Site {
     pub live: String,
     pub undefined: Option<String>,
@@ -85,7 +105,17 @@ impl<'a> Encoding<'a> {
         let mut env = self.inputs(f)?;
         self.target = Some(e);
         let result = (|| -> Checked<()> {
-            let live = self.domain(f, &env, "true")?;
+            let paths = self.decision(f, &env, "true", f.branches.rejects.len())?;
+            if let Some(pred) = f
+                .branches
+                .failure
+                .iter()
+                .find(|pred| crate::effects::contains(pred, e))
+            {
+                self.expr(pred, &env, &paths.rejected())?;
+                return Ok(());
+            }
+            let live = paths.success;
             if !f.constructor {
                 let body = self.body(f, &env, &live)?;
                 env.insert("result".into(), body.value);
@@ -104,6 +134,20 @@ impl<'a> Encoding<'a> {
     }
 
     pub fn domain(&mut self, f: &Function, env: &Env, live: &str) -> Checked<String> {
+        Ok(self
+            .decision(f, env, live, f.branches.rejects.len())?
+            .success)
+    }
+
+    // Stop at the requested prefix so a later unsupported guard cannot hide
+    // an earlier fault. Only a normally false guard reaches its successor.
+    pub fn decision(
+        &mut self,
+        f: &Function,
+        env: &Env,
+        live: &str,
+        count: usize,
+    ) -> Checked<Decision> {
         let mut path = live.to_owned();
         for (after, e) in &f.contracts {
             if !after {
@@ -111,14 +155,22 @@ impl<'a> Encoding<'a> {
                 path = self.bind(Ty::Bool, format!("(and {path} {})", pred.holds()))?;
             }
         }
-        for (_, e) in &f.branches.rejects {
+        let mut guards = vec![];
+        for (_, e) in f.branches.rejects.iter().take(count) {
             let pred = self.expr(e, env, &path)?;
+            guards.push(Guard {
+                selected: format!("(and {path} {})", pred.holds()),
+                trap: format!("(and {path} (not {}))", pred.safe),
+            });
             path = self.bind(
                 Ty::Bool,
                 format!("(and {path} {} (not {}))", pred.safe, pred.value),
             )?;
         }
-        Ok(path)
+        Ok(Decision {
+            success: path,
+            guards,
+        })
     }
 
     // Sharing prevents exponential text growth for chains like let b = a + a.

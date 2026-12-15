@@ -2,13 +2,14 @@ use crate::{
     Program, Sources, Span,
     domain::Kind,
     ir::Function,
-    proof::{Proofs, Verdict},
+    proof::{Branch, Proofs, Verdict},
 };
 use serde_json::{Value, json};
 
 enum Obligation<'a> {
     Contract(&'a Function, usize),
     Constraint(crate::ir::Ty, usize),
+    Branch(&'a Function, Branch),
     Other(&'a str),
 }
 
@@ -25,6 +26,21 @@ struct Report<'a> {
     counts: Counts,
 }
 impl Report<'_> {
+    fn assumptions(&self, f: &Function, prefix: usize) -> Value {
+        let rules = f
+            .contracts
+            .iter()
+            .filter(|(post, _)| !*post)
+            .map(|(_, e)| self.sources.snippet(e.span).unwrap_or_default().to_owned());
+        let earlier = f.branches.rejects.iter().take(prefix).map(|(_, e)| {
+            format!(
+                "false guard ({})",
+                self.sources.snippet(e.span).unwrap_or_default()
+            )
+        });
+        json!(rules.chain(earlier).collect::<Vec<_>>())
+    }
+
     fn record(
         &mut self,
         name: &str,
@@ -39,6 +55,8 @@ impl Report<'_> {
             Obligation::Contract(f, i) if f.contracts[i].0 => "ensures",
             Obligation::Contract(..) => "requires",
             Obligation::Constraint(..) => "constraint",
+            Obligation::Branch(_, Branch::Reject(_)) => "reject",
+            Obligation::Branch(_, Branch::Failure(_)) => "failure",
             Obligation::Other(kind) => kind,
         };
         let mut row = json!({
@@ -56,6 +74,35 @@ impl Report<'_> {
             evidence.push(json!({"mechanism":mechanism,"result":"RuntimeEnforced"}));
             if let Some(proofs) = &self.proofs {
                 let outcome = match obligation {
+                    Obligation::Branch(f, branch) => {
+                        match branch {
+                            Branch::Reject(i) => {
+                                let reason = &f.branches.rejects[i].0;
+                                row["reason"] = json!(reason.text);
+                                row["reasonLocation"] = self.sources.location(reason.span);
+                                row["implementation"] = self.sources.location(f.sig.span);
+                                row["guardIndex"] = json!(i + 1);
+                                row["assumptions"] = self.assumptions(f, i);
+                                row["proofScope"] = json!(
+                                    "Safe whenever reached and selectable as the first matching guard"
+                                );
+                            }
+                            Branch::Failure(_) => {
+                                row["assumptions"] = self.assumptions(f, 0);
+                                row["proofScope"] = json!(
+                                    "Every first-match rejection on the original inputs, independent of other failure clauses"
+                                );
+                            }
+                        }
+                        proofs.ready.and_then(|_| proofs.branch(f, branch)).map(
+                            |(verdict, witness)| {
+                                if let Some(w) = witness {
+                                    row["selectionWitness"] = w
+                                }
+                                verdict
+                            },
+                        )
+                    }
                     Obligation::Constraint(ty, i) => {
                         row["proofScope"] = json!(
                             "All production constructions and refined arithmetic, excluding fixtures"
@@ -67,21 +114,7 @@ impl Report<'_> {
                             row["proofScope"] =
                                 json!("All production constructors, excluding fixtures");
                         } else if f.contracts[i].0 {
-                            row["assumptions"] = json!(
-                                f.contracts
-                                    .iter()
-                                    .filter(|(post, _)| !*post)
-                                    .map(|(_, e)| self
-                                        .sources
-                                        .snippet(e.span)
-                                        .unwrap_or_default()
-                                        .to_owned())
-                                    .chain(f.branches.rejects.iter().map(|(_, e)| format!(
-                                        "false guard ({})",
-                                        self.sources.snippet(e.span).unwrap_or_default()
-                                    )))
-                                    .collect::<Vec<_>>()
-                            );
+                            row["assumptions"] = self.assumptions(f, f.branches.rejects.len());
                             row["proofScope"] = json!(
                                 "Valid typed inputs on the success path, checked body and this exit predicate"
                             );
@@ -158,7 +191,7 @@ impl Program {
                 report.record(
                     name,
                     &format!("reject.{}", index + 1),
-                    Obligation::Other("reject"),
+                    Obligation::Branch(f, Branch::Reject(index)),
                     e.span,
                     reason.span,
                     &format!("ordered rejection as {name}Error.{}", reason.text),
@@ -168,7 +201,7 @@ impl Program {
                 report.record(
                     name,
                     &format!("failure.{}", index + 1),
-                    Obligation::Other("failure"),
+                    Obligation::Branch(f, Branch::Failure(index)),
                     e.span,
                     f.sig.span,
                     "rejection guard",

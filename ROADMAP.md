@@ -2,7 +2,7 @@
 - 0.1 Specification-First Core. Bind separate contracts, check effects and interpret typed code.
 - 0.2 Specification Language. Check declarative concepts, value constraints, nominal enums, recoverable operations and executable examples. Preserve the 0.1 bank and reject faulty transfer implementations.
 - 0.3 Language Foundations (implemented in 0.3.0-dev). Explicit modules, visibility, cross-module contracts, generic data, exhaustive matching, Option, Result, immutable lists, iteration and checked lifecycle edges.
-- 0.4 Formal Verification (in progress). The [solver](specs/compiler/verification.md) covers symbolic callers, immutable records, Decimal, numeric refinements and counterexample replay. Next, check ordered rejections and failure conditions, then specify loop invariants. Require agreement on checked arithmetic, truncation, recursion, termination, aliasing, mutable state and external assumptions.
+- 0.4 Formal Verification (in progress). The [solver](specs/compiler/verification.md) covers symbolic callers, immutable records, Decimal, numeric refinements, ordered rejection guards, failure predicates and counterexample replay. Next, specify lifecycle transition proofs and loop invariants. Require agreement on checked arithmetic, truncation, recursion, termination, aliasing, mutable state and external assumptions.
 - 0.5 Architecture and Security. Enforce direct and transitive module policies, composition roots, flow restrictions, secrets, capabilities and state machines.
 - 0.6 Native Compilation. Specify memory, ABI and FFI separately before backend selection, IR stabilization, native and WebAssembly generation.
 - 0.7 Developer Experience. LSP, formatting, packages, docs, VS Code and debugging.

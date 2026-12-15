@@ -492,3 +492,144 @@ fn z3_transfer_capacity_and_conservation_mutations() {
     let test = p.json(&["test", "--format", "json"], false);
     assert_eq!(test["failed"], 1);
 }
+
+fn rejection_project(name: &str) -> Project {
+    let p = Project::new(name);
+    let source = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/rejections");
+    for relative in [
+        "specs/accounts.spec.axv",
+        "specs/cases.spec.axv",
+        "specs/transfer.spec.axv",
+        "src/main.axv",
+        "src/transfer.axv",
+    ] {
+        p.write(relative, fs::read(source.join(relative)).unwrap());
+    }
+    p
+}
+
+#[test]
+fn rejection_fixtures_and_offline_evidence() {
+    let p = rejection_project("rejections-offline");
+    assert_eq!(
+        p.command(&["run"], true).stdout,
+        b"TransferError.CreditLimitExceeded\n"
+    );
+    let cases = p.json(&["test", "--format", "json"], true);
+    assert_eq!(cases["total"], 6);
+    assert_eq!(cases["failed"], 0);
+    let offline = p.json(&["verify", "--strict", "--format", "json"], false);
+    assert_eq!(offline["formalVerification"], "Unknown");
+    assert_eq!(offline["missingProofs"], 15);
+    assert_eq!(offline["solverAvailable"], false);
+    assert!(
+        offline["requirements"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|row| row["selectionWitness"].is_null())
+    );
+}
+
+#[test]
+#[ignore = "requires z3 on PATH"]
+fn z3_transfer_rejections_and_mutations() {
+    let p = rejection_project("rejections-z3");
+    let strict = ["verify", "--solver", "z3", "--strict", "--format", "json"];
+    let normal = ["verify", "--solver", "z3", "--format", "json"];
+    let report = p.json(&strict, true);
+    assert_eq!(report["formalVerification"], "Proven");
+    assert_eq!(report["proven"], 15);
+    assert_eq!(report["missingProofs"], 0);
+    let rows = report["requirements"].as_array().unwrap();
+    let guards = rows
+        .iter()
+        .filter(|r| r["kind"] == "reject")
+        .collect::<Vec<_>>();
+    assert_eq!(guards.len(), 5);
+    for (i, row) in guards.iter().enumerate() {
+        assert_eq!(row["selectionWitness"]["guardIndex"], i + 1);
+        assert_eq!(row["selectionWitness"]["reason"], row["reason"]);
+        assert_eq!(row["selectionWitness"]["replayed"], true);
+        assert_eq!(row["implementation"]["file"], "src/transfer.axv");
+        assert_eq!(row["reasonLocation"]["file"], "specs/transfer.spec.axv");
+        assert_eq!(row["formalVerification"], "Proven");
+        assert_eq!(row["selectionWitness"]["guard"], row["specification"]);
+    }
+    assert_eq!(
+        rows.iter()
+            .filter(|r| r["kind"] == "unchanged" && r["evidence"][1]["result"] == "StaticChecked")
+            .count(),
+        2
+    );
+    let original = include_str!("../../../examples/rejections/specs/transfer.spec.axv");
+    let path = "specs/transfer.spec.axv";
+    let above = "        when receiver.balance > limit\n            AlreadyAboveLimit\n";
+    let exceeds =
+        "        when amount > limit - receiver.balance\n            CreditLimitExceeded\n";
+    p.write(
+        path,
+        original.replace(&format!("{above}{exceeds}"), &format!("{exceeds}{above}")),
+    );
+    let broken = p.json(&normal, false);
+    let row = broken["requirements"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["reason"] == "CreditLimitExceeded")
+        .unwrap();
+    assert_eq!(row["counterexample"]["code"], "R4105");
+    assert_eq!(row["counterexample"]["guardIndex"], 4);
+    assert_eq!(
+        row["counterexample"]["trap"]["location"]["file"],
+        "specs/accounts.spec.axv"
+    );
+    assert_eq!(row["counterexample"]["guard"]["file"], path);
+    assert_eq!(broken["strictFailed"], false);
+    let failed = p.json(&["test", "--format", "json"], false);
+    assert_eq!(failed["failed"], 1);
+
+    // An overly broad rejection leaves a concrete counterexample to TransferBlocked.
+    p.write(
+        path,
+        original.replace(
+            "amount > limit - receiver.balance",
+            "amount >= limit - receiver.balance",
+        ),
+    );
+    let bad = p.json(&strict, false);
+    let row = bad["requirements"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["kind"] == "failure")
+        .unwrap();
+    assert_eq!(row["counterexample"]["code"], "R4104", "{row}");
+    assert_eq!(row["counterexample"]["reason"], "CreditLimitExceeded");
+    assert_eq!(
+        row["counterexample"]["trap"]["related"][0],
+        row["counterexample"]["guard"]
+    );
+    let msg = String::from_utf8(p.command(&["verify", "--solver", "z3"], false).stdout).unwrap();
+    assert!(
+        msg.contains("first match 5 — CreditLimitExceeded") && msg.contains("R4104"),
+        "{msg}"
+    );
+    assert_eq!(p.json(&["test", "--format", "json"], false)["failed"], 1);
+
+    p.write(
+        path,
+        original.replace("when amount is zero", "when amount is non-negative"),
+    );
+    let unknown = p.json(&strict, false);
+    assert_eq!(unknown["strictFailed"], true);
+    assert_eq!(
+        unknown["requirements"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["reason"] == "SameAccount")
+            .unwrap()["formalVerification"],
+        "Unknown"
+    );
+}

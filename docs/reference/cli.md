@@ -62,3 +62,9 @@ Exit predicates quantify over all valid typed inputs that satisfy the entry cond
 A counterexample includes inputs, replayed, code and optionally result, trap, caller and call location. Decimal values use exact strings. Objects are nested by field name. For a symbolic call, callerInputs are the solver's proposed inputs to the caller. The interpreter checks the projected arguments in isolation. It never runs main to validate reachability.
 
 Z3 gets 2 seconds per check and a 5 second process deadline. A model may require a second invocation. Limits include 128 parameters, 256 scalar model leaves, 256 sites per requirement, 8 nested inlined calls, 128 expression and block frames, 4096 intermediate symbols, 512 KiB per script and 64 KiB of output. There is no overall project time limit.
+
+## Ordered rejections
+
+With Z3 selected, a reject row contains guardIndex (one based), reason, reasonLocation and assumptions. Earlier guards must be normally false. Proven requires both total evaluation when reached and a replayed first match. The selectionWitness contains inputs, the guard location, its ordinal and selected reason. It establishes reachability separately from the solver's universal safety check. A hidden or impossible guard is Unknown and fails strict mode. A trapping guard has a counterexample with a trap diagnostic and no selected reason.
+
+A failure row covers all inputs that select a first match. Each ordinary failure predicate is checked in isolation on the original arguments. Its counterexample identifies the first guard and reason. R4104 indicates a false predicate. Arithmetic or value traps keep their own codes. Structural unchanged rows remain StaticChecked and do not increment the solver proof count. The proof does not cover external storage or infer whether the owner chose the right business priority.

@@ -1,5 +1,7 @@
-//! COMP-VERIFY-001 / COMP-VERIFY-002. Proofs are opt-in and separate from runtime evidence.
+//! COMP-VERIFY-001 through COMP-VERIFY-003. Proofs are opt-in and separate from runtime evidence.
 mod backend;
+mod rejection;
+pub(crate) use rejection::Branch;
 mod encoding;
 
 use crate::{
