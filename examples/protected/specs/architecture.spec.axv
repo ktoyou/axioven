@@ -1,0 +1,19 @@
+architecture Requests
+    layer Domain
+        modules bank.request
+        dependencies none
+        effects none
+    layer Tests
+        modules bank.tests
+        dependencies Domain
+        effects none
+    layer Presentation
+        modules ui.console
+        dependencies none
+        effects Console.Write
+    layer Application
+        modules app
+        dependencies Domain, Presentation
+        effects Console.Write
+    composition root app
+        grant Console.Write to main

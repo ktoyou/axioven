@@ -18,6 +18,7 @@ pub(crate) struct Policy {
     pub name: Token,
     pub layers: BTreeMap<String, Layer>,
     pub root: Option<Token>,
+    pub console_grant: Option<Span>,
     pub bindings: BTreeMap<String, Token>,
 }
 
@@ -116,6 +117,7 @@ pub(crate) fn parse(text: &str, tokens: &[Token]) -> Result<Policy> {
         name: name.clone(),
         layers: BTreeMap::new(),
         root: None,
+        console_grant: None,
         bindings: BTreeMap::new(),
     };
     while let Some((section, tail)) = rest.split_first() {
@@ -139,6 +141,20 @@ pub(crate) fn parse(text: &str, tokens: &[Token]) -> Result<Policy> {
                     return Err(invalid(section.span, "Duplicate composition root"));
                 }
                 for line in body {
+                    if matches!(line.items.first(),Some(t) if word(t)=="grant") {
+                        if !line
+                            .items
+                            .iter()
+                            .map(word)
+                            .eq(["grant", "Console", ".", "Write", "to", "main"])
+                        {
+                            return Err(invalid(line.span, "Expected grant Console.Write to main"));
+                        }
+                        if policy.console_grant.replace(line.span).is_some() {
+                            return Err(invalid(line.span, "Duplicate Console.Write grant"));
+                        }
+                        continue;
+                    }
                     let (operation, provider) = binding(line)?;
                     if policy.bindings.insert(operation, provider).is_some() {
                         return Err(invalid(line.span, "Duplicate provider binding"));

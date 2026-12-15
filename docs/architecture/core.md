@@ -57,3 +57,7 @@ After import validation, keep the physical location of each implementation while
 ## Opaque values
 
 The compiler marks all Secret instantiations and propagates the mark through enclosing types, including record layouts, sum payload templates and generated outcomes. The second pass starts at equality and print expressions. For an abstract parameter it records an observation constraint and follows substitutions back to the callers. Each parameter is visited once, so recursive calls cannot grow the search indefinitely. The interpreter retains the protected value, redacts its display and refuses model serialization. The verifier excludes protected inputs. See [ADR 0019](../adr/0019.md).
+
+## Console authority
+
+The optional root grant selects the print signature for the whole project. Binding checks the concrete entry signature. Only run supplies a ConsoleWriter. Values cannot cross runs, so a private interpreter variant represents authority over the single output stream attached to a machine. Each print checks the writer before formatting its second argument. Static analysis still checks call effects, layer permissions and observations of that payload. See [ADR 0020](../adr/0020.md).

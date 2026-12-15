@@ -466,6 +466,8 @@ fn protected_values_are_checked_before_execution_and_omitted_from_evidence() {
     let p = Project::new("protected");
     let source = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/protected");
     for path in [
+        "specs/architecture.spec.axv",
+        "src/console.axv",
         "specs/request.spec.axv",
         "specs/cases.spec.axv",
         "src/request.axv",
@@ -476,6 +478,13 @@ fn protected_values_are_checked_before_execution_and_omitted_from_evidence() {
     let checked = p.json(&["check", "--format", "json"], true);
     let report = p.json(&["verify", "--strict", "--format", "json"], false);
     assert_eq!(report["protectedValues"], checked["protectedValues"]);
+    let grant = &checked["architecture"]["grants"][0];
+    assert_eq!(grant["type"], "ConsoleWriter");
+    assert_eq!(
+        grant["specification"]["file"],
+        "specs/architecture.spec.axv"
+    );
+    assert_eq!(report["architecture"], checked["architecture"]);
     assert_eq!(report["protectedValues"]["status"], "StaticChecked");
     assert_eq!(report["formalVerification"], "Unknown");
     assert_eq!(report["missingProofs"], 1);
@@ -490,6 +499,7 @@ fn protected_values_are_checked_before_execution_and_omitted_from_evidence() {
     );
     let e = p.json(&["check", "--format", "json"], false);
     assert_eq!(e["code"], "E3101");
+    assert_eq!(e["related"][0]["file"], "src/console.axv");
     let failed = p.command(&["run"], false);
     assert!(failed.stdout.is_empty());
     assert!(
@@ -497,9 +507,20 @@ fn protected_values_are_checked_before_execution_and_omitted_from_evidence() {
             .unwrap()
             .contains("fixture-only")
     );
-    for result in [checked, report, cases, e] {
+    for result in [&checked, &report, &cases, &e] {
         assert!(!result.to_string().contains("fixture-only"));
     }
+    p.write(path, main);
+    let console = "src/console.axv";
+    p.write(
+        console,
+        fs::read_to_string(source.join(console))
+            .unwrap()
+            .replace("print(out, value)", "print(value)"),
+    );
+    let missing = p.json(&["check", "--format", "json"], false);
+    assert_eq!(missing["code"], "E3201");
+    assert_eq!(&missing["related"][0], &grant["specification"]);
 }
 
 #[test]

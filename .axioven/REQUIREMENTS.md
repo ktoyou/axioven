@@ -20,3 +20,4 @@
 - [LANG-PREFIX-006](../specs/language/declarative.md) and [COMP-VERIFY-006](../specs/compiler/verification.md) → exact prefix semantics and implementation mutations
 - [LANG-ARCH-001](../specs/language/architecture.md) → closed layer membership, transitive imports, effect ceilings and root bindings
 - [LANG-SECRET-002](../specs/language/secrets.md) → opaque values, guarded observations and generic calling contexts
+- [LANG-CAP-003](../specs/language/capabilities.md) → console grant, entry signature, delegation and runtime enforcement

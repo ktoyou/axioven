@@ -49,7 +49,8 @@ pub fn bind(files: &Sources) -> Result<TypedModule> {
             ));
         }
     }
-    let mut types = Types::collect(&bodies, std::mem::take(&mut extra.domain), &sums)?;
+    let grant = architecture.as_ref().and_then(|a| a.console_grant());
+    let mut types = Types::collect(&bodies, std::mem::take(&mut extra.domain), &sums, grant)?;
     let mut symbols = Symbols::new();
     for (n, d) in &bodies {
         let mut sig = types.signature(d)?;
@@ -93,6 +94,33 @@ pub fn bind(files: &Sources) -> Result<TypedModule> {
             sig.console = true;
         }
         symbols.insert(n.clone(), sig);
+    }
+    if let Some(site) = grant {
+        let Some((name, entry)) = symbols
+            .iter()
+            .find(|(name, _)| !name.starts_with('@') && name.rsplit('.').next() == Some("main"))
+        else {
+            return Err(error(
+                "E3201",
+                "capabilities",
+                site,
+                "Console.Write grant requires a main entry point",
+            ));
+        };
+        if !matches!(entry.params.as_slice(), [(_, crate::ir::Ty::ConsoleWriter)])
+            || entry.output != crate::ir::Ty::Unit
+            || !entry.console
+            || extra.branches.contains_key(name)
+        {
+            let mut e = error(
+                "E3201",
+                "capabilities",
+                entry.span,
+                "Expected non-rejecting main(writer: ConsoleWriter) -> Unit effects [Console.Write]",
+            );
+            e.related = Some(site);
+            return Err(e);
+        }
     }
     for (name, branch) in &extra.branches {
         let Some(sig) = symbols.get(name) else {

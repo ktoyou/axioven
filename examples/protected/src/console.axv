@@ -1,0 +1,5 @@
+module ui.console
+
+pub fn display<T>(out: ConsoleWriter, value: T) -> Unit effects [Console.Write] {
+    print(out, value);
+}

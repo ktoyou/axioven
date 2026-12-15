@@ -153,6 +153,7 @@ impl Header {
                         | "Result"
                         | "List"
                         | "Secret"
+                        | "ConsoleWriter"
                 )
                 || params.iter().any(|p| p.text == name)
             {
@@ -262,6 +263,7 @@ fn intrinsic(n: &str) -> bool {
         "print"
             | "protect"
             | "Secret"
+            | "ConsoleWriter"
             | "len"
             | "get"
             | "Some"

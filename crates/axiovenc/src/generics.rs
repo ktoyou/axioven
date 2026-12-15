@@ -148,6 +148,7 @@ pub fn validate_params(d: &Decl) -> Result<()> {
                     | "Option"
                     | "Result"
                     | "Secret"
+                    | "ConsoleWriter"
             )
         {
             return Err(bad(p.span, "Duplicate or reserved type parameter"));

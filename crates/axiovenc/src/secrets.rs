@@ -94,7 +94,10 @@ pub(crate) fn check(
                 pending.push_back((at(left.ty), e.span, "equality"))
             }
             Node::Call(n, args) if n == "print" => {
-                pending.push_back((at(args[0].ty), e.span, "print"))
+                // In explicit mode the writer precedes the observed payload.
+                if let Some(payload) = args.last() {
+                    pending.push_back((at(payload.ty), e.span, "print"));
+                }
             }
             Node::Call(n, args)
                 if let Some(target) = functions.get(n)

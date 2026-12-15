@@ -1,4 +1,24 @@
-# Axioven 0.5.0-dev · Protected values
+# Axioven 0.5.0-dev · Explicit console authority
+
+The [protected-value change](https://github.com/ktoyou/axioven/commit/334ea55b53b3e565fb36ffd857fe6503c4e9c536) passed [Core CI](https://github.com/ktoyou/axioven/actions/runs/49627596304). With the optional [grant](../examples/protected/specs/architecture.spec.axv), the interpreter supplies one writer to main. The protected request forwards it to a generic display function in another module. The program still prints 42. A missing or forged writer fails before output. Console grants leave layer ceilings, purity, declared effects and E3101 in force. Existing projects keep their implicit stream.
+
+Local formatting, Clippy with warnings denied, build and 81 ordinary tests passed. All 117 tests passed with Z3 5.5.0 and 4.13.3. All nine projects passed check, produced their expected output and passed all 33 declared cases. Offline strict mode reported Unknown for all nine. Solver results are unchanged.
+
+| Project | Cases | Strict with Z3 | Proven | Violated | Missing including violations |
+| --- | ---: | --- | ---: | ---: | ---: |
+| bank | 0 | Proven | 4 | 0 | 0 |
+| batch | 5 | Proven | 10 | 0 | 0 |
+| foundations | 2 | Violated | 7 | 5 | 8 |
+| lifecycle | 8 | Proven | 13 | 0 | 0 |
+| payments | 9 | Violated | 9 | 14 | 16 |
+| protected | 1 | Unknown | 0 | 0 | 1 |
+| rejections | 6 | Proven | 15 | 0 | 0 |
+| transfer | 0 | Unknown | 0 | 0 | 27 |
+| verified | 2 | Proven | 19 | 0 | 0 |
+
+This iteration covers the loaded module graph, restricted observations of protected types and one shared console capability. General information flow, revocation, package boundaries and native execution remain open. Protected inputs and writers are outside the solver model. The two older payment fixtures still expose a credit overflow. Next, specify the executable IR and compare it with the interpreter before selecting a native backend.
+
+## Historical protected values
 
 The [architecture changes](https://github.com/ktoyou/axioven/commit/e7465252112cd738cecd6644697c6c1d0597b689) passed [Core CI](https://github.com/ktoyou/axioven/actions/runs/49626030155). The [protected request](../examples/protected) checks and runs, prints 42 and passes its declared case. Printing the request or comparing its key fails with E3101. Tests cover aggregates, recursive sums, outcome payloads, contextual generic calls, recursive callers across modules, fixtures and redaction. The CLI reports StaticChecked for these observations. The request contract stays Unknown with Z3 because its input includes a secret.
 

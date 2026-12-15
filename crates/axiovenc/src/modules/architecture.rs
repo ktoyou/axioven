@@ -202,6 +202,10 @@ pub(super) fn check(policy: Policy, files: &[File]) -> Result<Evidence> {
 }
 
 impl Evidence {
+    pub(crate) fn console_grant(&self) -> Option<Span> {
+        self.policy.console_grant
+    }
+
     // Keep the original layer for the entire walk. An intermediate module's
     // permissions never extend those of a caller.
     fn check_paths(&self) -> Result<()> {
@@ -251,6 +255,14 @@ impl Evidence {
 }
 
 impl Program {
+    pub(crate) fn explicit_console(&self) -> bool {
+        self.0
+            .architecture
+            .as_ref()
+            .and_then(Evidence::console_grant)
+            .is_some()
+    }
+
     /// Return static project policy evidence independently of formal obligations.
     pub fn architecture(&self, sources: &Sources) -> Option<Value> {
         let evidence = self.0.architecture.as_ref()?;
@@ -281,13 +293,23 @@ impl Program {
                 "effectRule": sources.location(layer.effect_site)
             }));
         }
+        let grants = policy
+            .console_grant
+            .iter()
+            .map(|span| {
+                json!({
+                    "effect": "Console.Write", "recipient": "main", "type": "ConsoleWriter",
+                    "specification": sources.location(*span)
+                })
+            })
+            .collect::<Vec<_>>();
         Some(json!({
             "name": policy.name.text, "status": "StaticChecked",
             "specification": sources.location(policy.name.span),
             "modules": evidence.membership, "layers": layers,
             "dependencyScope": "directAndTransitive",
             "compositionRoot": policy.root.as_ref().map(|r| &r.text),
-            "edges": edges, "bindings": bindings
+            "edges": edges, "bindings": bindings, "grants": grants
         }))
     }
 }

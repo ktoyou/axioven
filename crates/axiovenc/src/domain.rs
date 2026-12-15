@@ -49,6 +49,7 @@ impl Domain {
                     | "Unit"
                     | "print"
                     | "Secret"
+                    | "ConsoleWriter"
                     | "protect"
                     | "Option"
                     | "Result"

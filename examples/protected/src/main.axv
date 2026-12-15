@@ -1,12 +1,13 @@
 module app
 import bank.request.Request
 import bank.request.RequestId
+import ui.console.display
 
 fn forward<T>(value: T) -> T {
     return value;
 }
 
-fn main() -> Unit effects [Console.Write] {
+fn main(out: ConsoleWriter) -> Unit effects [Console.Write] {
     let request = Request(42, protect("fixture-only"));
-    print(RequestId(forward(request)));
+    display(out, RequestId(forward(request)));
 }

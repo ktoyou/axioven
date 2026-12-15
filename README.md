@@ -35,6 +35,34 @@ pub entity Request
 
 In the example, `protect("fixture-only")` seals a dummy value. Printing the request or comparing its key fails static checking with E3101. Printing `request.id` yields 42. A [protected value](specs/language/secrets.md) has no unwrap operation. Protection begins after argument evaluation and provides no storage encryption. Keep real credentials out of source files. The solver currently leaves obligations requiring a protected input Unknown.
 
+## Delegating console output
+
+The [request policy](examples/protected/specs/architecture.spec.axv) opts in to an explicit console writer. The composition root contains one grant.
+
+```text
+    composition root app
+        grant Console.Write to main
+```
+
+The interpreter supplies the writer to main. The application passes it to a [display function](examples/protected/src/console.axv) in another module.
+
+```text
+fn main(out: ConsoleWriter) -> Unit effects [Console.Write] {
+    let request = Request(42, protect("fixture-only"));
+    display(out, RequestId(forward(request)));
+}
+```
+
+With the grant, every print call must supply the writer. Both the layer and function must permit Console.Write. The ordinary `main()` and `print(value)` forms remain available in projects without a grant. See [console capabilities](specs/language/capabilities.md).
+
+```sh
+cargo build --workspace
+cd examples/protected
+../../target/debug/axioven check --format json
+../../target/debug/axioven test
+../../target/debug/axioven run
+```
+
 ## Verifying batches
 
 The [batch contract](examples/batch/specs/batch.spec.axv) defines which amounts are payable and requires the exact length of the initial run of payable amounts. Money and Payable are defined in this project.

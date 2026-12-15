@@ -19,6 +19,7 @@ impl std::fmt::Debug for Protected {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Value {
+    ConsoleWriter,
     Secret(Protected),
     Int(i64),
     Decimal(Decimal),
@@ -35,6 +36,7 @@ impl std::fmt::Display for Value {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Secret(_) => f.write_str("<protected>"),
+            Self::ConsoleWriter => f.write_str("<ConsoleWriter>"),
             Self::Decimal(n) => write!(f, "{n}"),
             Self::Tag(name, Some(payload)) => write!(f, "{name}({payload})"),
             Self::Tag(name, None) => f.write_str(name),
@@ -185,7 +187,10 @@ impl Machine<'_> {
             };
         }
         if n == "print" {
-            let value = args.first().ok_or_else(|| invalid(site))?;
+            let value = match (self.program.explicit_console(), args.as_slice()) {
+                (true, [Value::ConsoleWriter, value]) | (false, [value]) => value,
+                _ => return Err(invalid(site)),
+            };
             writeln!(self.out, "{value}")
                 .map_err(|e| error("R4004", "runtime", site, e.to_string()))?;
             return Ok(Value::Unit);
@@ -461,7 +466,7 @@ impl Machine<'_> {
     }
 }
 impl Program {
-    /// Run a parameterless Unit main. Bound combined call, branch and expression depth.
+    /// Run the Unit entry point, supplying only capabilities granted at the root.
     pub fn run(&self, out: &mut (impl Write + Send)) -> Result<()> {
         let Some((entry, main)) = self
             .0
@@ -477,7 +482,12 @@ impl Program {
             ));
         };
         let span = main.sig.span;
-        if !main.sig.params.is_empty()
+        let args = if self.explicit_console() {
+            vec![Value::ConsoleWriter]
+        } else {
+            vec![]
+        };
+        if main.sig.params.len() != args.len()
             || main.sig.output != Ty::Unit
             || !main.branches.rejects.is_empty()
         {
@@ -493,7 +503,7 @@ impl Program {
                 .stack_size(16 * 1024 * 1024)
                 .spawn_scoped(scope, move || {
                     Machine { program: self, out }
-                        .call(entry, vec![], span, 0)
+                        .call(entry, args, span, 0)
                         .map(|_| ())
                 })
                 .map_err(|e| error("R4004", "runtime", span, e.to_string()))?;
@@ -679,6 +689,27 @@ impl Program {
             "cases": results
         })
     }
+}
+
+#[test]
+fn runtime_print_requires_the_host_writer_when_granted() {
+    let files = crate::binding::pair(
+        "architecture Test\n    layer Entry\n        modules app\n        dependencies none\n        effects Console.Write\n    composition root app\n        grant Console.Write to main",
+        "module app\nfn main(out:ConsoleWriter)->Unit effects [Console.Write]{}",
+    );
+    let program = crate::check(&files).unwrap();
+    let mut buffer = vec![];
+    let mut machine = Machine {
+        program: &program,
+        out: &mut buffer,
+    };
+    for args in [vec![Value::Int(7)], vec![Value::Bool(true), Value::Int(7)]] {
+        assert_eq!(
+            machine.call("print", args, Span::NONE, 0).unwrap_err().code,
+            "R4099"
+        );
+    }
+    assert!(buffer.is_empty());
 }
 
 #[test]

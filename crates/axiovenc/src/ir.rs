@@ -10,6 +10,7 @@ pub enum Ty {
     Named(usize),
     Applied(usize),
     Param(usize),
+    ConsoleWriter,
     Bool,
     String,
     Unit,

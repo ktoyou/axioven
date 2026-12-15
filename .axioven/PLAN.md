@@ -65,3 +65,14 @@ Specify checked integer semantics and translation of straight-line preconditions
 2. Type the constructor, preserve the payload in the interpreter and redact display and model output.
 3. Reject direct observations and propagate generic restrictions over the typed call graph.
 4. Check nested data, recursive and cross-module calls, fixtures, offline evidence, solver fallback and all contribution gates.
+
+## 0.5 Console capability
+1. Define an optional host grant at the composition root and require the matching entry signature.
+2. Enforce the writer argument throughout the project. Preserve layer, effect, purity and protected-value checks.
+3. Exercise the protected banking request, forged and absent writers, existing applications and evidence. Run all gates and verify remote CI before closing this iteration.
+
+## 0.6 Next iteration · Draft
+1. Define the first executable IR subset for scalar operations, control flow, pure calls and checked contracts. Keep source locations, left-to-right evaluation, checked intermediates and short circuit explicit.
+2. Before selecting a backend, specify ownership, stack and heap limits, runtime calls, trap reporting and the ABI boundary. Leave unsupported constructs explicit.
+3. Use differential tests against the interpreter for the original withdrawal, bad credits, invalid inputs, overflow and unreachable traps. Require matching return values and first-fault locations.
+4. Evaluate backend candidates against those tests, portability and maintenance costs. Record the choice in an ADR before adding dependencies.

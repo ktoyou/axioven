@@ -6,7 +6,7 @@ Run from the directory containing axioven.toml. The file is a marker. Its values
 | axioven --version | Print the package version |
 | axioven new NAME | Create a fresh directory, marker, specs and runnable main. Use ASCII letters, digits, hyphens and underscores |
 | axioven check | Analyze a library or executable without running it |
-| axioven run | Check then invoke main with no parameters and Unit return |
+| axioven run | Check then invoke a Unit main, supplying a ConsoleWriter only when explicitly granted |
 | axioven test | Type check the whole project, then execute each declared case without invoking main. Exit 1 for an empty suite or any failure |
 | axioven verify | Check then report available evidence without executing main |
 | axioven verify --solver z3 | Check supported contracts, replay candidate counterexamples and fail on confirmed violations. Combine with --strict and --format json |
@@ -37,6 +37,7 @@ Exit 0 means the command succeeded. Exit 1 covers diagnostics, verified violatio
 | E2604 | Incorrect composition root, missing or stale provider binding |
 | E3001–E3002 | Forbidden effect, unknown or duplicate permission |
 | E3101 | Attempt to print or compare protected data, directly or through a generic call |
+| E3201 | Missing console grant, invalid entry signature, missing or invalid writer |
 | R4000–R4004 | Entry point, overflow, zero divisor, depth, I/O or worker startup |
 | R4006–R4007 | Inexact Decimal operation, inactive outcome payload |
 | R4099 | Internal typed instruction failure |
@@ -60,6 +61,10 @@ An E2602 diagnostic includes `details.path` from the restricted module through t
 
 
 The test command suppresses application console output and reports every case, including any diagnostic and its source location. In JSON, total and failed count cases. The cases array includes status, operation, case and staticUnchangedInputs. These input names are checked structurally under the immutable argument model. Test execution never changes the proof status reported by verify.
+
+## Console grant
+
+With `grant Console.Write to main` under the composition root, `architecture.grants` identifies the effect, recipient, parameter type and source location. The interpreter supplies a ConsoleWriter to main on run. Use `print(writer, value)` throughout the project. A layer ceiling or an effect declaration cannot supply that argument. The grant applies to this program run only. No constructor, CLI argument, example or solver replay can create a writer. Without the grant, use `main()` and `print(value)`.
 
 ## Protected values
 

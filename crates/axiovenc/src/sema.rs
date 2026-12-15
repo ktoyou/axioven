@@ -5,6 +5,7 @@ pub type Symbols = BTreeMap<String, Signature>;
 type Scope = BTreeMap<String, Ty>;
 #[derive(Default)]
 pub struct Types {
+    pub console_grant: Option<Span>,
     pub domain: Domain,
     pub outcomes: BTreeMap<String, Ty>,
     pub names: BTreeMap<String, usize>,
@@ -12,8 +13,14 @@ pub struct Types {
     pub fields: Vec<BTreeMap<String, Ty>>,
 }
 impl Types {
-    pub fn collect(decls: &BTreeMap<String, Decl>, domain: Domain, sums: &[Decl]) -> Result<Self> {
+    pub fn collect(
+        decls: &BTreeMap<String, Decl>,
+        domain: Domain,
+        sums: &[Decl],
+        console_grant: Option<Span>,
+    ) -> Result<Self> {
         let mut types = Self {
+            console_grant,
             domain,
             ..Self::default()
         };
@@ -111,6 +118,13 @@ impl Types {
             "String" => Ok(Ty::String),
             "Bool" => Ok(Ty::Bool),
             "Unit" => Ok(Ty::Unit),
+            "ConsoleWriter" if self.console_grant.is_some() => Ok(Ty::ConsoleWriter),
+            "ConsoleWriter" => Err(error(
+                "E3201",
+                "capabilities",
+                span,
+                "ConsoleWriter requires a Console.Write grant at the composition root",
+            )),
             n => self
                 .domain
                 .names
@@ -448,8 +462,19 @@ impl<'a> Checker<'a> {
                         }
                     })?)
                 };
-                let arity = sig.map_or(1, |s| s.params.len());
+                let writer = self.types.console_grant.filter(|_| n == "print");
+                let arity = sig.map_or(1 + usize::from(writer.is_some()), |s| s.params.len());
                 if arity != args.len() {
+                    if let Some(grant) = writer {
+                        let mut e = error(
+                            "E3201",
+                            "capabilities",
+                            span,
+                            "Expected print(writer, value) in a project with an explicit Console.Write grant",
+                        );
+                        e.related = Some(grant);
+                        return Err(e);
+                    }
                     return Err(error(
                         "E2006",
                         "types",
@@ -481,6 +506,18 @@ impl<'a> Checker<'a> {
                     for (a, (_, t)) in args.iter().zip(&s.params) {
                         self.types.expect(a.span, a.ty, *t)?
                     }
+                }
+                if let Some(grant) = writer
+                    && args[0].ty != Ty::ConsoleWriter
+                {
+                    let mut e = error(
+                        "E3201",
+                        "capabilities",
+                        args[0].span,
+                        "The first print argument must be a ConsoleWriter",
+                    );
+                    e.related = Some(grant);
+                    return Err(e);
                 }
                 let output = self
                     .types
