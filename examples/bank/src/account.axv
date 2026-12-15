@@ -1,0 +1,3 @@
+implement withdraw(balance: Int, amount: Int) -> Int {
+    return balance - amount;
+}

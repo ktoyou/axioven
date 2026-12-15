@@ -1,0 +1,9 @@
+spec fn withdraw(balance: Int, amount: Int) -> Int {
+    requires amount > 0;
+    requires balance >= amount;
+
+    ensures result >= 0;
+    ensures result == balance - amount;
+
+    effects [];
+}

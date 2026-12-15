@@ -1,0 +1,169 @@
+use serde_json::Value;
+use std::{
+    fs,
+    path::PathBuf,
+    process::{Command, Output},
+};
+const BIN: &str = env!("CARGO_BIN_EXE_axioven");
+const SPEC: &str = include_str!("../../../examples/bank/specs/account.spec.axv");
+const IMPL: &str = include_str!("../../../examples/bank/src/account.axv");
+const MAIN: &str = include_str!("../../../examples/bank/src/main.axv");
+struct Project(PathBuf);
+impl Project {
+    fn new(name: &str) -> Self {
+        let root = std::env::temp_dir().join(format!("axioven-{}-{name}", std::process::id()));
+        fs::create_dir(&root).unwrap();
+        let p = Self(root);
+        p.command(&["new", "bank"], true);
+        p
+    }
+    fn write(&self, file: &str, data: impl AsRef<[u8]>) {
+        fs::write(self.0.join("bank").join(file), data).unwrap()
+    }
+    fn bank(&self) {
+        self.write("specs/account.spec.axv", SPEC);
+        self.write("src/account.axv", IMPL);
+        self.write("src/main.axv", MAIN);
+    }
+    fn command(&self, args: &[&str], ok: bool) -> Output {
+        let dir = if args.first() == Some(&"new") {
+            self.0.clone()
+        } else {
+            self.0.join("bank")
+        };
+        let result = Command::new(BIN)
+            .current_dir(dir)
+            .args(args)
+            .output()
+            .unwrap();
+        assert_eq!(
+            result.status.code(),
+            Some(if ok { 0 } else { 1 }),
+            "{args:?} {result:?}"
+        );
+        result
+    }
+    fn json(&self, args: &[&str], ok: bool) -> Value {
+        let o = self.command(args, ok);
+        assert!(o.stderr.is_empty());
+        serde_json::from_slice(&o.stdout).unwrap()
+    }
+}
+impl Drop for Project {
+    fn drop(&mut self) {
+        fs::remove_dir_all(&self.0).unwrap()
+    }
+}
+#[test]
+fn cli() {
+    let p = Project::new("cli");
+    assert_eq!(p.command(&["--version"], true).stdout, b"axioven 0.1.0\n");
+    p.command(&["new", "bank"], false);
+    assert_eq!(p.command(&["run"], true).stdout, b"Hello, Axioven!\n");
+    p.command(&["verify", "--strict"], true);
+    p.bank();
+    assert_eq!(p.command(&["run"], true).stdout, b"80\n");
+    assert_eq!(
+        p.json(&["check", "--format", "json"], true)["status"],
+        "StaticChecked"
+    );
+    let report = p.json(&["verify", "--format", "json"], true);
+    assert_eq!(report["formalVerification"], "Unknown");
+    assert_eq!(report["missingProofs"], 4);
+    assert_eq!(
+        report["requirements"][0]["evidence"][1]["result"],
+        "RuntimeEnforced"
+    );
+    assert_eq!(
+        p.json(&["verify", "--strict", "--format", "json"], false)["strictFailed"],
+        true
+    );
+    p.command(&["check", "--strict"], false);
+}
+#[test]
+fn bank_contracts() {
+    let p = Project::new("contracts");
+    for (file, data, code) in [
+        (
+            "src/account.axv",
+            IMPL.replace("balance - amount", "balance + amount"),
+            "R4102",
+        ),
+        ("src/main.axv", MAIN.replace("100, 20", "100, 200"), "R4101"),
+    ] {
+        p.bank();
+        p.write(file, data);
+        p.command(&["check"], true);
+        let out = p.command(&["run"], false);
+        assert!(out.stdout.is_empty());
+        let msg = String::from_utf8(out.stderr).unwrap();
+        assert!(
+            msg.contains(code)
+                && msg.contains("specs/account.spec.axv")
+                && msg.contains("withdraw"),
+            "{msg}"
+        )
+    }
+}
+#[test]
+fn diagnostics() {
+    let p = Project::new("diagnostics");
+    p.bank();
+    for (source, code, phase) in [
+        (
+            IMPL.replace("return", "print(balance); return"),
+            "E3001",
+            "effect-analysis",
+        ),
+        (
+            IMPL.replace("balance: Int", "balance: String")
+                .replace("balance - amount", "amount"),
+            "E2104",
+            "binding",
+        ),
+    ] {
+        p.write("src/account.axv", source);
+        let args = ["check", "--format", "json"];
+        let e = p.json(&args, false);
+        assert_eq!(e, p.json(&args, false));
+        assert_eq!(e["schemaVersion"], 1);
+        assert_eq!(e["code"], code);
+        assert_eq!(e["phase"], phase);
+        assert_eq!(e["location"]["file"], "src/account.axv");
+        assert_eq!(e["related"][0]["file"], "specs/account.spec.axv");
+        if code == "E3001" {
+            assert_eq!(e["details"]["requiredEffect"], "Console.Write")
+        }
+        assert!(p.command(&["run"], false).stdout.is_empty());
+    }
+}
+#[test]
+fn malformed_sources() {
+    let p = Project::new("invalid");
+    for (data, code) in [
+        (&[0xff][..], "E0001"),
+        (b"@", "E1001"),
+        (b"fn x(", "E1101"),
+        (b"fn f()->Int{return 9223372036854775808;}", "E1102"),
+    ] {
+        p.write("src/main.axv", data);
+        assert_eq!(p.json(&["verify", "--format", "json"], false)["code"], code);
+    }
+}
+#[test]
+fn nested_sources_and_call_span() {
+    let p = Project::new("nested");
+    fs::create_dir(p.0.join("bank/src/sub")).unwrap();
+    let code = "fn f()->Unit{print(1)    ;}";
+    p.write("src/sub/f.axv", code);
+    let e = p.json(&["check", "--format", "json"], false);
+    assert_eq!(e["location"]["file"], "src/sub/f.axv");
+    assert_eq!(e["location"]["end"], code.find("    ").unwrap());
+    fs::create_dir(p.0.join("bank/specs/sub")).unwrap();
+    p.write(
+        "specs/sub/f.spec.axv",
+        "spec fn f()->Unit{effects [Console.Write];}",
+    );
+    p.write("src/sub/f.axv", "implement f()->Unit{print(1);}");
+    p.command(&["check"], true);
+}

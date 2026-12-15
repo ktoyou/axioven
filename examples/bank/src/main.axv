@@ -1,0 +1,7 @@
+fn main() -> Unit
+    effects [Console.Write]
+{
+    let balance = withdraw(100, 20);
+
+    print(balance);
+}

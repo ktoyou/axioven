@@ -1,0 +1,10 @@
+# Owner requirements → Draft specifications → test groups
+
+- [LANG-PARSE-001](../specs/language/grammar.md) → parser
+- [LANG-LEX-001](../specs/language/lex.md) → lexer — Tokenize UTF-8 input with spans and reject invalid characters
+- [LANG-TYPE-001](../specs/language/types.md) → types — Check names, argument counts and types, duplicate declarations and all return paths
+- [LANG-CONTRACT-001](../specs/language/contracts.md) → binding — Bind each spec to one matching implementation and check pure Bool predicates
+- [LANG-EFFECT-001](../specs/language/effects.md) → effects — Reject undeclared direct and transitive Console.Write, including cycles
+- [COMP-DIAG-001](../specs/compiler/diagnostics.md) → diagnostics — Emit deterministic located errors with stable codes, phase and related spans
+- [RUNTIME-EXEC-001](../specs/runtime/execution.md) → execution — Evaluate typed functions, guard recursion and check preconditions on entry and postconditions before normal return
+- [TOOL-CLI-001](../specs/tooling/cli.md) → cli — Create projects, check, run, report verification evidence and reject missing proofs in strict mode

@@ -1,0 +1,13 @@
+[package]
+name = "axioven-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "axioven"
+path = "src/main.rs"
+
+[dependencies]
+axiovenc = { path = "../axiovenc" }
+serde_json.workspace = true

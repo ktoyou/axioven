@@ -1,0 +1,222 @@
+//! Project discovery, command dispatch and diagnostic presentation.
+#![forbid(unsafe_code)]
+use axiovenc::{Sources, check};
+use serde_json::{Value, json};
+use std::{
+    env, fs,
+    io::{self, Write},
+    path::{Path, PathBuf},
+    process::ExitCode,
+};
+
+const USAGE: &str = "axioven --version | new NAME | check [--format json] | run | verify [--strict] [--format json]";
+fn issue(message: impl ToString) -> Value {
+    json!({"schemaVersion":1,"code":"E0001","phase":"project","severity":"error","message":message.to_string(),"location":null,"related":[],"details":{}})
+}
+fn create(name: &str) -> io::Result<()> {
+    if name.is_empty()
+        || !name
+            .bytes()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'-' | b'_'))
+    {
+        return Err(io::Error::other(
+            "Use letters, digits, hyphens or underscores for the project name",
+        ));
+    }
+    let root = Path::new(name);
+    fs::create_dir(root)?;
+    fs::create_dir(root.join("src"))?;
+    fs::create_dir(root.join("specs"))?;
+    fs::write(
+        root.join("axioven.toml"),
+        format!("[package]\nname = \"{name}\"\n"),
+    )?;
+    fs::write(
+        root.join("src/main.axv"),
+        "fn main() -> Unit effects [Console.Write] {\n    print(\"Hello, Axioven!\");\n}\n",
+    )
+}
+// Keep traversal iterative and deterministic. Never follow directory links into cycles.
+fn source_paths(root: &Path) -> io::Result<Vec<PathBuf>> {
+    let mut pending = vec![root.to_owned()];
+    let mut paths = Vec::new();
+    while let Some(dir) = pending.pop() {
+        let mut entries = fs::read_dir(dir)?.collect::<io::Result<Vec<_>>>()?;
+        entries.sort_by_key(|e| e.file_name());
+        for entry in entries {
+            let path = entry.path();
+            let kind = entry.file_type()?;
+            if kind.is_dir() {
+                pending.push(path)
+            } else if kind.is_symlink() || path.extension().is_some_and(|x| x == "axv") {
+                if !kind.is_file() {
+                    return Err(io::Error::other(format!(
+                        "Expected regular file at {}",
+                        path.display()
+                    )));
+                }
+                paths.push(path)
+            }
+        }
+    }
+    paths.sort();
+    Ok(paths)
+}
+fn load() -> io::Result<Sources> {
+    if !Path::new("axioven.toml").is_file() {
+        return Err(io::Error::other(
+            "Missing axioven.toml in working directory",
+        ));
+    }
+    let mut sources = Sources::default();
+    for dir in ["specs", "src"] {
+        if dir == "specs" && !Path::new(dir).try_exists()? {
+            continue;
+        }
+        for p in source_paths(Path::new(dir))? {
+            let path = p
+                .to_str()
+                .ok_or_else(|| io::Error::other("Source path must be UTF-8"))?;
+            if path.ends_with(".spec.axv") != (dir == "specs") {
+                return Err(io::Error::other(format!(
+                    "Wrong source directory for {path}"
+                )));
+            }
+            let text =
+                fs::read_to_string(&p).map_err(|e| io::Error::other(format!("{path}: {e}")))?;
+            sources.add(path.into(), text)
+        }
+    }
+    Ok(sources)
+}
+fn location(l: &Value) -> String {
+    if let Some(file) = l["file"].as_str() {
+        format!("{file}:{}:{}: ", l["line"], l["column"])
+    } else {
+        String::new()
+    }
+}
+fn string(v: &Value) -> &str {
+    v.as_str().unwrap_or_default()
+}
+fn human(e: &Value) -> String {
+    let mut s = format!(
+        "{}error[{}] ({}): {}",
+        location(&e["location"]),
+        string(&e["code"]),
+        string(&e["phase"]),
+        string(&e["message"])
+    );
+    if let Some(sym) = e["symbol"].as_str() {
+        s.push_str(&format!(" in {sym}"))
+    }
+    if let Some(origin) = e["details"]["origin"].as_str() {
+        s.push_str(&format!(" via {origin}"))
+    }
+    if let Some(list) = e["related"].as_array() {
+        for l in list {
+            s.push_str(&format!("\n  {}related declaration or call", location(l)))
+        }
+    }
+    if let Some(h) = e["help"].as_str() {
+        s.push_str(&format!("\n  help: {h}"))
+    }
+    s
+}
+fn dispatch(args: &[String], json: bool) -> Result<bool, Value> {
+    let mut out = io::stdout();
+    let Some((cmd, rest)) = args.split_first() else {
+        return Err(issue(USAGE));
+    };
+    match (cmd.as_str(), rest) {
+        ("--version", []) => {
+            writeln!(out, "axioven {}", env!("CARGO_PKG_VERSION")).map_err(issue)?
+        }
+        ("--help", []) => writeln!(out, "{USAGE}").map_err(issue)?,
+        ("new", [name]) => create(name).map_err(issue)?,
+        ("check" | "verify" | "run", _) => {
+            let mut strict = false;
+            let mut format = false;
+            let mut it = rest.iter();
+            while let Some(flag) = it.next() {
+                match flag.as_str() {
+                    "--format"
+                        if !format && cmd != "run" && it.next().is_some_and(|s| s == "json") =>
+                    {
+                        format = true
+                    }
+                    "--strict" if !strict && cmd == "verify" => strict = true,
+                    _ => return Err(issue(USAGE)),
+                }
+            }
+            let sources = load().map_err(issue)?;
+            let p = check(&sources).map_err(|e| e.json(&sources))?;
+            if cmd == "run" {
+                p.run(&mut out).map_err(|e| e.json(&sources))?
+            } else if cmd == "check" {
+                if json {
+                    writeln!(
+                        out,
+                        "{}",
+                        json!({"schemaVersion":1,"diagnostics":[],"status":"StaticChecked"})
+                    )
+                } else {
+                    writeln!(out, "Static checks passed")
+                }
+                .map_err(issue)?
+            } else {
+                let mut report = p.verification(&sources);
+                let failed = strict && report["missingProofs"] != 0;
+                report["strict"] = json!(strict);
+                report["strictFailed"] = json!(failed);
+                if json {
+                    writeln!(out, "{report}").map_err(issue)?
+                } else {
+                    writeln!(out,"StaticChecked — binding, types and effects\nFormal verification: Unknown (no solver)\nMissing proofs: {}",report["missingProofs"]).map_err(issue)?;
+                    if let Some(items) = report["requirements"].as_array() {
+                        for r in items {
+                            writeln!(
+                                out,
+                                "{}{} {} — RuntimeEnforced on executed calls, proof Unknown",
+                                location(&r["specification"]),
+                                string(&r["requirementId"]),
+                                string(&r["kind"])
+                            )
+                            .map_err(issue)?
+                        }
+                    }
+                    if failed {
+                        writeln!(out, "Strict verification failed because proofs are missing")
+                            .map_err(issue)?
+                    }
+                }
+                return Ok(!failed);
+            }
+        }
+        _ => return Err(issue(USAGE)),
+    }
+    Ok(true)
+}
+fn main() -> ExitCode {
+    let Some(args) = env::args_os()
+        .skip(1)
+        .map(|a| a.into_string().ok())
+        .collect::<Option<Vec<_>>>()
+    else {
+        let _ = writeln!(io::stderr(), "Arguments must be UTF-8");
+        return ExitCode::FAILURE;
+    };
+    let json = args.windows(2).any(|w| w == ["--format", "json"]);
+    match dispatch(&args, json) {
+        Ok(true) => ExitCode::SUCCESS,
+        Ok(false) => ExitCode::FAILURE,
+        Err(e) => {
+            if json {
+                let _ = writeln!(io::stdout(), "{e}");
+            } else {
+                let _ = writeln!(io::stderr(), "{}", human(&e));
+            }
+            ExitCode::FAILURE
+        }
+    }
+}
