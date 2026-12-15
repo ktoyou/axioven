@@ -34,3 +34,6 @@ No formal solver, native backend, module isolation or repository enforcement of 
 
 ### Module follow-up
 Review Draft semantics and introduce 0.3 module identities and visibility rules. Specify lookup across files, cycles and cross-module spec binding before implementing imports. Preserve all bank tests and add tests for hidden names, ambiguous imports and transitive permissions across boundaries.
+
+## Remote validation
+[Core on f2ea6a9](https://github.com/ktoyou/axioven/actions/runs/49597288229) passed all checks on Linux, including the original bank and the nine payments cases. The workflow now uses checkout v6 to address the runner deprecation warning.
