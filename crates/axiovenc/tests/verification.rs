@@ -494,3 +494,381 @@ spec Check
         "R4105"
     );
 }
+
+const PAYMENT: &str = "lifecycle Payment
+    initial
+        Submitted
+    transitions
+        Submitted -> Approved
+        Submitted -> Declined
+        Approved -> Settled
+    terminal
+        Settled
+        Declined";
+
+#[test]
+#[ignore = "requires z3 on PATH"]
+fn z3_lifecycle_match_paths_and_nested_steps() {
+    let body = "fn advance(p:Payment,approve:Bool)->Payment{
+        return match p {
+            Submitted=>match approve {
+                true=>transition(p,Approved),
+                false=>transition(p,Declined)
+            },
+            Approved=>transition(p,Settled),
+            Declined=>p, Settled=>p
+        };
+    }";
+    let r = verify(PAYMENT, body);
+    assert_eq!(r["formalVerification"], "Proven", "{r}");
+    assert_eq!(r["proven"], 6);
+    for (from, to, decision) in [
+        ("Submitted", "Approved", Some(true)),
+        ("Submitted", "Declined", Some(false)),
+        ("Approved", "Settled", None),
+    ] {
+        let row = obligation(&r, &format!("Payment.edge.{from}.{to}"));
+        let w = &row["transitionWitness"];
+        assert_eq!(w["callerInputs"]["p"], format!("Payment.{from}"));
+        assert_eq!(w["inputs"]["state"], w["callerInputs"]["p"]);
+        assert_eq!(w["result"], format!("Payment.{to}"));
+        if let Some(flag) = decision {
+            assert_eq!(w["callerInputs"]["approve"], flag);
+        }
+        assert_eq!(w["replayed"], true);
+        assert_eq!(row["implementation"], w["call"]);
+        assert_eq!(row["specification"]["file"], "api.spec.axv");
+        assert_eq!(w["call"]["file"], "work.axv");
+    }
+
+    let r = verify(
+        PAYMENT,
+        "fn handle(ok:Bool)->Payment {
+        let request=initial(Payment);
+        if !ok {return transition(request,Declined);}
+        return transition(transition(request,Approved),Settled);
+    }",
+    );
+    assert_eq!(r["proven"], 6, "{r}");
+    assert_eq!(
+        obligation(&r, "Payment.edge.Approved.Settled")["transitionWitness"]["callerInputs"]["ok"],
+        true
+    );
+}
+
+#[test]
+#[ignore = "requires z3 on PATH"]
+fn z3_lifecycle_forbidden_sources_and_independent_coverage() {
+    // All declared edges can be covered even though this site accepts terminal inputs.
+    let r = verify(
+        PAYMENT,
+        "fn review(p:Payment)->Payment{
+        if p==initial(Payment) {return transition(p,Declined);}
+        return transition(p,Settled);
+    }
+    fn approve()->Payment{return transition(initial(Payment),Approved);}",
+    );
+    assert_eq!(r["formalVerification"], "Violated", "{r}");
+    assert_eq!(r["violated"], 1);
+    assert_eq!(r["proven"], 5);
+    assert_eq!(
+        obligation(&r, "Payment.edge.Approved.Settled")["formalVerification"],
+        "Proven"
+    );
+    let w = &obligation(&r, "Payment.site.3")["counterexample"];
+    assert_eq!(w["code"], "R4201");
+    assert!(matches!(w["from"].as_str(), Some("Declined" | "Settled")));
+    assert_eq!(w["to"], "Settled");
+    assert_eq!(w["trap"]["details"]["from"], w["from"]);
+    assert_eq!(w["callerInputs"]["p"], w["inputs"]["state"]);
+    assert_eq!(w["trap"]["location"], w["call"]);
+    assert_eq!(w["replayed"], true);
+
+    // No declared edge targets Submitted. Looking only at graph rows misses this bug.
+    let r = verify(
+        PAYMENT,
+        "fn bad()->Payment{
+        let p=initial(Payment);
+        return transition(p,Submitted);
+    }",
+    );
+    let w = &obligation(&r, "Payment.site.1")["counterexample"];
+    assert_eq!(w["code"], "R4201");
+    assert_eq!(w["from"], "Submitted");
+    assert_eq!(w["to"], "Submitted");
+    assert_eq!(w["callerInputs"], serde_json::json!({}));
+}
+
+#[test]
+#[ignore = "requires z3 on PATH"]
+fn z3_lifecycle_no_evidence_from_dead_unsupported_or_fixture_steps() {
+    let r = verify(
+        PAYMENT,
+        "fn main()->Unit{
+        let p=initial(Payment);
+        if false {transition(p,Declined);}
+        false && transition(p,Settled)==p;
+        transition(p,Approved);
+        for n in [1] {transition(p,Approved);}
+    }",
+    );
+    assert_eq!(r["formalVerification"], "Unknown", "{r}");
+    assert_eq!(r["proven"], 2);
+    for id in [
+        "Payment.site.1",
+        "Payment.site.2",
+        "Payment.site.4",
+        "Payment.edge.Submitted.Declined",
+        "Payment.edge.Approved.Settled",
+    ] {
+        assert_eq!(obligation(&r, id)["formalVerification"], "Unknown");
+    }
+    assert_eq!(
+        obligation(&r, "Payment.site.3")["formalVerification"],
+        "Proven"
+    );
+    let fixture = format!(
+        "{PAYMENT}
+spec Keep
+    input
+        p: Payment
+    output
+        kept: Payment
+    guarantees
+        kept = p
+examples Keep
+    case TestOnly
+        given
+            p = transition(initial(Payment), Approved)
+        expect
+            kept is in state Approved"
+    );
+    let r = verify(&fixture, "implement Keep(p:Payment)->Payment{return p;}");
+    assert_eq!(r["proven"], 1);
+    assert_eq!(r["missingProofs"], 3);
+    assert!(obligation(&r, "Payment.edge.Submitted.Approved")["transitionWitness"].is_null());
+}
+
+#[test]
+#[ignore = "requires z3 on PATH"]
+fn z3_lifecycle_shared_targets_are_distinct_and_cycles_preserve_the_snapshot() {
+    let graph = PAYMENT.replace(
+        "        Approved -> Settled",
+        "        Approved -> Settled\n        Approved -> Submitted\n        Approved -> Declined",
+    );
+    let r = verify(
+        &graph,
+        "fn cancel(p:Payment)->Payment{
+        return match p {
+            Approved=>transition(p,Submitted),
+            Submitted=>transition(p,Declined),
+            Settled=>p, Declined=>p
+        };
+    }",
+    );
+    assert_eq!(
+        obligation(&r, "Payment.edge.Approved.Submitted")["formalVerification"],
+        "Proven"
+    );
+    assert_eq!(
+        obligation(&r, "Payment.edge.Submitted.Declined")["formalVerification"],
+        "Proven"
+    );
+    assert_eq!(
+        obligation(&r, "Payment.edge.Approved.Declined")["formalVerification"],
+        "Unknown"
+    );
+    let r = verify(
+        &graph,
+        "fn cancel(p:Payment)->Payment{
+        let reviewed=match p {Approved=>true,Submitted=>true,Settled=>false,Declined=>false};
+        if reviewed {return transition(p,Declined);}
+        return p;
+    }",
+    );
+    assert_eq!(
+        obligation(&r, "Payment.site.1")["formalVerification"],
+        "Proven"
+    );
+    for from in ["Approved", "Submitted"] {
+        let row = obligation(&r, &format!("Payment.edge.{from}.Declined"));
+        assert_eq!(row["transitionWitness"]["from"], from);
+    }
+}
+
+#[test]
+#[ignore = "requires z3 on PATH"]
+fn z3_lifecycle_dispatch_observes_normal_outcomes_and_payloads() {
+    let spec = format!(
+        "{PAYMENT}
+spec Review
+    input
+        p: Payment
+    output
+        reviewed: Payment
+    reject
+        when p is in state Approved
+            PreviouslyApproved
+        when p is not in state Submitted
+            Closed
+    failure
+        p is not in state Submitted
+    guarantees
+        reviewed = p"
+    );
+    let body = "implement Review(p:Payment)->Payment{return p;}
+fn route(p:Payment)->Payment{
+    let outcome=Review(p);
+    return match outcome {
+        Ok(value)=>transition(value,Approved),
+        Err(reason)=>match reason {
+            PreviouslyApproved=>transition(p,Settled),
+            Closed=>p
+        }
+    };
+}";
+    let r = verify(&spec, body);
+    assert_eq!(r["missingProofs"], 1, "{r}");
+    for (from, to) in [("Submitted", "Approved"), ("Approved", "Settled")] {
+        let w = &obligation(&r, &format!("Payment.edge.{from}.{to}"))["transitionWitness"];
+        assert_eq!(w["callerInputs"]["p"], format!("Payment.{from}"));
+    }
+    let r = verify(
+        &spec,
+        &body
+            .replace(
+                "PreviouslyApproved=>transition(p,Settled)",
+                "PreviouslyApproved=>p",
+            )
+            .replace("Closed=>p", "Closed=>transition(p,Settled)"),
+    );
+    let bad = &obligation(&r, "Payment.site.2")["counterexample"];
+    assert_eq!(bad["code"], "R4201");
+    assert!(matches!(bad["from"].as_str(), Some("Settled" | "Declined")));
+
+    // A failed postcondition must not fall through to Ok. A false failure
+    // guarantee must likewise prevent the Err arm from being selected.
+    let broken = spec.replace("reviewed = p", "reviewed != p").replace(
+        "        p is not in state Submitted\n    guarantees",
+        "        p is not in state Approved\n    guarantees",
+    );
+    let r = verify(&broken, body);
+    assert_eq!(r["violated"], 2, "{r}");
+    for id in [
+        "Payment.site.1",
+        "Payment.site.2",
+        "Payment.edge.Submitted.Approved",
+        "Payment.edge.Approved.Settled",
+    ] {
+        assert_eq!(obligation(&r, id)["formalVerification"], "Unknown", "{r}");
+    }
+
+    // A caller cannot turn a trapping failure predicate into a normal Err.
+    let wrapper = "
+spec Route
+    input
+        p: Payment
+    output
+        after: Payment
+    guarantees
+        after = after";
+    let route = body.replace("fn route", "implement Route");
+    let r = verify(&format!("{spec}{wrapper}"), &route);
+    assert_eq!(obligation(&r, "Route.1")["formalVerification"], "Proven");
+    let r = verify(
+        &format!(
+            "{}{wrapper}",
+            broken.replace("reviewed != p", "reviewed = p")
+        ),
+        &route,
+    );
+    let w = &obligation(&r, "Route.1")["counterexample"];
+    assert_eq!(w["code"], "R4104", "{r}");
+    assert_eq!(w["inputs"]["p"], "Payment.Approved");
+}
+
+#[test]
+#[ignore = "requires z3 on PATH"]
+fn z3_lifecycle_record_snapshots_and_dynamic_caller_obligations() {
+    let spec = format!(
+        "{PAYMENT}
+entity Request
+    fields
+        state: Payment
+spec Settle
+    input
+        request: Request
+    output
+        payment: Payment
+    rules
+        request.state is in state Approved
+    guarantees
+        payment is in state Settled"
+    );
+    let body =
+        "implement Settle(request:Request)->Payment{return transition(request.state,Settled);}
+fn caller(p:Payment)->Payment{
+    return match p {
+        Approved=>Settle(Request(p)), Submitted=>p, Declined=>p, Settled=>p
+    };
+}";
+    let r = verify(&spec, body);
+    let w = &obligation(&r, "Payment.edge.Approved.Settled")["transitionWitness"];
+    assert_eq!(w["callerInputs"]["request"]["state"], "Payment.Approved");
+    for id in ["Settle.1", "Settle.2", "Payment.site.1"] {
+        assert_eq!(obligation(&r, id)["formalVerification"], "Proven");
+    }
+    let r = verify(
+        &spec,
+        &body.replace(
+            "Approved=>Settle(Request(p)), Submitted=>p",
+            "Submitted=>Settle(Request(p)), Approved=>p",
+        ),
+    );
+    let w = &obligation(&r, "Settle.1")["counterexample"];
+    assert_eq!(w["code"], "R4101");
+    assert_eq!(w["inputs"]["request"]["state"], "Payment.Submitted");
+    assert_eq!(w["callerInputs"]["p"], "Payment.Submitted");
+    assert_eq!(
+        obligation(&r, "Payment.site.1")["formalVerification"],
+        "Proven"
+    );
+}
+
+#[test]
+#[ignore = "requires z3 on PATH"]
+fn z3_lifecycle_in_contracts_respects_evaluation_order() {
+    // Each exit obligation is independent. A production transition hidden
+    // behind an earlier failed check is still unreachable during a call.
+    let mut files = Sources::default();
+    files.add("payment.spec.axv".into(), PAYMENT.into());
+    files.add(
+        "api.spec.axv".into(),
+        "spec fn advance(p:Payment)->Payment{
+        requires p==initial(Payment);
+        ensures false;
+        ensures transition(p,Approved)==result;
+    }"
+        .into(),
+    );
+    files.add(
+        "work.axv".into(),
+        "implement advance(p:Payment)->Payment{return transition(p,Approved);}
+        fn main()->Unit{advance(initial(Payment));}"
+            .into(),
+    );
+    let r = check(&files).unwrap().verification_with_z3(&files);
+    assert_eq!(
+        obligation(&r, "advance.2")["formalVerification"],
+        "Violated"
+    );
+    assert_eq!(obligation(&r, "advance.3")["formalVerification"], "Proven");
+    assert_eq!(
+        obligation(&r, "Payment.site.1")["formalVerification"],
+        "Proven"
+    );
+    assert_eq!(
+        obligation(&r, "Payment.site.2")["formalVerification"],
+        "Unknown"
+    );
+}

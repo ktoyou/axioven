@@ -40,3 +40,16 @@ Independently check each ordinary failure predicate on the union of first matche
 Unsupported translations, incomplete models, solver failures and replay mismatches remain Unknown. Site checks in failure expressions use the rejection domain. Plain verify retains its no-solver semantics.
 
 Acceptance covers overlapping rules, repeated reason names, shadowed guards, empty domains, short-circuit evaluation, unsafe guard reordering, false and trapping failure predicates, unchanged inputs, and a strict banking example with successful and rejected cases. Keep earlier examples and offline verification compatible.
+
+## COMP-VERIFY-004 · Lifecycle transitions · Draft for review
+
+Use the validated graph of each nominal lifecycle. An input may be in any declared state, including a terminal state. An initial value has the declared initial state. A transition evaluates its operand first, checks the directed edge and returns a fresh snapshot in the target state. A disallowed edge traps with R4201. The proof must see the path immediately before this check. Only a permitted edge can contribute to subsequent normal execution.
+
+With a solver, report two independent obligations.
+
+1. For each production transition expression, search for a normally evaluated source state with no edge to the requested target. Include targets without any incoming edges. A confirmed forbidden step is Violated. Require an unsatisfiable violation query and a feasible site for Proven. A dead or unsupported site is Unknown.
+2. For each declared edge, find a production site and a feasible input selecting exactly that source and target. Require a replayed witness for Proven. An unused edge is Unknown, even if it is reachable in the abstract graph or appears in an example fixture. A coverage witness cannot discharge a site safety obligation.
+
+As in COMP-VERIFY-002, quantify over functions independently. Respect entry conditions, ordered guards, the selected match arm, short circuit and early returns. The solver supplies the caller inputs and projected state. Replay the projected step through the interpreter in isolation. Require the exact expected edge for coverage and R4201 for a violation. Preserve both source locations. Never invoke main or examples to obtain proof evidence. Unknown fails strict mode. Plain verify retains the original graph report.
+
+Acceptance covers opaque typed state predicates, terminal states, guarded and unguarded inputs, shared targets, nested steps, module-qualified names, unreachable code, malformed models, unsupported sites, solver fallback, and a strict banking project with executable success and rejection cases. These obligations say nothing about eventual settlement, persistent state, concurrency or reachability from an application entry point.

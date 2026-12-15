@@ -1,0 +1,18 @@
+module app
+import bank.payments.Payment
+import bank.payments.Approve
+import bank.payments.Decline
+import bank.payments.Settle
+
+fn main() -> Unit effects [Console.Write] {
+    let request = initial(Payment);
+    print(match Approve(request) {
+        Ok(approved) => match Settle(approved) {
+            Ok(settled) => settled,
+            Err(reason) => approved
+        },
+        Err(reason) => request
+    });
+    print(Decline(request));
+    print(Settle(request));
+}

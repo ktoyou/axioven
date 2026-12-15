@@ -21,3 +21,4 @@ jobs:
       - run: cd examples/bank && ../../target/debug/axioven verify --solver z3 --strict
       - run: cd examples/verified && ../../target/debug/axioven verify --solver z3 --strict
       - run: cd examples/rejections && ../../target/debug/axioven test && ../../target/debug/axioven verify --solver z3 --strict
+      - run: cd examples/lifecycle && ../../target/debug/axioven test && ../../target/debug/axioven verify --solver z3 --strict

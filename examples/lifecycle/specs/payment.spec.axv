@@ -1,0 +1,57 @@
+module bank.payments
+
+pub lifecycle Payment
+    initial
+        Submitted
+    transitions
+        Submitted -> Approved
+        Submitted -> Declined
+        Approved -> Settled
+    terminal
+        Settled
+        Declined
+
+concept ReadyForSettlement
+    applies to Payment
+    means
+        self is in state Approved
+
+pub spec Approve
+    input
+        payment: Payment
+    output
+        updated: Payment
+    reject
+        when payment is not in state Submitted
+            AlreadyReviewed
+    failure
+        payment remains unchanged
+    success
+        updated is in state Approved
+
+pub spec Decline
+    input
+        payment: Payment
+    output
+        updated: Payment
+    reject
+        when payment is not in state Submitted
+            AlreadyReviewed
+    failure
+        payment remains unchanged
+    success
+        updated is in state Declined
+
+pub spec Settle
+    input
+        payment: Payment
+    output
+        updated: Payment
+    reject
+        when payment is not ReadyForSettlement
+            NotApproved
+    failure
+        payment remains unchanged
+        payment is not in state Approved
+    success
+        updated is in state Settled

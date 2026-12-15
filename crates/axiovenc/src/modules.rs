@@ -208,7 +208,7 @@ impl Header {
                     self.expr(a, scope)
                 }
             }
-            Node::Unary(_, a) | Node::Wrap(a) => self.expr(a, scope),
+            Node::InState(a, _) | Node::Unary(_, a) | Node::Wrap(a) => self.expr(a, scope),
             Node::Binary(_, a, b) => {
                 self.expr(a, scope);
                 self.expr(b, scope)

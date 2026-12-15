@@ -395,3 +395,62 @@ concept Identified
     )]))
     .unwrap();
 }
+
+#[test]
+fn state_predicates_are_nominal_and_preserve_opaque_construction() {
+    let contract = "module sales
+entity Shipment
+    fields
+        order: Order
+    invariants
+        order is not in state Cancelled
+spec Dispatch
+    input
+        shipment: Shipment
+    output
+        updated: Order
+    rules
+        shipment.order is in state Paid
+    success
+        updated is in state Shipped";
+    let body = "module sales
+implement Dispatch(shipment:Shipment)->Order{return transition(shipment.order,Shipped);}
+fn main()->Unit effects [Console.Write]{
+    let start=initial(Order);
+    let paid=transition(start,Paid);
+    print(Dispatch(Shipment(paid)));
+    print(paid);
+}";
+    let graph = ("order.spec.axv", LIFE);
+    let api = ("api.spec.axv", contract);
+    let work = ("order.axv", body);
+    assert_eq!(
+        run(&[graph, api, work]),
+        "sales.Order.Shipped\nsales.Order.Paid\n"
+    );
+    for invalid in [
+        contract.replace("in state Paid", "in state Missing"),
+        contract.replace("shipment.order is", "shipment is"),
+        contract.replace("updated is", "true is"),
+    ] {
+        reject(&[graph, ("api.spec.axv", &invalid), work], "E2501");
+    }
+    for (before, after, code) in [
+        ("Shipment(paid)", "Shipment(start)", "R4101"),
+        (
+            "Shipment(paid)",
+            "Shipment(transition(start,Cancelled))",
+            "R4103",
+        ),
+        (
+            "transition(shipment.order,Shipped)",
+            "shipment.order",
+            "R4102",
+        ),
+    ] {
+        let changed = body.replace(before, after);
+        let sources = files(&[graph, api, ("order.axv", &changed)]);
+        let err = check(&sources).unwrap().run(&mut vec![]).unwrap_err();
+        assert_eq!(err.json(&sources)["code"], code);
+    }
+}

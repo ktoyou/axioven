@@ -19,3 +19,5 @@ Explicit module headers determine symbol identity independently of file discover
 
 ## 0.4 proposed extension
 Plain verify retains the original no-execution behavior. The optional --solver z3 mode may evaluate one translated pure obligation to replay a candidate. It never invokes the application entry point or examples. See [COMP-VERIFY-001](../compiler/verification.md) for proof scope, failures and strict mode.
+
+Under [COMP-VERIFY-004](../compiler/verification.md), the solver report adds transitionSite obligations to the existing transition rows. A transitionWitness describes an exact feasible edge. A counterexample on a site describes an illegal step. A reproduced violation fails the command even without strict mode.

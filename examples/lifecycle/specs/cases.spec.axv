@@ -1,0 +1,58 @@
+module bank.tests
+import bank.payments.Payment
+import bank.payments.Approve
+import bank.payments.Decline
+import bank.payments.Settle
+
+examples Approve
+    case ApproveSubmission
+        given
+            payment = initial(Payment)
+        expect
+            updated is in state Approved
+            payment is in state Submitted
+    case DeclinedIsFinal
+        given
+            payment = transition(initial(Payment), Declined)
+        expect
+            rejection is AlreadyReviewed
+            payment remains unchanged
+
+examples Decline
+    case DeclineSubmission
+        given
+            payment = initial(Payment)
+        expect
+            updated is in state Declined
+    case CannotReverseApproval
+        given
+            payment = transition(initial(Payment), Approved)
+        expect
+            rejection is AlreadyReviewed
+            payment remains unchanged
+
+examples Settle
+    case SettleApproval
+        given
+            payment = transition(initial(Payment), Approved)
+        expect
+            updated is in state Settled
+            payment is in state Approved
+    case CannotSkipApproval
+        given
+            payment = initial(Payment)
+        expect
+            rejection is NotApproved
+            payment remains unchanged
+    case CannotSettleDeclined
+        given
+            payment = transition(initial(Payment), Declined)
+        expect
+            rejection is NotApproved
+            payment remains unchanged
+    case CannotSettleTwice
+        given
+            payment = transition(transition(initial(Payment), Approved), Settled)
+        expect
+            rejection is NotApproved
+            payment remains unchanged

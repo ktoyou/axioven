@@ -1,6 +1,7 @@
 //! Lower expressions to mathematical values paired with a normal-execution guard.
 //! The live condition tracks which paths can reach a construction or call.
 mod data;
+mod finite;
 use super::{Checked, Scalar};
 use crate::{
     Program,
@@ -68,6 +69,7 @@ pub(super) struct Encoding<'a> {
     pub params: Vec<(String, Ty)>,
     program: &'a Program,
     records: BTreeSet<usize>,
+    outcomes: BTreeSet<usize>,
     next: usize,
     depth: usize,
     frames: usize,
@@ -81,6 +83,7 @@ impl<'a> Encoding<'a> {
             params: vec![],
             program,
             records: BTreeSet::new(),
+            outcomes: BTreeSet::new(),
             next: 0,
             depth: 0,
             frames: 0,
@@ -102,28 +105,18 @@ impl<'a> Encoding<'a> {
     // Only the prefix up to the target contributes to this proof. A later
     // unsupported expression cannot invalidate an already captured prefix.
     pub fn site(&mut self, f: &Function, e: &'a Expr<Ty>) -> Checked<Site> {
-        let mut env = self.inputs(f)?;
+        let env = self.inputs(f)?;
         self.target = Some(e);
         let result = (|| -> Checked<()> {
             let paths = self.decision(f, &env, "true", f.branches.rejects.len())?;
-            if let Some(pred) = f
-                .branches
+            if f.branches
                 .failure
                 .iter()
-                .find(|pred| crate::effects::contains(pred, e))
+                .any(|pred| crate::effects::contains(pred, e))
             {
-                self.expr(pred, &env, &paths.rejected())?;
-                return Ok(());
-            }
-            let live = paths.success;
-            if !f.constructor {
-                let body = self.body(f, &env, &live)?;
-                env.insert("result".into(), body.value);
-                for (post, pred) in &f.contracts {
-                    if *post {
-                        self.expr(pred, &env, &body.safe)?;
-                    }
-                }
+                self.checked_rejection(f, &env, &paths)?;
+            } else if !f.constructor {
+                self.checked_return(f, &env, &paths.success)?;
             }
             Ok(())
         })();
@@ -173,6 +166,30 @@ impl<'a> Encoding<'a> {
         })
     }
 
+    // A site or caller can only continue past earlier successful checks.
+    // Individual proof obligations still check sibling predicates independently.
+    fn checked_return(&mut self, f: &Function, env: &Env, live: &str) -> Checked<Term> {
+        let mut term = self.body(f, env, live)?;
+        let mut exit = env.clone();
+        exit.insert("result".into(), term.value.clone());
+        for (post, pred) in &f.contracts {
+            if *post {
+                let holds = self.expr(pred, &exit, &term.safe)?.holds();
+                term.safe = self.bind(Ty::Bool, format!("(and {} {holds})", term.safe))?;
+            }
+        }
+        Ok(term)
+    }
+
+    fn checked_rejection(&mut self, f: &Function, env: &Env, paths: &Decision) -> Checked<String> {
+        let mut live = paths.rejected();
+        for pred in &f.branches.failure {
+            let holds = self.expr(pred, env, &live)?.holds();
+            live = self.bind(Ty::Bool, format!("(and {live} {holds})"))?;
+        }
+        Ok(live)
+    }
+
     // Sharing prevents exponential text growth for chains like let b = a + a.
     fn bind(&mut self, t: Ty, expr: String) -> Checked<String> {
         if self.next >= 4096 {
@@ -217,14 +234,10 @@ impl<'a> Encoding<'a> {
             .functions
             .get(n)
             .ok_or("Unsupported built-in")?;
-        if self.depth >= 8
-            || f.sig.console
-            || !f.sig.generics.is_empty()
-            || !f.branches.rejects.is_empty()
-        {
+        if self.depth >= 8 || f.sig.console || !f.sig.generics.is_empty() {
             return Err("Unsupported call or inline depth limit");
         }
-        let mut local: Env = f
+        let local: Env = f
             .sig
             .params
             .iter()
@@ -233,22 +246,19 @@ impl<'a> Encoding<'a> {
             .collect();
         self.depth += 1;
         let result = (|| -> Checked<Term> {
-            let path = self.domain(f, &local, &path)?;
+            let paths = self.decision(f, &local, &path, f.branches.rejects.len())?;
             if f.constructor {
                 return Ok(Term {
                     value: self.construct(e.ty, &local)?,
-                    safe: path,
+                    safe: paths.success,
                 });
             }
-            let mut term = self.body(f, &local, &path)?;
-            local.insert("result".into(), term.value.clone());
-            for (post, pred) in &f.contracts {
-                if *post {
-                    let ok = self.expr(pred, &local, &term.safe)?.holds();
-                    term.safe = self.bind(Ty::Bool, format!("(and {} {ok})", term.safe))?;
-                }
+            let term = self.checked_return(f, &local, &paths.success)?;
+            if paths.guards.is_empty() {
+                Ok(term)
+            } else {
+                self.outcome(e.ty, f, &local, paths, term)
             }
-            Ok(term)
         })();
         self.depth -= 1;
         result
@@ -278,6 +288,30 @@ impl<'a> Encoding<'a> {
         use Op::*;
         match &e.node {
             Node::Call(n, args) => self.call(e, n, args, env, live),
+            Node::InState(subject, label) => {
+                let t = self.expr(subject, env, live)?;
+                let state = self.label(subject.ty, &label.text)?;
+                Ok(Term {
+                    value: format!("(= {} {state})", t.value),
+                    safe: t.safe,
+                })
+            }
+            Node::Transition(base, to) => {
+                let t = self.expr(base, env, live)?;
+                self.capture(e, live, &t.safe, vec![t.value.clone()]);
+                let allowed = self.allowed(e.ty, &t.value, to)?;
+                Ok(Term {
+                    value: self.label(e.ty, to)?.to_string(),
+                    safe: self.bind(Ty::Bool, format!("(and {} {allowed})", t.safe))?,
+                })
+            }
+            Node::Match(subject, arms) => self.selection(subject, arms, env, live),
+            // A payload is evaluated before constructing the generic tag.
+            // Site queries can stop there even when the wrapper is unsupported.
+            Node::Tag(_, Some(payload)) if self.target.is_some() => {
+                self.expr(payload, env, live)?;
+                Err("Unsupported generic constructor")
+            }
             Node::Field(base, key) => {
                 let t = self.expr(base, env, live)?;
                 Ok(Term {
@@ -288,14 +322,8 @@ impl<'a> Encoding<'a> {
             Node::Wrap(arg) => self.expr(arg, env, live),
             Node::Decimal(n) => Ok(Term::total(literal(Scalar::Int(n.0)))),
             Node::Variant(name) => {
-                let Some(Kind::Enumeration(labels)) = self.program.0.domain.kind(e.ty) else {
-                    return Err("Unsupported variant");
-                };
-                let index = labels
-                    .iter()
-                    .position(|label| Some(label.as_str()) == name.rsplit('.').next())
-                    .ok_or("Unknown variant")?;
-                Ok(Term::total(index.to_string()))
+                let label = name.rsplit('.').next().ok_or("Unknown variant")?;
+                Ok(Term::total(self.label(e.ty, label)?.to_string()))
             }
             Node::Int(n) => Ok(Term::total(literal(Scalar::Int(*n)))),
             Node::Bool(b) => Ok(Term::total(b.to_string())),

@@ -123,6 +123,12 @@ impl Context<'_> {
         };
         let value = if let Some(op) = op {
             binary(span, op, left, expr(span, Node::Int(0)))
+        } else if let [a, b, label] = property
+            && word(a) == "in"
+            && word(b) == "state"
+            && label.kind == K::Id
+        {
+            expr(span, Node::InState(Box::new(left), label.clone()))
         } else if let [name] = property {
             self.concept(left, name, &[], span)?
         } else {

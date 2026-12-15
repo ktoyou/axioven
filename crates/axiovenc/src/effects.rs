@@ -19,7 +19,10 @@ fn visit<'a>(e: &'a Expr<Ty>, out: &mut impl FnMut(&'a Expr<Ty>)) {
                 visit(&arm.value, out)
             }
         }
-        Node::Transition(e, _) | Node::Tag(_, Some(e)) | Node::Ascribe(_, e) => visit(e, out),
+        Node::InState(e, _)
+        | Node::Transition(e, _)
+        | Node::Tag(_, Some(e))
+        | Node::Ascribe(_, e) => visit(e, out),
         Node::Call(_, args) => {
             for a in args {
                 visit(a, out)

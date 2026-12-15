@@ -1,15 +1,17 @@
 use crate::{
     Program, Sources, Span,
     domain::Kind,
-    ir::Function,
-    proof::{Branch, Proofs, Verdict},
+    ir::{Function, Ty},
+    proof::{Branch, Occurrence, Proofs, Verdict},
 };
 use serde_json::{Value, json};
 
 enum Obligation<'a> {
     Contract(&'a Function, usize),
-    Constraint(crate::ir::Ty, usize),
+    Constraint(Ty, usize),
     Branch(&'a Function, Branch),
+    Edge(Ty, &'a str, &'a str),
+    Step(Occurrence<'a>),
     Other(&'a str),
 }
 
@@ -57,6 +59,8 @@ impl Report<'_> {
             Obligation::Constraint(..) => "constraint",
             Obligation::Branch(_, Branch::Reject(_)) => "reject",
             Obligation::Branch(_, Branch::Failure(_)) => "failure",
+            Obligation::Edge(..) => "transition",
+            Obligation::Step(_) => "transitionSite",
             Obligation::Other(kind) => kind,
         };
         let mut row = json!({
@@ -74,6 +78,29 @@ impl Report<'_> {
             evidence.push(json!({"mechanism":mechanism,"result":"RuntimeEnforced"}));
             if let Some(proofs) = &self.proofs {
                 let outcome = match obligation {
+                    Obligation::Edge(ty, from, to) => {
+                        row["from"] = json!(from);
+                        row["to"] = json!(to);
+                        row["implementation"] = Value::Null;
+                        row["proofScope"] =
+                            json!("A feasible production site uses this directed edge");
+                        proofs
+                            .ready
+                            .and_then(|_| proofs.edge(ty, from, to))
+                            .map(|w| {
+                                row["implementation"] = w["call"].clone();
+                                row["transitionWitness"] = w;
+                                Verdict::Proven
+                            })
+                    }
+                    Obligation::Step(site) => {
+                        row["caller"] = json!(site.name);
+                        row["condition"] = json!(self.sources.snippet(site.e.span));
+                        row["proofScope"] = json!(
+                            "Every normally evaluated source at this reachable site permits the requested transition"
+                        );
+                        proofs.ready.and_then(|_| proofs.step(site))
+                    }
                     Obligation::Branch(f, branch) => {
                         match branch {
                             Branch::Reject(i) => {
@@ -224,11 +251,32 @@ impl Program {
                     report.record(
                         name,
                         &format!("edge.{from}.{to}"),
-                        Obligation::Other("transition"),
+                        Obligation::Edge(*ty, from, to),
                         *site,
                         *site,
                         "validated state graph and runtime edge check",
                     )
+                }
+                // Plain verification preserves the original graph-only report.
+                // The solver additionally inventories sites, including targets
+                // which have no incoming edge in the specification.
+                if let Some(steps) = report
+                    .proofs
+                    .as_ref()
+                    .and_then(|p| p.steps.get(ty))
+                    .cloned()
+                    && let Ty::Named(id) = *ty
+                {
+                    for (index, site) in steps.into_iter().enumerate() {
+                        report.record(
+                            name,
+                            &format!("site.{}", index + 1),
+                            Obligation::Step(site),
+                            self.0.domain.sites[id],
+                            site.e.span,
+                            "runtime transition check",
+                        );
+                    }
                 }
             }
             if let Some(Kind::Refined { checks, .. }) = self.0.domain.kind(*ty) {

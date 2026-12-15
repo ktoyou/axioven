@@ -58,6 +58,13 @@ impl std::fmt::Display for Value {
     }
 }
 type Env = BTreeMap<String, Value>;
+// Keep resource limits, I/O errors and interpreter faults out of formal evidence.
+fn replayable_trap(code: &str) -> bool {
+    matches!(
+        code,
+        "R4001" | "R4002" | "R4006" | "R4101" | "R4102" | "R4103" | "R4104" | "R4105" | "R4201"
+    )
+}
 fn invalid(span: Span) -> Box<crate::Diagnostic> {
     error("R4099", "runtime", span, "Invalid typed instruction")
 }
@@ -267,33 +274,45 @@ impl Machine<'_> {
         }
         Ok(None)
     }
+    fn step(&self, e: &Expr<Ty>, state: Value, target: &str) -> Result<Value> {
+        let s = e.span;
+        let Value::Variant(state) = state else {
+            return Err(invalid(s));
+        };
+        let Some((name, from)) = state.rsplit_once('.') else {
+            return Err(invalid(s));
+        };
+        let Some(Kind::Lifecycle(graph)) = self.program.0.domain.kind(e.ty) else {
+            return Err(invalid(s));
+        };
+        if !graph.allows(from, target) {
+            let mut failure = error(
+                "R4201",
+                "runtime",
+                s,
+                format!("Forbidden transition {from} -> {target}"),
+            );
+            failure.symbol = Some(name.into());
+            failure.details = serde_json::json!({"evidence":"Violated","from":from,"to":target});
+            return Err(failure);
+        }
+        Ok(Value::Variant(format!("{name}.{target}")))
+    }
     fn eval(&mut self, e: &Expr<Ty>, env: &Env, d: usize) -> Result<Value> {
         let s = e.span;
         guard(d, s)?;
         match &e.node {
+            Node::InState(subject, label) => {
+                let Value::Variant(state) = self.eval(subject, env, d + 1)? else {
+                    return Err(invalid(s));
+                };
+                Ok(Value::Bool(
+                    state.rsplit('.').next() == Some(label.text.as_str()),
+                ))
+            }
             Node::Transition(base, target) => {
-                let Value::Variant(state) = self.eval(base, env, d + 1)? else {
-                    return Err(invalid(s));
-                };
-                let Some((name, from)) = state.rsplit_once('.') else {
-                    return Err(invalid(s));
-                };
-                let Some(Kind::Lifecycle(graph)) = self.program.0.domain.kind(e.ty) else {
-                    return Err(invalid(s));
-                };
-                if !graph.allows(from, target) {
-                    let mut failure = error(
-                        "R4201",
-                        "runtime",
-                        s,
-                        format!("Forbidden transition {from} -> {target}"),
-                    );
-                    failure.symbol = Some(name.into());
-                    failure.details =
-                        serde_json::json!({"evidence":"Violated","from":from,"to":target});
-                    return Err(failure);
-                }
-                Ok(Value::Variant(format!("{name}.{target}")))
+                let state = self.eval(base, env, d + 1)?;
+                self.step(e, state, target)
             }
             Node::Ascribe(..) => Err(invalid(s)),
             Node::Tag(name, arg) => Ok(Value::Tag(
@@ -665,10 +684,10 @@ impl Machine<'_> {
             (Ty::Bool, Scalar::Bool(b)) => Value::Bool(b),
             (Ty::Decimal, Scalar::Int(n)) => Value::Decimal(Decimal(n)),
             (Ty::Named(_), Scalar::Int(index)) => {
-                let Kind::Enumeration(members) = domain.kind(ty)? else {
-                    return None;
-                };
-                let label = members.iter().nth(usize::try_from(index).ok()?)?;
+                let label = domain
+                    .labels(ty)?
+                    .iter()
+                    .nth(usize::try_from(index).ok()?)?;
                 let (name, _) = domain.names.iter().find(|(_, t)| **t == ty)?;
                 Value::Variant(format!("{name}.{label}"))
             }
@@ -690,6 +709,46 @@ impl Program {
         };
         Some(machine.model_inputs(f, args)?.1)
     }
+    /// Validate the solver-projected source through the same graph check as
+    /// normal execution. The caller itself, including main, is never invoked.
+    pub(crate) fn replay_transition(
+        &self,
+        e: &Expr<Ty>,
+        source: crate::proof::Scalar,
+        expected_from: Option<&str>,
+        sources: &crate::Sources,
+    ) -> Option<serde_json::Value> {
+        use serde_json::json;
+        let Node::Transition(_, target) = &e.node else {
+            return None;
+        };
+        let mut sink = std::io::sink();
+        let mut machine = Machine {
+            program: self,
+            out: &mut sink,
+        };
+        let state = machine.decode(e.ty, &mut std::slice::from_ref(&source).iter())?;
+        let Value::Variant(name) = &state else {
+            return None;
+        };
+        let (family, from) = name.rsplit_once('.')?;
+        let mut w = json!({"replayed":true, "inputs":{"state":name}, "from":from, "to":target,
+                            "call":sources.location(e.span)});
+        match (expected_from, machine.step(e, state.clone(), target)) {
+            (Some(expected), Ok(Value::Variant(result)))
+                if expected == from && result == format!("{family}.{target}") =>
+            {
+                w["result"] = json!(result);
+            }
+            (None, Err(err)) if err.code == "R4201" => {
+                w["code"] = json!(err.code);
+                w["trap"] = err.json(sources);
+            }
+            _ => return None,
+        }
+        Some(w)
+    }
+
     pub(crate) fn replay_constraint(
         &self,
         ty: Ty,
@@ -777,10 +836,7 @@ impl Program {
             }
             _ => return None,
         };
-        if !matches!(
-            fault.code,
-            "R4001" | "R4002" | "R4006" | "R4101" | "R4102" | "R4103" | "R4104" | "R4105"
-        ) {
+        if !replayable_trap(fault.code) {
             return None;
         }
         w["code"] = json!(fault.code);
@@ -838,12 +894,7 @@ impl Program {
                     "R4101"
                 })
             }
-            Err(err)
-                if matches!(
-                    err.code,
-                    "R4001" | "R4002" | "R4006" | "R4101" | "R4102" | "R4103" | "R4105"
-                ) =>
-            {
+            Err(err) if replayable_trap(err.code) => {
                 witness["code"] = json!(err.code);
                 witness["trap"] = err.json(sources);
             }

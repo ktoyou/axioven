@@ -403,6 +403,27 @@ fn z3_verified_withdrawal_and_credit_overflow() {
     for example in ["foundations", "payments"] {
         let r: Value = serde_json::from_slice(&run(example, &args, 1)).unwrap();
         assert_eq!(r["formalVerification"], "Violated");
+        if example == "foundations" {
+            let rows = r["requirements"].as_array().unwrap();
+            let steps: Vec<_> = rows
+                .iter()
+                .filter(|row| row["kind"] == "transitionSite")
+                .collect();
+            assert_eq!(steps.len(), 2);
+            assert!(
+                steps
+                    .iter()
+                    .all(|row| row["formalVerification"] == "Proven"
+                        && row["caller"] == "app.submit")
+            );
+            for edge in rows.iter().filter(|row| row["kind"] == "transition") {
+                if edge["to"] == "Declined" {
+                    assert_eq!(edge["formalVerification"], "Unknown");
+                } else {
+                    assert_eq!(edge["transitionWitness"]["caller"], "app.submit");
+                }
+            }
+        }
         let row = r["requirements"]
             .as_array()
             .unwrap()
@@ -631,5 +652,183 @@ fn z3_transfer_rejections_and_mutations() {
             .find(|r| r["reason"] == "SameAccount")
             .unwrap()["formalVerification"],
         "Unknown"
+    );
+}
+
+fn lifecycle_project(name: &str) -> Project {
+    let p = Project::new(name);
+    let source = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/lifecycle");
+    for relative in [
+        "specs/payment.spec.axv",
+        "specs/cases.spec.axv",
+        "src/payment.axv",
+        "src/main.axv",
+    ] {
+        p.write(relative, fs::read(source.join(relative)).unwrap());
+    }
+    p
+}
+
+#[test]
+fn lifecycle_cases_and_offline_evidence() {
+    let p = lifecycle_project("lifecycle-offline");
+    assert_eq!(p.command(&["run"], true).stdout,
+        b"bank.payments.Payment.Settled\nAccepted(bank.payments.Payment.Declined)\nRejected(bank.payments.SettleError.NotApproved)\n");
+    let cases = p.json(&["test", "--format", "json"], true);
+    assert_eq!(cases["total"], 8);
+    assert_eq!(cases["failed"], 0);
+    let r = p.json(&["verify", "--strict", "--format", "json"], false);
+    assert_eq!(r["missingProofs"], 10);
+    assert_eq!(r["formalVerification"], "Unknown");
+    let out = Command::new(BIN)
+        .current_dir(p.0.join("bank"))
+        .env("PATH", p.0.join("empty"))
+        .args(["verify", "--strict", "--solver", "z3", "--format", "json"])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    let r: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(r["solverAvailable"], false);
+    assert_eq!(r["missingProofs"], 13);
+    assert_eq!(r["proven"], 0);
+    assert!(
+        r["requirements"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|row| row["transitionWitness"].is_null())
+    );
+}
+
+#[test]
+#[ignore = "requires z3 on PATH"]
+fn z3_lifecycle_strict_coverage_and_illegal_dispatch() {
+    let p = lifecycle_project("lifecycle-z3");
+    let strict = ["verify", "--solver", "z3", "--strict", "--format", "json"];
+    let normal = ["verify", "--solver", "z3", "--format", "json"];
+    let r = p.json(&strict, true);
+    assert_eq!(r["proven"], 13);
+    assert_eq!(r["missingProofs"], 0);
+    assert_eq!(r["formalVerification"], "Proven");
+    let rows = r["requirements"].as_array().unwrap();
+    let edges: Vec<_> = rows
+        .iter()
+        .filter(|row| row["kind"] == "transition")
+        .collect();
+    assert_eq!(edges.len(), 3);
+    for edge in edges {
+        let w = &edge["transitionWitness"];
+        assert_eq!(edge["from"], w["from"]);
+        assert_eq!(edge["to"], w["to"]);
+        assert_eq!(w["replayed"], true);
+        assert_eq!(edge["specification"]["file"], "specs/payment.spec.axv");
+        assert_eq!(edge["implementation"]["file"], "src/payment.axv");
+        assert_eq!(w["callerInputs"]["payment"], w["inputs"]["state"]);
+        assert!(edge["counterexample"].is_null());
+    }
+    assert_eq!(
+        rows.iter()
+            .filter(|row| row["kind"] == "transitionSite")
+            .count(),
+        3
+    );
+    let msg = String::from_utf8(
+        p.command(&["verify", "--solver", "z3", "--strict"], true)
+            .stdout,
+    )
+    .unwrap();
+    assert!(
+        msg.contains("replayed Approved -> Settled in bank.payments.Settle"),
+        "{msg}"
+    );
+
+    let spec = include_str!("../../../examples/lifecycle/specs/payment.spec.axv");
+    let path = "specs/payment.spec.axv";
+    // Declining a submission follows the graph but breaks Approve's contract.
+    let implementation = include_str!("../../../examples/lifecycle/src/payment.axv");
+    p.write(
+        "src/payment.axv",
+        implementation.replace(
+            "transition(payment, Approved)",
+            "transition(payment, Declined)",
+        ),
+    );
+    let wrong = p.json(&normal, false);
+    let rows = wrong["requirements"].as_array().unwrap();
+    assert!(
+        rows.iter()
+            .filter(|row| row["kind"] == "transitionSite")
+            .all(|row| row["formalVerification"] == "Proven")
+    );
+    let clause = rows
+        .iter()
+        .find(|row| row["requirementId"] == "bank.payments.Approve.1")
+        .unwrap();
+    assert_eq!(clause["counterexample"]["code"], "R4102");
+    assert_eq!(
+        clause["counterexample"]["result"],
+        "bank.payments.Payment.Declined"
+    );
+    p.write("src/payment.axv", implementation);
+    p.write(
+        path,
+        spec.replace(
+            "        Approved -> Settled",
+            "        Approved -> Settled\n        Approved -> Declined",
+        ),
+    );
+    let unused = p.json(&strict, false);
+    assert_eq!(unused["formalVerification"], "Unknown");
+    assert_eq!(unused["missingProofs"], 1);
+    assert_eq!(unused["violated"], 0);
+    assert_eq!(p.json(&normal, true)["strictFailed"], false);
+
+    // All three declared edges still have witnesses, but some non-approved
+    // inputs now reach the settlement transition.
+    p.write(
+        path,
+        spec.replace(
+            "when payment is not ReadyForSettlement",
+            "when payment is in state Settled",
+        ),
+    );
+    let broken = p.json(&normal, false);
+    assert_eq!(broken["formalVerification"], "Violated");
+    assert_eq!(broken["strictFailed"], false);
+    assert_eq!(broken["violated"], 2);
+    let rows = broken["requirements"].as_array().unwrap();
+    assert!(
+        rows.iter()
+            .filter(|r| r["kind"] == "transition")
+            .all(|r| r["formalVerification"] == "Proven")
+    );
+    for kind in ["ensures", "transitionSite"] {
+        let row = rows
+            .iter()
+            .find(|r| r["kind"] == kind && r["formalVerification"] == "Violated")
+            .unwrap();
+        let w = &row["counterexample"];
+        assert_eq!(w["code"], "R4201");
+        assert_eq!(w["trap"]["details"]["to"], "Settled");
+        assert_ne!(w["trap"]["details"]["from"], "Approved");
+        assert_eq!(w["trap"]["location"]["file"], "src/payment.axv");
+        assert_eq!(w["replayed"], true);
+        assert_eq!(row["specification"]["file"], path);
+    }
+    let msg = String::from_utf8(p.command(&["verify", "--solver", "z3"], false).stdout).unwrap();
+    assert!(
+        msg.contains("Forbidden transition") && msg.contains("R4201"),
+        "{msg}"
+    );
+    assert!(
+        p.json(&["test", "--format", "json"], false)["failed"]
+            .as_u64()
+            .unwrap()
+            > 0
+    );
+    assert!(
+        String::from_utf8(p.command(&["run"], false).stderr)
+            .unwrap()
+            .contains("R4201")
     );
 }

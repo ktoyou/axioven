@@ -1,5 +1,6 @@
-//! COMP-VERIFY-001 through COMP-VERIFY-003. Proofs are opt-in and separate from runtime evidence.
+//! COMP-VERIFY-001 through COMP-VERIFY-004. Proofs are opt-in and separate from runtime evidence.
 mod backend;
+mod lifecycle;
 mod rejection;
 pub(crate) use rejection::Branch;
 mod encoding;
@@ -32,10 +33,11 @@ enum Target {
     Call(String),
     Bound(Ty),
 }
-struct Occurrence<'a> {
+#[derive(Clone, Copy)]
+pub(crate) struct Occurrence<'a> {
     owner: &'a Function,
-    name: &'a str,
-    e: &'a Expr<Ty>,
+    pub name: &'a str,
+    pub e: &'a Expr<Ty>,
 }
 
 pub(crate) struct Proofs<'a> {
@@ -44,6 +46,7 @@ pub(crate) struct Proofs<'a> {
     sources: &'a Sources,
     solver: &'a dyn Solver,
     sites: BTreeMap<Target, Vec<Occurrence<'a>>>,
+    pub steps: BTreeMap<Ty, Vec<Occurrence<'a>>>,
 }
 
 impl Proofs<'_> {
@@ -216,9 +219,17 @@ impl<'a> Proofs<'a> {
             Err(reason) => Err(reason),
         };
         let mut sites: BTreeMap<Target, Vec<Occurrence>> = BTreeMap::new();
+        let mut steps: BTreeMap<Ty, Vec<Occurrence>> = BTreeMap::new();
         for (name, owner) in &program.0.functions {
             crate::effects::expressions(owner, |e| {
                 let key = match &e.node {
+                    Node::Transition(..) => {
+                        steps
+                            .entry(e.ty)
+                            .or_default()
+                            .push(Occurrence { owner, name, e });
+                        return;
+                    }
                     Node::Call(n, _) => Target::Call(n.clone()),
                     Node::Wrap(_) | Node::Unary(..) | Node::Binary(..)
                         if matches!(e.ty, Ty::Named(_)) =>
@@ -239,6 +250,7 @@ impl<'a> Proofs<'a> {
             solver,
             ready,
             sites,
+            steps,
         }
     }
 }

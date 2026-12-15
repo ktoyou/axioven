@@ -1,0 +1,13 @@
+module bank.payments
+
+implement Approve(payment: Payment) -> Payment {
+    return transition(payment, Approved);
+}
+
+implement Decline(payment: Payment) -> Payment {
+    return transition(payment, Declined);
+}
+
+implement Settle(payment: Payment) -> Payment {
+    return transition(payment, Settled);
+}

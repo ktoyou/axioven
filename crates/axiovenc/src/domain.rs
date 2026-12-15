@@ -29,6 +29,15 @@ pub struct Domain {
     pub sites: Vec<Span>,
 }
 impl Domain {
+    /// Stable model indices for finite nominal values, scoped to their type.
+    pub fn labels(&self, ty: Ty) -> Option<&BTreeSet<String>> {
+        match self.kind(ty)? {
+            Kind::Lifecycle(graph) => Some(&graph.states),
+            Kind::Enumeration(labels) => Some(labels),
+            _ => None,
+        }
+    }
+
     pub fn register(&mut self, name: &Token, kind: Kind) -> Result<Ty> {
         if self.names.contains_key(&name.text)
             || matches!(

@@ -15,6 +15,7 @@ Use one declaration style per file. Existing spec fn files stay valid. A declara
     effects     = "effects" NL ("none" | "allow Console.Write")
     predicate   = expression
                 | expression "is" ["not"] (positive | negative | zero | non-negative | Concept)
+                | expression "is" ["not"] "in" "state" id
                 | expression "satisfies" Concept "(" [expression {"," expression}] ")"
                 | expression "must not exceed" expression
                 | path ("increases" | "decreases") "by" expression
@@ -25,6 +26,9 @@ Types are core types or named immutable entities. Construct by calling the entit
 A concept is a pure conjunction. Built-in property names positive, negative and zero are reserved for these predicates. The subject is called self. Bare field names refer to self unless shadowed by a concept parameter. Concept references must be acyclic. Expressions use core operators with = for equality. Calls to implementation functions are excluded from this notation.
 Rules are entry conditions. Success and guarantees are checked on normal return. Exactly one named output is visible only in these exit sections. In transition predicates the left side describes the input and the matching fields of the output. For example, sender.balance decreases by amount compares receipt.sender.balance with sender.balance - amount. For remains unchanged project every referenced input through the output. For remains non-negative check both snapshots. Projected expressions support field paths, sums and differences. All other references retain their entry values. A missing effect list grants nothing.
 Contract failure traps. There is no implicit persistence, rollback, recoverable error value, Decimal or infrastructure guarantee. Unknown sections are errors.
+
+### 0.4 draft · State predicates
+The subject of `payment is in state Approved` must have a lifecycle type. Resolve the state within that graph. A missing state or a different subject type fails checking with E2501. The negated form is `payment is not in state Approved`. Either form tests the current snapshot without constructing a new state. It is valid in a concept, rule, invariant, guard, exit clause or example expectation. A bare lifecycle member remains unavailable as an expression.
 
 ## Acceptance and tests
 Run examples/transfer and the legacy bank through the CLI. Require exact debit and credit, conservation and valid daily spending. Reject an unavailable account, an excessive transfer, a wrong credit, malformed indentation, cycles, ill-typed predicates, output references in rules and forbidden output. See the declarative integration tests. Verification remains Unknown.

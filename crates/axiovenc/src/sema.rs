@@ -247,6 +247,22 @@ impl<'a> Checker<'a> {
             }
             Node::List(items) => return self.collection(items, want, span),
             Node::Match(subject, arms) => return self.match_expr(*subject, arms, want, span),
+            Node::InState(subject, label) => {
+                let subject = self.expr(*subject)?;
+                let Some(Kind::Lifecycle(graph)) = self.types.domain.kind(subject.ty) else {
+                    return Err(crate::lifecycle::invalid(
+                        subject.span,
+                        "Expected a lifecycle value",
+                    ));
+                };
+                if !graph.states.contains(&label.text) {
+                    return Err(crate::lifecycle::invalid(
+                        label.span,
+                        format!("Unknown state {}", label.text),
+                    ));
+                }
+                (Node::InState(Box::new(subject), label), Ty::Bool)
+            }
             Node::Transition(..) | Node::Tag(..) | Node::Variant(_) | Node::Wrap(_) => {
                 return Err(error(
                     "E2003",

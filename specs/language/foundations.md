@@ -49,3 +49,5 @@ lifecycle Payment
 ```
 
 State names come from the graph. Every nonterminal needs an outgoing transition. Use `initial(Payment)` and `transition(payment, Approved)`. A forbidden immediate edge from a known initial state fails checking. A forbidden edge selected dynamically traps with R4201. Exhaustiveness covers the whole declared state set.
+
+The [0.4 state predicates](declarative.md) allow specifications to test a snapshot. The [verification rules](../compiler/verification.md) separate safety of each dynamic step from coverage of declared edges.

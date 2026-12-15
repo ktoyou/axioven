@@ -37,3 +37,8 @@ The SMT layer uses generated datatype selectors, bounded enum indices and intege
 
 ## 0.4 ordered rejection paths
 A single symbolic split supplies the normal continuation, selected domain and trap condition of each guard. Guard queries stop at the guard under review. Exit checks use the final continuation. Failure predicates and their construction sites use the union of first matches. Replay shares the interpreter's guard selection and failure checking. The success body is never needed for either rejection proof. See [ADR 0014](../adr/0014.md) and [COMP-VERIFY-003](../../specs/compiler/verification.md).
+
+## 0.4 finite states
+The declarative checker resolves state predicates against the nominal graph of their subject. The encoder and model decoder use the same ordered set of labels. A match evaluates its subject once. Each arm has its own reachability condition and payload environment. A pure rejecting call yields a tagged outcome only after its success or failure checks have passed. A trap cannot select a match arm.
+
+The production inventory includes nested steps and sites inside contracts. The encoder captures the input before testing the edge. A transition returns its target only on paths satisfying the edge relation. Site proofs use the normal execution prefix, including earlier checks. Independently verified exit and failure predicates continue to use their own proof domains. The interpreter and isolated replay share the same transition operation. See [ADR 0015](../adr/0015.md).

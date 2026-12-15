@@ -222,6 +222,8 @@ fn dispatch(args: &[String], json: bool) -> Result<bool, Value> {
                         for r in items {
                             let evidence = if r["kind"] == "unchanged" {
                                 "StaticChecked for immutable inputs".to_owned()
+                            } else if z3 && r["kind"] == "transition" {
+                                format!("edge coverage {}", string(&r["formalVerification"]))
                             } else {
                                 format!(
                                     "RuntimeEnforced on executed paths, proof {}",
@@ -244,6 +246,27 @@ fn dispatch(args: &[String], json: bool) -> Result<bool, Value> {
                                 writeln!(out, "  {}", string(&r["limitations"][0]))
                                     .map_err(issue)?;
                             }
+                            if r["kind"] == "transitionSite" && r["counterexample"].is_null() {
+                                writeln!(
+                                    out,
+                                    "  {}step in {}",
+                                    location(&r["implementation"]),
+                                    string(&r["caller"])
+                                )
+                                .map_err(issue)?;
+                            }
+                            if let Some(w) = r.get("transitionWitness") {
+                                writeln!(
+                                    out,
+                                    "  {}replayed {} -> {} in {} with {}",
+                                    location(&w["call"]),
+                                    string(&w["from"]),
+                                    string(&w["to"]),
+                                    string(&w["caller"]),
+                                    w["callerInputs"]
+                                )
+                                .map_err(issue)?;
+                            }
                             if let Some(reason) = r["reason"].as_str() {
                                 writeln!(out, "  Guard {} — {reason}", r["guardIndex"])
                                     .map_err(issue)?;
@@ -254,8 +277,14 @@ fn dispatch(args: &[String], json: bool) -> Result<bool, Value> {
                             }
                             let witness = &r["counterexample"];
                             if !witness.is_null() {
-                                writeln!(out, "  {}implementation", location(&r["implementation"]))
+                                if r["implementation"] != witness["call"] {
+                                    writeln!(
+                                        out,
+                                        "  {}implementation",
+                                        location(&r["implementation"])
+                                    )
                                     .map_err(issue)?;
+                                }
                                 if let Some(reason) = witness["reason"].as_str() {
                                     writeln!(
                                         out,

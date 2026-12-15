@@ -5,7 +5,45 @@ A general-purpose, specification-first programming language designed for human-g
 
 The owner defines the contract. Humans or agents supply implementations. The compiler checks signatures, types and effects. The interpreter checks predicates on executed calls. An optional solver checks scalar contracts, numeric refinements, immutable records and calls on supported paths.
 
-## Axioven 0.4.0-dev · Verifying rejections
+## Axioven 0.4.0-dev · Verifying payment states
+
+The [payment specification](examples/lifecycle/specs/payment.spec.axv) declares the states, legal moves and the business meaning of readiness for settlement.
+
+```text
+lifecycle Payment
+    initial
+        Submitted
+    transitions
+        Submitted -> Approved
+        Submitted -> Declined
+        Approved -> Settled
+    terminal
+        Settled
+        Declined
+
+concept ReadyForSettlement
+    applies to Payment
+    means
+        self is in state Approved
+```
+
+The Settle operation rejects `when payment is not ReadyForSettlement`. Its success clause requires `updated is in state Settled`. The [implementation](examples/lifecycle/src/payment.axv) takes a single checked step. This keeps the original payment available for comparison.
+
+With a trusted Z3 executable on PATH, run from the repository root
+
+```sh
+cargo build --workspace
+cd examples/lifecycle
+../../target/debug/axioven test
+../../target/debug/axioven verify --solver z3 --strict
+../../target/debug/axioven run
+```
+
+The [eight cases](examples/lifecycle/specs/cases.spec.axv) include duplicate settlement and an attempt to skip approval. Strict verification proves 13 obligations. Three establish safety at the transition expressions. Three more establish that each declared edge has a feasible use. The other seven cover operation outcomes. Each proof considers valid inputs to the operation, including states the sample caller never passes.
+
+Changing the guard to reject only settled payments lets a submitted or declined payment reach settlement. Verification then reproduces R4201 even though every declared edge still has a witness. See [the proof scope](specs/compiler/verification.md) and [the CLI report](docs/reference/cli.md).
+
+## Verifying rejections
 
 The [rejection contract](examples/rejections/specs/transfer.spec.axv) checks the receiver's current balance before subtracting it from the limit. The second guard is safe only when the first is false.
 

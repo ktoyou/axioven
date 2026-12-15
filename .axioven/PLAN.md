@@ -41,3 +41,9 @@ Specify checked integer semantics and translation of straight-line preconditions
 2. Check guard totality and first-match reachability. Replay witnesses against original inputs without running the implementation.
 3. Prove each failure predicate independently on all rejected inputs. Report the responsible rule and any reproducible fault.
 4. Exercise a strict bank example, invalid guard order, failure mutations, solver fallback, regression suites and contribution gates.
+
+## 0.4 Lifecycle transitions
+1. Bind declarative state predicates against the subject's graph. Preserve opaque construction.
+2. Encode finite states, selected match arms and checked transitions. Inventory every production step independently.
+3. Check safety per site and reachability per declared edge. Replay the projected step and report the graph and implementation locations.
+4. Exercise a payment lifecycle, broken dispatch, dead sites, unused edges, solver fallback and all contribution gates.

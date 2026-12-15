@@ -10,10 +10,18 @@ impl Encoding<'_> {
         match self.program.0.domain.base(ty) {
             Ty::Bool => Ok("Bool".into()),
             Ty::Int | Ty::Decimal => Ok("Int".into()),
-            Ty::Named(_)
-                if matches!(self.program.0.domain.kind(ty), Some(Kind::Enumeration(_))) =>
-            {
-                Ok("Int".into())
+            Ty::Named(_) if self.program.0.domain.labels(ty).is_some() => Ok("Int".into()),
+            Ty::Named(id) => {
+                let Some(Kind::Outcome { value, .. }) = self.program.0.domain.kind(ty) else {
+                    return Err("Unsupported symbolic type");
+                };
+                if self.outcomes.insert(id) {
+                    let payload = self.sort(*value)?;
+                    self.text.push_str(&format!(
+                        "(declare-datatype O{id} ((accepted{id} (payload{id} {payload})) (rejected{id} (reason{id} Int))))\n"
+                    ));
+                }
+                Ok(format!("O{id}"))
             }
             Ty::Entity(id) => {
                 if self.records.insert(id) {
@@ -88,6 +96,9 @@ impl Encoding<'_> {
 
     // Flatten primitive leaves in declaration order. Model decoding uses the same order.
     fn leaf(&mut self, ty: Ty) -> Checked<String> {
+        if matches!(self.program.0.domain.kind(ty), Some(Kind::Outcome { .. })) {
+            return Err("Unsupported outcome model leaf");
+        }
         if self.params.len() >= 256 {
             return Err("Model leaf limit");
         }
@@ -126,8 +137,8 @@ impl Encoding<'_> {
             self.construct(ty, &fields)
         } else {
             let p = self.leaf(ty)?;
-            let valid = match self.program.0.domain.kind(ty) {
-                Some(Kind::Enumeration(members)) => {
+            let valid = match self.program.0.domain.labels(ty) {
+                Some(members) => {
                     format!("(and (>= {p} 0) (< {p} {}))", members.len())
                 }
                 _ if ty == Ty::Bool => "true".into(),

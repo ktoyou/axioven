@@ -30,7 +30,7 @@ Exit 0 means the command succeeded. Exit 1 covers diagnostics, verified violatio
 | E2201 | Invalid case, fixture or expected rejection |
 | E2301–E2303 | Invalid or ambiguous module reference, private symbol, import cycle |
 | E2401–E2403 | Invalid type application or inference, invalid arm, incomplete match |
-| E2501 | Invalid lifecycle graph or static transition |
+| E2501 | Invalid lifecycle graph, state predicate or static transition |
 | E3001–E3002 | Forbidden effect, unknown or duplicate permission |
 | R4000–R4004 | Entry point, overflow, zero divisor, depth, I/O or worker startup |
 | R4006–R4007 | Inexact Decimal operation, inactive outcome payload |
@@ -68,3 +68,16 @@ Z3 gets 2 seconds per check and a 5 second process deadline. A model may require
 With Z3 selected, a reject row contains guardIndex (one based), reason, reasonLocation and assumptions. Earlier guards must be normally false. Proven requires both total evaluation when reached and a replayed first match. The selectionWitness contains inputs, the guard location, its ordinal and selected reason. It establishes reachability separately from the solver's universal safety check. A hidden or impossible guard is Unknown and fails strict mode. A trapping guard has a counterexample with a trap diagnostic and no selected reason.
 
 A failure row covers all inputs that select a first match. Each ordinary failure predicate is checked in isolation on the original arguments. Its counterexample identifies the first guard and reason. R4104 indicates a false predicate. Arithmetic or value traps keep their own codes. Structural unchanged rows remain StaticChecked and do not increment the solver proof count. The proof does not cover external storage or infer whether the owner chose the right business priority.
+
+## Lifecycle verification
+
+Plain verify lists the graph edges with static and runtime evidence. Selecting Z3 adds a safety row for every production transition expression. Strict mode then requires both kinds of proof.
+
+| Row | Meaning of Proven | Evidence |
+| --- | --- | --- |
+| `Payment.edge.Approved.Settled` · transition | At least one feasible production step uses this exact directed edge | `transitionWitness` includes the caller, callerInputs, call location, projected source and replayed successor |
+| `Payment.site.1` · transitionSite | The step is feasible and every normally evaluated operand reaching it permits the target | On violation, `counterexample` includes the forbidden source, target, caller inputs and R4201 at the expression |
+
+Identifiers include the qualified lifecycle name. Site ordinals follow the compiler's typed expression traversal in function name order. Use the reported locations to navigate the current build. An unused edge or an unreachable site remains Unknown. The verifier limits each lifecycle to 256 production sites. Test fixtures never establish edge coverage.
+
+The solver checks the projected state against the proposed caller inputs and path. The interpreter replays the projected step in isolation. Reachability is local to the function, assuming valid typed arguments. An edge witness does not imply the application will reach a terminal state. A malformed model, a missing solver or an unsupported path leaves the affected obligation Unknown.

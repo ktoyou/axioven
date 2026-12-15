@@ -14,3 +14,4 @@
 - [COMP-VERIFY-001](../specs/compiler/verification.md) → solver and CLI verification tests
 - [COMP-VERIFY-002](../specs/compiler/verification.md) → symbolic callers, refinements and entity verification
 - [COMP-VERIFY-003](../specs/compiler/verification.md) → ordered guards, rejection witnesses and failure proofs
+- [COMP-VERIFY-004](../specs/compiler/verification.md) → lifecycle site safety, edge witnesses and state predicates

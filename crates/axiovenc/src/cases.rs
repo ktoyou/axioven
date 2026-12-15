@@ -50,7 +50,7 @@ fn fixture(e: &Expr, decls: &BTreeMap<String, Decl>, types: &Types) -> Result<()
                 fixture(a, decls, types)?
             }
         }
-        Node::Unary(_, x) | Node::Field(x, _) => fixture(x, decls, types)?,
+        Node::InState(x, _) | Node::Unary(_, x) | Node::Field(x, _) => fixture(x, decls, types)?,
         Node::Binary(_, a, b) => {
             fixture(a, decls, types)?;
             fixture(b, decls, types)?
@@ -116,7 +116,9 @@ fn project(e: &mut Expr, alias: &str, fields: &BTreeMap<String, Ty>, params: &[(
             };
             e.node = Node::Field(Box::new(base), n.clone())
         }
-        Node::Unary(_, a) | Node::Field(a, _) => project(a, alias, fields, params),
+        Node::InState(a, _) | Node::Unary(_, a) | Node::Field(a, _) => {
+            project(a, alias, fields, params)
+        }
         Node::Binary(_, a, b) => {
             project(a, alias, fields, params);
             project(b, alias, fields, params)

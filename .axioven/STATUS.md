@@ -1,6 +1,28 @@
-# Axioven 0.4.0-dev · Ordered rejection and failure
+# Axioven 0.4.0-dev · Lifecycle transitions
 
 ## Local evidence
+Formatting, workspace Clippy with warnings denied, tests and build passed. The ordinary suite ran 53 tests. All 78 passed with Z3 5.5.0, including 25 solver tests. All seven projects passed check and produced the expected output. All 27 declared cases passed. Without solver selection each strict report stayed Unknown with exit 1. No remote CI result is claimed for 0.4.
+
+| Project | Cases executed | Strict with Z3 | Proven | Violated | Missing including violations | Covered edges | Safe sites |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| bank | 0 | Proven | 4 | 0 | 0 | — | — |
+| transfer | 0 | Unknown | 0 | 0 | 27 | — | — |
+| payments | 9 | Violated | 9 | 14 | 16 | — | — |
+| foundations | 2 | Violated | 7 | 5 | 8 | 2/3 | 2/2 |
+| verified | 2 | Proven | 19 | 0 | 0 | — | — |
+| rejections | 6 | Proven | 15 | 0 | 0 | — | — |
+| lifecycle | 8 | Proven | 13 | 0 | 0 | 3/3 | 3/3 |
+
+The [payment example](../examples/lifecycle/specs/payment.spec.axv) proves three transition sites, three edge witnesses, three successful exits, three rejection guards and one failure predicate. Three unchanged inputs have structural evidence. A weakened settlement guard reproduced R4201 in verification and execution. Returning Declined from Approve kept all three sites safe but reproduced R4102 for the wrong result. An extra unused edge failed only strict verification. Tests also cover typed state predicates, terminal states, shared targets, cycles, nested steps, match payloads, wrong solver projections and sites hidden behind failed checks.
+
+## Limits and next step
+[COMP-VERIFY-004](../specs/compiler/verification.md) and [ADR 0015](../docs/adr/0015.md) describe the proposed semantics. Edge coverage is local to each function. The interpreter replays the projected transition. No proof of eventual settlement, persistent state or concurrency follows. In foundations the error path returns an error without taking Submitted -> Declined. That edge remains Unknown. The prior Decimal credit overflow still violates exit obligations in payments and foundations. Both examples are unchanged.
+
+Next, specify loop invariants and termination for immutable collection iteration. General recursion and mutable shared state remain open.
+
+## Historical ordered rejection and failure
+
+### Local evidence
 Formatting, workspace Clippy with warnings denied, tests and build passed. The ordinary suite ran 50 tests. The full local run with Z3 5.5.0 passed 67 tests, including 17 solver tests. All six projects passed check and produced the expected output. All 19 declared cases passed. Without solver selection every strict report stayed Unknown with exit 1. No remote CI result is claimed for 0.4.
 
 | Project | Cases executed | Strict with Z3 | Proven | Violated | Missing including violations | Selectable guards |
