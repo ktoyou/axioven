@@ -12,6 +12,8 @@ jobs:
       - run: cargo test --workspace
       - run: cargo build --workspace
       - run: node --test tools/editor.test.mjs
+      - name: Check formatting of all Axioven examples
+        run: for marker in examples/*/axioven.toml; do (cd "$(dirname "$marker")" && ../../target/debug/axioven fmt --check) || exit 1; done
       - run: rustup target add wasm32-wasip1
       - name: Compare standalone WASI commands with the interpreter
         run: cargo test --workspace wasm_ -- --ignored

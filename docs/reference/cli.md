@@ -7,6 +7,8 @@ Run from the directory containing axioven.toml. The file is a marker. Its values
 | axioven new NAME | Create a fresh directory, marker, specs and runnable main. Use ASCII letters, digits, hyphens and underscores |
 | axioven check | Analyze a library or executable without running it |
 | axioven lsp | Serve local editor projects over stdio with UTF-16 diagnostic ranges |
+| axioven fmt --check | Check a valid project, list formatting changes and exit 1 for drift without writing |
+| axioven fmt | Prepare the whole project, then replace changed files individually |
 | axioven run | Check then invoke a Unit main, supplying a ConsoleWriter only when explicitly granted |
 | axioven run --engine ir | Check the whole project, lower the entry graph and execute scalar instructions |
 | axioven build | Check and compile the entry graph into a host command |
@@ -22,6 +24,12 @@ Exit 0 means the command succeeded. Exit 1 covers diagnostics, verified violatio
 ## Editor diagnostics
 
 Configure an LSP client to launch `axioven lsp` for .axv files under a workspace containing one or more projects. The server uses the nearest marker within a workspace folder. It checks all project files on each change and publishes the first error. Closing a document restores its disk version. Open documents may include new files. Save and watched-file notifications refresh disk state. The [editor protocol](../../specs/tooling/editor.md) describes limits, transport and coordinate conversion. No verification or application runs occur during editing.
+
+## Formatting
+
+The CLI and editor share the [formatter](../../specs/tooling/format.md). Use `axioven fmt --check --format json` for a status of Clean or WouldFormat and an ordered files list. Omit --check to apply changes. Formatted means at least one file changed. An invalid project produces the original diagnostic. Formatting requires valid code. It preserves raw string literals, line comments, significant indentation and the source token sequence. Replacements retain file permissions. Each rename is atomic. An I/O failure during publication could leave earlier files formatted.
+
+The language server handles textDocument/formatting for open documents. It returns a whole-document edit or an empty array when the current snapshot already matches. The client decides whether to apply an edit.
 
 ## Building a command
 
@@ -75,6 +83,7 @@ Arguments use signed 64-bit slots. A Bool must be 0 or 1. The returned record co
 | E6001 | Unsupported executable entry, type, expression, call or frame size |
 | E6002 | Toolchain, linking or artifact publication failure |
 | E6003 | Unknown, inaccessible or incompatible C export |
+| E6101 | Formatting failed to preserve source tokens, stable layout or static validity |
 
 ## Evidence
 The check result StaticChecked covers binding, types and effects. RuntimeEnforced describes an installed guard. Tested records a passing example. Formal status defaults to Unknown. With Z3, Proven applies to the reported scope. Violated records a reproduced failure of the obligation, including arithmetic traps. Categories can coexist and have no numerical order. Predicate IDs use a symbol and one-based source ordinal. Reordering predicates changes these IDs.

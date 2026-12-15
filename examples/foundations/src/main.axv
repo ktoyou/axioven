@@ -34,7 +34,10 @@ fn describe(entry: Entry<Money>) -> String {
 
 fn main() -> Unit effects [Console.Write] {
     let requests = [Entry(1, Money(20.00)), Entry(2, Money(120.00))];
-    print(match first(requests) { Some(entry) => entry.id, None => 0 });
+    print(match first(requests) {
+        Some(entry) => entry.id,
+        None => 0
+    });
     for entry in requests {
         print(describe(entry));
     }

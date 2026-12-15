@@ -108,6 +108,35 @@ struct Server {
 }
 
 impl Server {
+    fn formatting(&self, id: &Value, params: &Value) -> Value {
+        let Some(path) = params["textDocument"]["uri"].as_str().and_then(text::path) else {
+            return error(id, -32602, "Expected a local document");
+        };
+        let Some((root, w, doc)) = self
+            .projects
+            .iter()
+            .find_map(|(r, w)| w.open.get(&path).map(|d| (r, w, d)))
+        else {
+            return error(id, -32602, "Document is not open");
+        };
+        let Ok(sources) = project::snapshot(root, &w.open) else {
+            return error(id, -32803, "Cannot load project");
+        };
+        let Ok(candidate) = axiovenc::format_project(&sources) else {
+            return error(id, -32803, "Fix project errors before formatting");
+        };
+        let Some((_, new)) = candidate.documents().find(|(p, _)| root.join(p) == path) else {
+            return error(id, -32602, "Unknown document");
+        };
+        if new == doc.text {
+            return reply(id, json!([]));
+        }
+        let end = text::position(&doc.text, doc.text.len());
+        reply(
+            id,
+            json!([{"range":{"start":{"line":0,"character":0},"end":end},"newText":new}]),
+        )
+    }
     fn sync(&mut self, method: &str, params: &Value) -> Option<Vec<Value>> {
         let doc = &params["textDocument"];
         let uri = doc["uri"].as_str()?;
@@ -201,7 +230,7 @@ impl Server {
             return vec![reply(
                 id,
                 json!({"capabilities":{"positionEncoding":"utf-16",
-                "textDocumentSync":{"openClose":true,"change":2,"save":true}},
+                "documentFormattingProvider":true,"textDocumentSync":{"openClose":true,"change":2,"save":true}},
                 "serverInfo":{"name":"axioven","version":env!("CARGO_PKG_VERSION")}}),
             )];
         }
@@ -213,6 +242,7 @@ impl Server {
             };
         }
         match method {
+            "textDocument/formatting" if request => vec![self.formatting(id, params)],
             "shutdown" if request => {
                 self.shutdown = true;
                 vec![reply(id, Value::Null)]

@@ -1,4 +1,10 @@
-# Axioven 0.7.0-dev · Editor diagnostics
+# Axioven 0.7.0-dev · Formatting
+
+The [editor service](https://github.com/ktoyou/axioven/actions/runs/49642528377) passed Core CI. Formatting now uses the same checked transformation in the CLI and editor. The first read-only check left all 47 files unchanged. Reviewing the candidate diff exposed spacing inside non-negative. A regression test now covers that phrase and nested match indentation. After correction only two implementation files in foundations needed formatting. All nine projects now pass fmt --check.
+
+On isolated copies, formatted code matched original stdout, case reports and strict Z3 verdicts for each requirement across all nine projects. Local formatting, Clippy, build, 107 ordinary Rust tests and seven Node protocol tests passed. A read-only second file blocked the entire write preflight. Existing project errors block all edits. File replacement is atomic per file. Next, resolve local package manifests and preserve module boundaries.
+
+## Historical Editor diagnostics
 
 The [0.6 C boundary](https://github.com/ktoyou/axioven/actions/runs/49638025487) passed Core CI. The CLI and stdio language server now check the same sorted project snapshot. Six Node protocol tests passed against the built binary, including diagnostic parity with CLI checks for bank, transfer and protected. Unsaved multi-file edits, close recovery, stale versions, UTF-16 ranges, malformed JSON and shutdown were exercised. Three Rust tests cover byte framing, local URIs and Unicode positions.
 

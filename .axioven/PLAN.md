@@ -87,3 +87,6 @@ Specify checked integer semantics and translation of straight-line preconditions
 3. Specify formatting for both declaration styles. Retain comments, string contents and significant indentation. Require idempotence, unchanged parsed behavior and a read-only check mode before enabling file writes.
 4. Evaluate package manifests, documentation extraction, VS Code integration and source-level debugging after validating those boundaries.
 5. Deliver local package resolution, checked documentation, a VS Code client and source-level debugging with independent tests. Run regression checks and review CI for each stage.
+
+### Formatter acceptance
+Run the read-only path on the nine examples. Compare candidate text and execution in memory, then enable staged writes and the document formatting request. Check the original examples in isolated copies.

@@ -1,6 +1,9 @@
 module bank.queue
 
-pub struct Entry<T> { id: Int, item: T }
+pub struct Entry<T> {
+    id: Int,
+    item: T
+}
 
 pub fn first<T>(items: List<T>) -> Option<T> {
     return get(items, 0);

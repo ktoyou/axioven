@@ -9,6 +9,8 @@ The owner defines the contract. Humans or agents supply implementations. The com
 
 Use `axioven lsp` as a stdio language server for .axv and .spec.axv files. It checks unsaved documents together with the rest of the project. Errors point to the original source and related declarations. See [editor setup](docs/reference/cli.md#editor-diagnostics).
 
+Run `axioven fmt --check` to preview changed paths and `axioven fmt` to format a valid project. Editor formatting uses the same [source-preserving rules](specs/tooling/format.md).
+
 ## Standalone commands
 
 The [scalar instruction set](specs/compiler/executable-ir.md) makes evaluation order, runtime guards and early exits explicit. Compare the original bank withdrawal through the default interpreter and the lowered instructions.

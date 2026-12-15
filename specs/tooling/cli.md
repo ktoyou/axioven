@@ -32,3 +32,5 @@ The c-lib target requires --export NAME and --output DIR. Publish the shared lib
 
 ## 0.7 proposed extension
 The lsp command hosts the [editor protocol](editor.md) on standard input and output. It does not interpret application code. The originating project remains the owner of all file paths and diagnostics.
+
+Use fmt with optional --check and --format json. Check mode reports drift and performs no writes. Default mode publishes checked replacements. See [formatting](format.md).

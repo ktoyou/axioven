@@ -1081,3 +1081,48 @@ fn z3_batch_invariants_and_false_results() {
         }
     }
 }
+
+#[test]
+fn format_check_preflight_and_write() {
+    let p = Project::new("fmt");
+    p.bank();
+    let main = "fn main()->Unit effects[Console.Write]{print(withdraw(100,20));}";
+    let spec = SPEC.replace("balance: Int", "balance:Int");
+    p.write("src/main.axv", main);
+    p.write("specs/account.spec.axv", &spec);
+    let read = |path: &str| fs::read_to_string(p.0.join("bank").join(path)).unwrap();
+    let args = ["fmt", "--check", "--format", "json"];
+    let result = p.json(&args, false);
+    assert_eq!(result["status"], "WouldFormat");
+    assert_eq!(
+        result["files"],
+        serde_json::json!(["specs/account.spec.axv", "src/main.axv"])
+    );
+    assert_eq!(read("src/main.axv"), main);
+    p.write("src/main.axv", "@");
+    assert_eq!(p.json(&["fmt", "--format", "json"], false)["code"], "E1001");
+    assert_eq!(read("specs/account.spec.axv"), spec);
+    p.write("src/main.axv", main);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let path = p.0.join("bank/src/main.axv");
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o400)).unwrap();
+        p.command(&["fmt"], false);
+        assert_eq!(read("specs/account.spec.axv"), spec);
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o640)).unwrap();
+        assert_eq!(
+            p.json(&["fmt", "--format", "json"], true)["status"],
+            "Formatted"
+        );
+        assert_eq!(
+            fs::metadata(path).unwrap().permissions().mode() & 0o777,
+            0o640
+        );
+    }
+    p.command(&["fmt"], true);
+    assert_eq!(p.json(&args, true)["status"], "Clean");
+    assert_eq!(read("specs/account.spec.axv"), SPEC);
+    assert_eq!(p.command(&["run"], true).stdout, b"80\n");
+    p.command(&["fmt", "--check", "--check"], false);
+}

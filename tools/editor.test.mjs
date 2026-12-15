@@ -239,3 +239,41 @@ test("malformed frame body recovers and early exit fails", (t) => {
   assert.equal(responses[1].id, "abc");
   assert.equal(responses[2].method, "window/logMessage");
 });
+
+test("document formatting returns only a checked edit and keeps disk untouched", (t) => {
+  const root = fixture(t, "bank"),
+    uri = file(root, "src/main.axv");
+  const original = readFileSync(join(root, "src/main.axv"), "utf8");
+  const text = 'fn main()->Unit effects[Console.Write]{print("🙂");}';
+  const fmt = (id) =>
+    msg(
+      "textDocument/formatting",
+      { textDocument: { uri }, options: { tabSize: 4, insertSpaces: true } },
+      id,
+    );
+  const expected =
+    'fn main() -> Unit effects [Console.Write] {\n    print("🙂");\n}\n';
+  const answers = session(root, [
+    open(uri, text),
+    fmt(12),
+    change(uri, 2, { text: expected }),
+    fmt(13),
+    change(uri, 3, { text: "@" }),
+    fmt(14),
+    close(uri),
+    fmt(15),
+  ]).filter((r) => r.id);
+  assert.deepEqual(answers[0].result, [
+    {
+      range: {
+        start: { line: 0, character: 0 },
+        end: { line: 0, character: text.length },
+      },
+      newText: expected,
+    },
+  ]);
+  assert.deepEqual(answers[1].result, []);
+  assert.equal(answers[2].error.code, -32803);
+  assert.equal(answers[3].error.code, -32602);
+  assert.equal(readFileSync(join(root, "src/main.axv"), "utf8"), original);
+});

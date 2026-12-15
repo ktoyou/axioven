@@ -27,3 +27,5 @@
 - [RUNTIME-FFI-004](../specs/runtime/ffi.md) and [RUNTIME-CONC-005](../specs/runtime/concurrency.md) → foreign scalar exports, [C ABI](../docs/adr/0023.md), visibility and concurrent invocation isolation
 
 - [TOOL-EDITOR-002](../specs/tooling/editor.md) → versioned project overlays, UTF-16 mapping, protocol lifecycle, CLI parity and recovery
+
+- [TOOL-FMT-003](../specs/tooling/format.md) → lexical preservation, checked candidate project, idempotence, staged writes and LSP formatting

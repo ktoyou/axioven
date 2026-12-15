@@ -8,6 +8,8 @@ mod source;
 pub use source::{Diagnostic, Sources};
 use source::{Result, Span, error};
 mod executable;
+mod format;
+pub use format::format_project;
 mod ir;
 pub use executable::{CExport, Executable};
 mod operator;

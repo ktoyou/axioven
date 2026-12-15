@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 mod build;
 mod editor;
+mod format;
 mod project;
 mod rpc;
 use axiovenc::{Sources, check};
@@ -13,7 +14,7 @@ use std::{
     process::ExitCode,
 };
 
-const USAGE: &str = "axioven --version | lsp | new NAME | check [--format json] | build [--target native|wasm] [--output FILE] [--format json] | build --target c-lib --export NAME --output DIR [--format json] | run [--engine ir] | test [--format json] | verify [--solver z3] [--strict] [--format json]";
+const USAGE: &str = "axioven --version | lsp | fmt [--check] [--format json] | new NAME | check [--format json] | build [--target native|wasm] [--output FILE] [--format json] | build --target c-lib --export NAME --output DIR [--format json] | run [--engine ir] | test [--format json] | verify [--solver z3] [--strict] [--format json]";
 fn issue(message: impl ToString) -> Value {
     json!({"schemaVersion":1,"code":"E0001","phase":"project","severity":"error","message":message.to_string(),"location":null,"related":[],"details":{}})
 }
@@ -87,6 +88,7 @@ fn dispatch(args: &[String], json: bool) -> Result<bool, Value> {
     };
     match (cmd.as_str(), rest) {
         ("lsp", []) => return editor::serve().map_err(issue),
+        ("fmt", _) => return format::command(rest, &mut out),
         ("--version", []) => {
             writeln!(out, "axioven {}", env!("CARGO_PKG_VERSION")).map_err(issue)?
         }
