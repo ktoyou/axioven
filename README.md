@@ -22,6 +22,19 @@ The [banking policy](examples/verified/specs/architecture.spec.axv) groups five 
 
 Run the [verified transfer](#verifying-a-bank-transfer) and inspect `axioven check --format json`. The architecture object includes module assignments, direct edges, permissions and binding locations. The compiler checks every reachable module against the original layer's permissions. A forbidden dependency reports the full path and the rule that disallows it. See [architecture rules](specs/language/architecture.md). Projects can omit this policy.
 
+## Protecting a request field
+
+The [request specification](examples/protected/specs/request.spec.axv) marks the key as opaque. The [application](examples/protected/src/main.axv) passes the whole request through a generic helper and prints its public ID.
+
+```text
+pub entity Request
+    fields
+        id: Int
+        key: Secret<String>
+```
+
+In the example, `protect("fixture-only")` seals a dummy value. Printing the request or comparing its key fails static checking with E3101. Printing `request.id` yields 42. A [protected value](specs/language/secrets.md) has no unwrap operation. Protection begins after argument evaluation and provides no storage encryption. Keep real credentials out of source files. The solver currently leaves obligations requiring a protected input Unknown.
+
 ## Verifying batches
 
 The [batch contract](examples/batch/specs/batch.spec.axv) defines which amounts are payable and requires the exact length of the initial run of payable amounts. Money and Payable are defined in this project.

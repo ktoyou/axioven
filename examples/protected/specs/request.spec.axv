@@ -1,0 +1,14 @@
+module bank.request
+
+pub entity Request
+    fields
+        id: Int
+        key: Secret<String>
+
+pub spec RequestId
+    input
+        request: Request
+    output
+        id: Int
+    guarantees
+        id = request.id

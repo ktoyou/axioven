@@ -1,0 +1,10 @@
+module bank.tests
+import bank.request.RequestId
+
+examples RequestId
+    case PublicId
+        given
+            request.id = 42
+            request.key = protect("fixture-only")
+        expect
+            id = 42

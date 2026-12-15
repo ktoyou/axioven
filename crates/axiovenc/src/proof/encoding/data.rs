@@ -131,6 +131,9 @@ impl Encoding<'_> {
     }
 
     fn input(&mut self, ty: Ty) -> Checked<String> {
+        if self.program.0.protected.contains(&ty) {
+            return Err("Protected values are outside the solver model");
+        }
         if matches!(ty, Ty::Applied(_)) {
             return self.list_input(ty);
         }

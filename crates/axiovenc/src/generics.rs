@@ -20,6 +20,12 @@ pub fn bad(s: Span, msg: impl Into<String>) -> Box<crate::Diagnostic> {
     error("E2401", "types", s, msg)
 }
 impl GenericTypes {
+    pub fn applications(&self, mut visit: impl FnMut(Ty, &str, &[Ty])) {
+        for (id, (name, args, _)) in self.pool.borrow().entries.iter().enumerate() {
+            visit(Ty::Applied(id), name, args);
+        }
+    }
+
     pub fn list_elements(&self) -> BTreeMap<Ty, Ty> {
         self.pool
             .borrow()
@@ -133,7 +139,15 @@ pub fn validate_params(d: &Decl) -> Result<()> {
         if !names.insert(&p.text)
             || matches!(
                 p.text.as_str(),
-                "Int" | "String" | "Decimal" | "Bool" | "Unit" | "List" | "Option" | "Result"
+                "Int"
+                    | "String"
+                    | "Decimal"
+                    | "Bool"
+                    | "Unit"
+                    | "List"
+                    | "Option"
+                    | "Result"
+                    | "Secret"
             )
         {
             return Err(bad(p.span, "Duplicate or reserved type parameter"));
@@ -181,6 +195,7 @@ impl Types {
     }
     pub fn register_sums(&mut self, sums: &[Decl]) -> Result<()> {
         self.generic.arity.insert("List".into(), 1);
+        self.generic.arity.insert("Secret".into(), 1);
         for d in sums {
             validate_params(d)?;
             let n = &d.name.text;

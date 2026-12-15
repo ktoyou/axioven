@@ -8,8 +8,18 @@ use crate::{
     domain::{Bound, Case, Kind},
 };
 use std::{collections::BTreeMap, io::Write, sync::Arc, thread};
+#[derive(Clone, PartialEq, Eq)]
+struct Protected(Arc<Value>);
+
+impl std::fmt::Debug for Protected {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("<protected>")
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Value {
+    Secret(Protected),
     Int(i64),
     Decimal(Decimal),
     Variant(String),
@@ -24,6 +34,7 @@ enum Value {
 impl std::fmt::Display for Value {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::Secret(_) => f.write_str("<protected>"),
             Self::Decimal(n) => write!(f, "{n}"),
             Self::Tag(name, Some(payload)) => write!(f, "{name}({payload})"),
             Self::Tag(name, None) => f.write_str(name),
@@ -157,6 +168,10 @@ impl Machine<'_> {
     }
     fn call(&mut self, n: &str, args: Vec<Value>, site: Span, d: usize) -> Result<Value> {
         guard(d, site)?;
+        if n == "protect" {
+            let [value]: [Value; 1] = args.try_into().map_err(|_| invalid(site))?;
+            return Ok(Value::Secret(Protected(Arc::new(value))));
+        }
         if n == "len" || n == "get" {
             return match args.as_slice() {
                 [Value::List(items)] => Ok(Value::Int(items.len() as i64)),
@@ -664,6 +679,15 @@ impl Program {
             "cases": results
         })
     }
+}
+
+#[test]
+fn protected_payloads_never_render_or_enter_replay_models() {
+    let payload = Value::Secret(Protected(Arc::new(Value::Str("private fixture".into()))));
+    let nested = Value::List(Arc::new(vec![payload]));
+    assert_eq!(nested.to_string(), "[<protected>]");
+    assert!(!format!("{nested:?}").contains("private fixture"));
+    assert!(nested.model_json().is_none());
 }
 
 impl Value {

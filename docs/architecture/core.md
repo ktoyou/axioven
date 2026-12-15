@@ -53,3 +53,7 @@ The declarative prefix count uses its own position even when the implementation 
 ## Project architecture
 
 After import validation, keep the physical location of each implementation while it is still distinct from the qualified contract. Resolve the optional layer policy and its composition bindings before merging declarations. The root has no incoming imports, so its additional provider edges preserve the acyclic module graph. A breadth-first search from each module tracks the original permissions and a predecessor per discovered module. The first disallowed target for a given source has a shortest path. Sorted module names break ties. Static evidence is attached to the checked program and rendered independently of solver selection. See [ADR 0018](../adr/0018.md).
+
+## Opaque values
+
+The compiler marks all Secret instantiations and propagates the mark through enclosing types, including record layouts, sum payload templates and generated outcomes. The second pass starts at equality and print expressions. For an abstract parameter it records an observation constraint and follows substitutions back to the callers. Each parameter is visited once, so recursive calls cannot grow the search indefinitely. The interpreter retains the protected value, redacts its display and refuses model serialization. The verifier excludes protected inputs. See [ADR 0019](../adr/0019.md).

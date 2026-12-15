@@ -390,6 +390,22 @@ impl<'a> Checker<'a> {
                     "Some" | "None" => return self.tag("Option", &n, args, want, span),
                     "Ok" | "Err" => return self.tag("Result", &n, args, want, span),
                     "len" | "get" => return self.list_call(n, args, span),
+                    "protect" => {
+                        let [arg]: [Expr; 1] = args.try_into().map_err(|_| {
+                            error("E2006", "types", span, "protect expects one value")
+                        })?;
+                        let expected = want
+                            .and_then(|t| self.types.generic.shape(t))
+                            .filter(|(name, _)| name == "Secret")
+                            .and_then(|(_, args)| args.first().copied());
+                        let value = self.contextual(arg, expected)?;
+                        let ty = self.types.generic.apply("Secret", vec![value.ty], span)?;
+                        return Ok(Expr {
+                            span,
+                            ty,
+                            node: Node::Call(n, vec![value]),
+                        });
+                    }
                     _ => (),
                 }
                 if let Some((family, label)) = n.rsplit_once("::")

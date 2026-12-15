@@ -144,7 +144,15 @@ impl Header {
             if name.is_empty()
                 || matches!(
                     name,
-                    "Int" | "String" | "Decimal" | "Bool" | "Unit" | "Option" | "Result" | "List"
+                    "Int"
+                        | "String"
+                        | "Decimal"
+                        | "Bool"
+                        | "Unit"
+                        | "Option"
+                        | "Result"
+                        | "List"
+                        | "Secret"
                 )
                 || params.iter().any(|p| p.text == name)
             {
@@ -252,6 +260,8 @@ fn intrinsic(n: &str) -> bool {
     matches!(
         n,
         "print"
+            | "protect"
+            | "Secret"
             | "len"
             | "get"
             | "Some"

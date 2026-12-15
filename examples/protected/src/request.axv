@@ -1,0 +1,5 @@
+module bank.request
+
+implement RequestId(request: Request) -> Int {
+    return request.id;
+}

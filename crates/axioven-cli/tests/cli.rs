@@ -462,6 +462,47 @@ fn verified_project(name: &str) -> (Project, PathBuf) {
 }
 
 #[test]
+fn protected_values_are_checked_before_execution_and_omitted_from_evidence() {
+    let p = Project::new("protected");
+    let source = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/protected");
+    for path in [
+        "specs/request.spec.axv",
+        "specs/cases.spec.axv",
+        "src/request.axv",
+        "src/main.axv",
+    ] {
+        p.write(path, fs::read(source.join(path)).unwrap());
+    }
+    let checked = p.json(&["check", "--format", "json"], true);
+    let report = p.json(&["verify", "--strict", "--format", "json"], false);
+    assert_eq!(report["protectedValues"], checked["protectedValues"]);
+    assert_eq!(report["protectedValues"]["status"], "StaticChecked");
+    assert_eq!(report["formalVerification"], "Unknown");
+    assert_eq!(report["missingProofs"], 1);
+    let cases = p.json(&["test", "--format", "json"], true);
+    assert_eq!(cases["total"], 1);
+    assert_eq!(p.command(&["run"], true).stdout, b"42\n");
+    let path = "src/main.axv";
+    let main = fs::read_to_string(source.join(path)).unwrap();
+    p.write(
+        path,
+        main.replace("RequestId(forward(request))", "forward(request)"),
+    );
+    let e = p.json(&["check", "--format", "json"], false);
+    assert_eq!(e["code"], "E3101");
+    let failed = p.command(&["run"], false);
+    assert!(failed.stdout.is_empty());
+    assert!(
+        !String::from_utf8(failed.stderr)
+            .unwrap()
+            .contains("fixture-only")
+    );
+    for result in [checked, report, cases, e] {
+        assert!(!result.to_string().contains("fixture-only"));
+    }
+}
+
+#[test]
 fn architecture_evidence_and_diagnostics_across_commands() {
     let (p, source) = verified_project("architecture");
     let check = p.json(&["check", "--format", "json"], true);

@@ -206,6 +206,17 @@ impl Report<'_> {
     }
 }
 impl Program {
+    /// Static evidence for the protected-value boundary in this project.
+    pub fn protected_values(&self) -> Option<Value> {
+        (!self.0.protected.is_empty()).then(|| {
+            json!({
+                "status": "StaticChecked",
+                "observations": ["print", "equality"],
+                "scope": "Typed values after protect, including aggregates and generic calls"
+            })
+        })
+    }
+
     /// Report mechanisms without executing main or examples. Use the original source collection.
     pub fn verification(&self, sources: &Sources) -> Value {
         self.report(sources, None)
@@ -339,17 +350,22 @@ impl Program {
             proven,
             violated,
         } = report.counts;
+        let mut checks = vec!["binding", "types", "effects"];
         let mut result = json!({
             "schemaVersion": 1,"staticChecks": "StaticChecked",
-            "checks": ["binding", "types", "effects"],
             "formalVerification": "Unknown","solverAvailable": false,
             "missingProofs":missing,"requirements":report.requirements,
             "examplesDeclared":self.0.cases.len()
         });
         if let Some(policy) = self.architecture(sources) {
             result["architecture"] = policy;
-            result["checks"] = json!(["binding", "types", "effects", "architecture"]);
+            checks.push("architecture");
         }
+        if let Some(evidence) = self.protected_values() {
+            result["protectedValues"] = evidence;
+            checks.push("protectedValues");
+        }
+        result["checks"] = json!(checks);
         if let Some(proofs) = report.proofs {
             result["solver"] = json!("z3");
             result["solverAvailable"] = json!(proofs.ready.is_ok());

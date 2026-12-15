@@ -48,6 +48,8 @@ impl Domain {
                     | "Bool"
                     | "Unit"
                     | "print"
+                    | "Secret"
+                    | "protect"
                     | "Option"
                     | "Result"
                     | "List"

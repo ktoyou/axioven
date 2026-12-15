@@ -59,3 +59,9 @@ Specify checked integer semantics and translation of straight-line preconditions
 2. Check imports, composition bindings and permissions in both specification and implementation modules. Report deterministic dependency paths.
 3. Expose static evidence through check and verify. Apply the policy to the verified banking project and confirm that all 19 obligations remain independent.
 4. Exercise invalid graphs, effects, providers, project discovery and unchanged projects. Run workspace gates, both solvers and remote CI.
+
+## 0.5 Protected values
+1. Define the boundary for opaque values and the observable parts of containing data.
+2. Type the constructor, preserve the payload in the interpreter and redact display and model output.
+3. Reject direct observations and propagate generic restrictions over the typed call graph.
+4. Check nested data, recursive and cross-module calls, fixtures, offline evidence, solver fallback and all contribution gates.

@@ -232,6 +232,9 @@ impl<'a> Encoding<'a> {
         env: &Env,
         live: &str,
     ) -> Checked<Term> {
+        if n == "protect" {
+            return Err("Protected values are outside the solver model");
+        }
         let mut path = live.to_owned();
         let mut values = vec![];
         for arg in args {

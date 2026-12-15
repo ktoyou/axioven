@@ -14,6 +14,7 @@ jobs:
       - run: cd examples/bank && test "$(../../target/debug/axioven run)" = 80
       - run: cd examples/payments && ../../target/debug/axioven test
       - run: cd examples/foundations && ../../target/debug/axioven test
+      - run: cd examples/protected && ../../target/debug/axioven test && test "$(../../target/debug/axioven run)" = 42
       - name: Install optional Z3 backend
         run: sudo apt-get update && sudo apt-get install -y z3
       - name: Verify solver integration and bank mutations

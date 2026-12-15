@@ -37,7 +37,7 @@ fn fixture(e: &Expr, decls: &BTreeMap<String, Decl>, types: &Types) -> Result<()
         Node::Call(n, args) => {
             if !matches!(
                 n.as_str(),
-                "Some" | "Ok" | "Err" | "None" | "initial" | "transition"
+                "Some" | "Ok" | "Err" | "None" | "initial" | "transition" | "protect"
             ) && !n
                 .split_once("::")
                 .is_some_and(|(family, _)| types.generic.variants.contains_key(family))

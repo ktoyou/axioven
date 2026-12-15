@@ -19,3 +19,4 @@
 - [COMP-VERIFY-005](../specs/compiler/verification.md) → list model, reached loop heads, decreasing rank and normal returns
 - [LANG-PREFIX-006](../specs/language/declarative.md) and [COMP-VERIFY-006](../specs/compiler/verification.md) → exact prefix semantics and implementation mutations
 - [LANG-ARCH-001](../specs/language/architecture.md) → closed layer membership, transitive imports, effect ceilings and root bindings
+- [LANG-SECRET-002](../specs/language/secrets.md) → opaque values, guarded observations and generic calling contexts

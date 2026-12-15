@@ -31,7 +31,20 @@ impl Sources {
             .map(|(i, f)| (SourceId(i), f.path.as_str(), f.text.as_str()))
     }
     pub(crate) fn snippet(&self, s: Span) -> Option<&str> {
-        self.0.get(s.file.0)?.text.get(s.start..s.end)
+        let text = self.0.get(s.file.0)?.text.get(s.start..s.end)?;
+        // Reports can include entire predicates or loop headers. Hide a
+        // protection call even with whitespace or comments before its argument.
+        if text.contains("protect") {
+            let tokens = crate::lexer::lex(s.file, text).ok()?;
+            if tokens.windows(2).any(|p| {
+                p[0].kind == crate::lexer::TokenKind::Id
+                    && p[0].text == "protect"
+                    && p[1].text == "("
+            }) {
+                return Some("[protected expression]");
+            }
+        }
+        Some(text)
     }
     pub(crate) fn location(&self, s: Span) -> Value {
         let Some(f) = self.0.get(s.file.0) else {

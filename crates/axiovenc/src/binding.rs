@@ -179,7 +179,9 @@ pub fn bind(files: &Sources) -> Result<TypedModule> {
             },
         );
     }
+    let protected = crate::secrets::check(&types, &out, &cases)?;
     Ok(TypedModule {
+        protected,
         architecture,
         lists: types.generic.list_elements(),
         functions: out,

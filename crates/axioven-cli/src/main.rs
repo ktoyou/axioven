@@ -198,6 +198,9 @@ fn dispatch(args: &[String], json: bool) -> Result<bool, Value> {
                     if let Some(policy) = architecture {
                         report["architecture"] = policy;
                     }
+                    if let Some(evidence) = p.protected_values() {
+                        report["protectedValues"] = evidence;
+                    }
                     writeln!(out, "{report}")
                 } else if let Some(policy) = architecture {
                     writeln!(
@@ -225,6 +228,13 @@ fn dispatch(args: &[String], json: bool) -> Result<bool, Value> {
                     writeln!(out,"StaticChecked — binding, types and effects\nFormal verification: {} ({})\nMissing proofs: {}",string(&report["formalVerification"]), if z3 {"z3"}else{"no solver"},report["missingProofs"]).map_err(issue)?;
                     if let Some(name) = report["architecture"]["name"].as_str() {
                         writeln!(out, "Architecture {name} passed").map_err(issue)?;
+                    }
+                    if report.get("protectedValues").is_some() {
+                        writeln!(
+                            out,
+                            "StaticChecked — protected values cannot be printed or compared"
+                        )
+                        .map_err(issue)?;
                     }
                     if let Some(reason) = report["solverError"].as_str() {
                         writeln!(out, "Solver unavailable — {reason}").map_err(issue)?;

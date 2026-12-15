@@ -5,7 +5,7 @@ use crate::{
 };
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 type Calls<'a> = Vec<(&'a str, &'a Expr<Ty>)>;
-fn visit<'a>(e: &'a Expr<Ty>, out: &mut impl FnMut(&'a Expr<Ty>)) {
+pub(crate) fn visit<'a>(e: &'a Expr<Ty>, out: &mut impl FnMut(&'a Expr<Ty>)) {
     out(e);
     match &e.node {
         Node::List(items) => {

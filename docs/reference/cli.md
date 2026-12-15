@@ -36,6 +36,7 @@ Exit 0 means the command succeeded. Exit 1 covers diagnostics, verified violatio
 | E2603 | Effect permission exceeds the layer ceiling |
 | E2604 | Incorrect composition root, missing or stale provider binding |
 | E3001–E3002 | Forbidden effect, unknown or duplicate permission |
+| E3101 | Attempt to print or compare protected data, directly or through a generic call |
 | R4000–R4004 | Entry point, overflow, zero divisor, depth, I/O or worker startup |
 | R4006–R4007 | Inexact Decimal operation, inactive outcome payload |
 | R4099 | Internal typed instruction failure |
@@ -49,7 +50,7 @@ Exit 0 means the command succeeded. Exit 1 covers diagnostics, verified violatio
 ## Evidence
 The check result StaticChecked covers binding, types and effects. RuntimeEnforced describes an installed guard. Tested records a passing example. Formal status defaults to Unknown. With Z3, Proven applies to the reported scope. Violated records a reproduced failure of the obligation, including arithmetic traps. Categories can coexist and have no numerical order. Predicate IDs use a symbol and one-based source ordinal. Reordering predicates changes these IDs.
 
-The condition field preserves the original predicate text in verification requirements and contract violation diagnostics. Constructor invariants point to their entity declaration as the generated implementation.
+The condition field preserves the original predicate text in verification requirements and contract violation diagnostics, except that excerpts containing a protection call are replaced by `[protected expression]`. Constructor invariants point to their entity declaration as the generated implementation.
 
 ## Architecture
 
@@ -59,6 +60,10 @@ An E2602 diagnostic includes `details.path` from the restricted module through t
 
 
 The test command suppresses application console output and reports every case, including any diagnostic and its source location. In JSON, total and failed count cases. The cases array includes status, operation, case and staticUnchangedInputs. These input names are checked structurally under the immutable argument model. Test execution never changes the proof status reported by verify.
+
+## Protected values
+
+When a project uses Secret, check and verify expose a `protectedValues` object with the status StaticChecked and the observed operations. An E3101 diagnostic identifies the operation in `details.observation`. For an indirect observation the primary location points to a call supplying a protected type. The related location identifies the print or comparison in generic code. The solver skips protected inputs and calls to protect. Strict verification can fail even when the observation checks and all examples pass.
 
 ## Optional solver
 

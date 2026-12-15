@@ -1,4 +1,12 @@
-# Axioven 0.5.0-dev · Project architecture
+# Axioven 0.5.0-dev · Protected values
+
+The [architecture changes](https://github.com/ktoyou/axioven/commit/e7465252112cd738cecd6644697c6c1d0597b689) passed [Core CI](https://github.com/ktoyou/axioven/actions/runs/49626030155). The [protected request](../examples/protected) checks and runs, prints 42 and passes its declared case. Printing the request or comparing its key fails with E3101. Tests cover aggregates, recursive sums, outcome payloads, contextual generic calls, recursive callers across modules, fixtures and redaction. The CLI reports StaticChecked for these observations. The request contract stays Unknown with Z3 because its input includes a secret.
+
+Local formatting, Clippy, build and all 75 ordinary tests passed. All 110 tests passed on Z3 5.5.0 and 4.13.3. All nine projects passed check, produced their expected output and passed all 33 declared cases. Five projects pass strict solver verification. Transfer and protected stay Unknown. The historical credit overflow in payments and foundations still produces violations. Offline strict mode remains Unknown for all nine projects.
+
+Protection starts after the constructor argument has been evaluated. No release mechanism, encryption, erasure or side-channel protection is provided. Type arguments are treated conservatively. Next, specify explicit authority for console output at the composition root.
+
+## Historical project architecture
 
 The [prefix count change](https://github.com/ktoyou/axioven/commit/b1fc67a033ab1452f69487e118ab40bdbb1f3b70) passed [Core CI](https://github.com/ktoyou/axioven/actions/runs/49624636483). The optional [module policy](../specs/language/architecture.md) checks layer membership, direct and transitive paths, effect ceilings and cross-module bindings. The [verified bank](../examples/verified/specs/architecture.spec.axv) checks five modules, eight distinct dependency edges and two provider bindings. Its two cases and 19 solver obligations still pass. Removing the Ledger dependency yields E2602 on app → bank.ledger. A mismatched provider yields E2604 before execution.
 

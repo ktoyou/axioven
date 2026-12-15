@@ -9,6 +9,7 @@ pub use source::{Diagnostic, Sources};
 use source::{Result, Span, error};
 mod ir;
 mod parser;
+mod secrets;
 mod sema;
 mod tree;
 pub use ir::Program;
