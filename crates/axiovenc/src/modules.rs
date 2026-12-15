@@ -209,7 +209,7 @@ impl Header {
                 }
             }
             Node::InState(a, _) | Node::Unary(_, a) | Node::Wrap(a) => self.expr(a, scope),
-            Node::Binary(_, a, b) => {
+            Node::Binary(_, a, b) | Node::PrefixCount(a, b) => {
                 self.expr(a, scope);
                 self.expr(b, scope)
             }

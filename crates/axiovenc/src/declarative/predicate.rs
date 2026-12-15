@@ -123,6 +123,28 @@ impl Context<'_> {
         };
         let value = if let Some(op) = op {
             binary(span, op, left, expr(span, Node::Int(0)))
+        } else if let [a, b, c, d, rest @ ..] = property
+            && [word(a), word(b), word(c), word(d)] == ["the", "number", "of", "leading"]
+        {
+            let split = rest
+                .iter()
+                .position(|t| word(t) == "satisfying")
+                .ok_or_else(|| invalid(span, "Expected satisfying Concept(arguments)"))?;
+            let [name, open, args @ .., close] = &rest[split + 1..] else {
+                return Err(invalid(span, "Expected a concept with parentheses"));
+            };
+            if split == 0 || word(open) != "(" || word(close) != ")" {
+                return Err(invalid(
+                    span,
+                    "Expected a list and a concept with parentheses",
+                ));
+            }
+            let list = self.operand(&rest[..split], span)?;
+            // The lexer excludes @ from source identifiers.
+            let item = expr(span, Node::Name("@item".into()));
+            let check = self.concept(item, name, args, span)?;
+            let count = expr(span, Node::PrefixCount(Box::new(list), Box::new(check)));
+            binary(span, Op::Eq, left, count)
         } else if let [a, b, label] = property
             && word(a) == "in"
             && word(b) == "state"

@@ -16,6 +16,7 @@ Use one declaration style per file. Existing spec fn files stay valid. A declara
     predicate   = expression
                 | expression "is" ["not"] (positive | negative | zero | non-negative | Concept)
                 | expression "is" ["not"] "in" "state" id
+                | expression "is" ["not"] "the number of leading" expression "satisfying" Concept "(" [expression {"," expression}] ")"
                 | expression "satisfies" Concept "(" [expression {"," expression}] ")"
                 | expression "must not exceed" expression
                 | path ("increases" | "decreases") "by" expression
@@ -29,6 +30,11 @@ Contract failure traps. There is no implicit persistence, rollback, recoverable 
 
 ### 0.4 draft · State predicates
 The subject of `payment is in state Approved` must have a lifecycle type. Resolve the state within that graph. A missing state or a different subject type fails checking with E2501. The negated form is `payment is not in state Approved`. Either form tests the current snapshot without constructing a new state. It is valid in a concept, rule, invariant, guard, exit clause or example expectation. A bare lifecycle member remains unavailable as an expression.
+
+### LANG-PREFIX-006 · Leading elements · 0.4 · Draft
+Specify the exact length of an accepted prefix using a project concept. In `count is the number of leading amounts satisfying Payable(limit)`, count must be an Int and amounts a list. Evaluate the list once. Apply the concept to successive items with the supplied arguments until the first false result. The count excludes that item. Return the length if every item matches and zero for the empty list. An evaluated trap propagates. No later element or argument expression is evaluated after the first false result. Negation reverses the final equality. Ordinary concept purity, module visibility and type rules apply.
+
+Acceptance covers the empty list, an exact limit, intervening failures, a later trap that must be skipped, an incorrect count within bounds and an incompatible concept. See [COMP-VERIFY-006](../compiler/verification.md).
 
 ## Acceptance and tests
 Run examples/transfer and the legacy bank through the CLI. Require exact debit and credit, conservation and valid daily spending. Reject an unavailable account, an excessive transfer, a wrong credit, malformed indentation, cycles, ill-typed predicates, output references in rules and forbidden output. See the declarative integration tests. Verification remains Unknown.

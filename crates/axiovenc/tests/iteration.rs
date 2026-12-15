@@ -99,6 +99,102 @@ fn row<'a>(r: &'a Value, id: &str) -> &'a Value {
 }
 
 const SCAN: &str = "spec fn scan(xs:List<Int>)->Int{ensures result>=0; ensures result<=len(xs);}";
+const PREFIX: &str = "concept Eligible
+    applies to Int
+    means
+        1 / self > 0
+spec scan
+    input
+        xs: List<Int>
+    output
+        count: Int
+    guarantees
+        count is the number of leading xs satisfying Eligible()";
+
+fn prefix_project(spec: &str, items: &str) -> Sources {
+    let mut s = source(&format!(
+        "implement scan(xs:List<Int>)->Int{{return 1;}}
+    fn main()->Unit effects [Console.Write]{{print(scan([{items}]));}}"
+    ));
+    s.add("scan.spec.axv".into(), spec.into());
+    s
+}
+
+#[test]
+fn prefix_count_observes_only_the_leading_run() {
+    for (spec, items, expected) in [
+        (PREFIX, "1,-1,0,1", None),
+        (PREFIX, "1", None),
+        (PREFIX, "", Some("R4102")),
+        (PREFIX, "1,1", Some("R4102")),
+        (PREFIX, "1,0", Some("R4002")),
+        (&PREFIX.replace("is the", "is not the"), "1,1", None),
+        (&PREFIX.replace("is the", "is not the"), "1", Some("R4102")),
+    ] {
+        let s = prefix_project(spec, items);
+        let p = check(&s).unwrap();
+        let mut out = vec![];
+        let result = p.run(&mut out);
+        if let Some(code) = expected {
+            assert_eq!(result.unwrap_err().json(&s)["code"], code, "{items}");
+            assert!(out.is_empty());
+        } else {
+            result.unwrap();
+            assert_eq!(out, b"1\n");
+        }
+    }
+}
+
+#[test]
+fn prefix_count_checks_grammar_types_and_concept_cycles() {
+    for (part, replacement, code) in [
+        ("satisfying Eligible()", "Eligible()", "E1201"),
+        ("Eligible()", "Eligible", "E1201"),
+        ("Eligible()", "Other()", "E2009"),
+        ("Eligible()", "Eligible(1)", "E2006"),
+        ("leading xs", "leading count", "E2401"),
+        ("leading xs", "leading [true]", "E2003"),
+        ("count is", "true is", "E2003"),
+        (
+            "1 / self > 0",
+            "1 is the number of leading [self] satisfying Eligible()",
+            "E2011",
+        ),
+    ] {
+        let s = prefix_project(&PREFIX.replace(part, replacement), "1");
+        let diagnostic = check(&s).unwrap_err().json(&s);
+        assert_eq!(diagnostic["code"], code, "{replacement} {diagnostic}");
+    }
+}
+
+#[test]
+#[ignore = "requires z3 on PATH"]
+fn z3_prefix_count_stops_before_traps_and_preserves_negation() {
+    let body = "implement scan(xs:List<Int>)->Int{return 1;}";
+    for (list, neg, expected) in [
+        ("1,-1,0", "", "Proven"),
+        ("1,1", "not ", "Proven"),
+        ("1", "not ", "Violated"),
+        ("1,0", "", "Violated"),
+    ] {
+        let spec = PREFIX
+            .replace("leading xs", &format!("leading [{list}]"))
+            .replace("is the", &format!("is {neg}the"));
+        let r = verify(&spec, body);
+        let clause = row(&r, "scan.1");
+        assert_eq!(clause["formalVerification"], expected, "{list} {r}");
+        if expected == "Violated" {
+            let w = &clause["counterexample"];
+            assert_eq!(w["replayed"], true);
+            assert_eq!(
+                w["code"],
+                if list == "1,0" { "R4002" } else { "R4102" },
+                "{w}"
+            );
+        }
+    }
+}
+
 const BODY: &str = "implement scan(xs:List<Int>)->Int{
     for x at i in xs invariant i<=len(xs) {
         if x<=0{return i;}

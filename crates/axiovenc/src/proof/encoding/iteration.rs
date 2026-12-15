@@ -3,6 +3,13 @@
 use super::{Checked, Encoding, Env, Expr, Site, Term, Ty, range};
 use crate::{ir::Function, proof::REPLAY_ITEMS, tree::Iteration};
 
+struct Position {
+    start: String,
+    index: String,
+    len: String,
+    item: String,
+}
+
 impl<'a> Encoding<'a> {
     pub(super) fn list_type(&self, ty: Ty) -> Checked<(usize, Ty)> {
         let Ty::Applied(id) = ty else {
@@ -121,11 +128,101 @@ impl<'a> Encoding<'a> {
         if loop_.invariants.is_empty() {
             return Err("Loop has no invariant");
         }
+        self.walk(&loop_.list, env, live, |this, head| {
+            let Position {
+                start,
+                index,
+                len,
+                item,
+            } = head;
+            let mut inner = env.clone();
+            let probe = this
+                .probe
+                .filter(|(span, _)| *span == loop_.span && this.depth == 0);
+            if let Some(cursor) = &loop_.cursor {
+                inner.insert(cursor.text.clone(), index.clone());
+            }
+            let mut active = start.clone();
+            for (i, pred) in loop_.invariants.iter().enumerate() {
+                let holds = this.expr(pred, &inner, &active)?.holds();
+                if matches!(probe,Some((_,Some(n))) if n==i) {
+                    this.captured = Some(Site {
+                        live: active.clone(),
+                        undefined: None,
+                        args: vec![holds.clone()],
+                    });
+                }
+                active = this.bind(Ty::Bool, format!("(and {active} {holds})"))?;
+            }
+            let exit = this.bind(Ty::Bool, format!("(and {active} (= {index} {len}))"))?;
+            let in_body = this.bind(Ty::Bool, format!("(and {active} (< {index} {len}))"))?;
+            inner.insert(loop_.item.text.clone(), item.clone());
+            let next = this.block(&loop_.body, inner, in_body, returns)?;
+            if let Some((_, None)) = probe {
+                let inc = format!("(+ {index} 1)");
+                let rank = format!("(- {len} {index})");
+                let after = format!("(- {len} {inc})");
+                let good = format!(
+                    "(and (>= {rank} 0) (=> {next} (and {} (>= {after} 0) (< {after} {rank}))))",
+                    range(&inc)
+                );
+                this.captured = Some(Site {
+                    live: start.clone(),
+                    undefined: None,
+                    args: vec![good],
+                });
+            }
+            Ok((exit, next))
+        })
+    }
+
+    pub(super) fn prefix_count(
+        &mut self,
+        list: &Expr<Ty>,
+        check: &Expr<Ty>,
+        env: &Env,
+        live: &str,
+    ) -> Checked<Term> {
+        self.walk(list, env, live, |this, head| {
+            let Position {
+                start,
+                index,
+                len,
+                item,
+            } = head;
+            let mut inner = env.clone();
+            inner.insert("@item".into(), item.clone());
+            let active = this.bind(Ty::Bool, format!("(and {start} (< {index} {len}))"))?;
+            let test = this.expr(check, &inner, &active)?;
+            let next = this.bind(Ty::Bool, format!("(and {active} {})", test.holds()))?;
+            let safe = this.bind(
+                Ty::Bool,
+                format!("(and {start} (or (= {index} {len}) {}))", test.safe),
+            )?;
+            Ok((
+                Term {
+                    value: index.clone(),
+                    safe,
+                },
+                next,
+            ))
+        })
+    }
+
+    // Every walk gets a fresh stopping position, including successive walks
+    // of the same list in the implementation and its contract.
+    fn walk<R>(
+        &mut self,
+        list: &Expr<Ty>,
+        env: &Env,
+        live: &str,
+        step: impl FnOnce(&mut Self, &Position) -> Checked<(R, String)>,
+    ) -> Checked<R> {
         if self.iteration_terms.is_some() {
             return Err("Nested symbolic iteration is unsupported");
         }
-        let xs = self.expr(&loop_.list, env, live)?;
-        let (id, _) = self.list_type(loop_.list.ty)?;
+        let xs = self.expr(list, env, live)?;
+        let (id, _) = self.list_type(list.ty)?;
         let len = self.bind(Ty::Int, format!("(size{id} {})", xs.value))?;
         let start = self.bind(Ty::Bool, format!("(and {live} {})", xs.safe))?;
         let index = format!("i{}", self.next);
@@ -134,40 +231,22 @@ impl<'a> Encoding<'a> {
             .push_str(&format!("(declare-const {index} Int)\n"));
         let previous = self.captured.take();
         self.iteration_terms = Some(vec![]);
-        let mut inner = env.clone();
-        let probe = self
-            .probe
-            .filter(|(span, _)| *span == loop_.span && self.depth == 0);
-        let step = (|| -> Checked<(String, String)> {
-            if let Some(cursor) = &loop_.cursor {
-                inner.insert(cursor.text.clone(), index.clone());
-            }
-            let mut active = start.clone();
-            for (i, pred) in loop_.invariants.iter().enumerate() {
-                let holds = self.expr(pred, &inner, &active)?.holds();
-                if matches!(probe,Some((_,Some(n))) if n==i) {
-                    self.captured = Some(Site {
-                        live: active.clone(),
-                        undefined: None,
-                        args: vec![holds.clone()],
-                    });
-                }
-                active = self.bind(Ty::Bool, format!("(and {active} {holds})"))?;
-            }
-            let exit = self.bind(Ty::Bool, format!("(and {active} (= {index} {len}))"))?;
-            let in_body = self.bind(Ty::Bool, format!("(and {active} (< {index} {len}))"))?;
-            inner.insert(
-                loop_.item.text.clone(),
-                format!("(read{id} {} {index})", xs.value),
-            );
-            let next = self.block(&loop_.body, inner, in_body, returns)?;
-            Ok((exit, next))
-        })();
+        let item = format!("(read{id} {} {index})", xs.value);
+        let head = Position {
+            start,
+            index,
+            len,
+            item,
+        };
+        let step = step(self, &head);
+        let Position {
+            start, index, len, ..
+        } = head;
         let terms = self
             .iteration_terms
             .take()
             .ok_or("Missing iteration scope")?;
-        let (exit, next) = match step {
+        let (output, next) = match step {
             Ok(step) => step,
             Err(reason) => {
                 // A captured site is unsound until the full prefix is known.
@@ -175,20 +254,6 @@ impl<'a> Encoding<'a> {
                 return Err(reason);
             }
         };
-        if let Some((_, None)) = probe {
-            let inc = format!("(+ {index} 1)");
-            let rank = format!("(- {len} {index})");
-            let after = format!("(- {len} {inc})");
-            let good = format!(
-                "(and (>= {rank} 0) (=> {next} (and {} (>= {after} 0) (< {after} {rank}))))",
-                range(&inc)
-            );
-            self.captured = Some(Site {
-                live: start.clone(),
-                undefined: None,
-                args: vec![good],
-            });
-        }
         let inside = self.captured.is_some();
         if previous.is_some() {
             self.captured = previous;
@@ -214,6 +279,6 @@ impl<'a> Encoding<'a> {
         self.text.push_str(&format!(
             "(assert (=> {start} (and (<= 0 {index}) (<= {index} {len}) {prefix} {stop})))\n"
         ));
-        Ok(exit)
+        Ok(output)
     }
 }

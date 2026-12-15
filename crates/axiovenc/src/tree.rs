@@ -51,6 +51,7 @@ pub struct Arm<T = ()> {
 }
 #[derive(Debug, Clone)]
 pub enum Node<T> {
+    PrefixCount(Box<Expr<T>>, Box<Expr<T>>),
     InState(Box<Expr<T>>, Token),
     Transition(Box<Expr<T>>, String),
     Ascribe(Token, Box<Expr<T>>),

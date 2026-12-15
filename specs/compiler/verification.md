@@ -63,3 +63,7 @@ Prove progress separately. The remaining length is nonnegative at each head. Whe
 An infeasible head, unsupported body, nested symbolic loop, solver failure or unconfirmed model gives Unknown. Plain unannotated loops retain their conservative proof status. Replay a candidate failure of a pure operation with its original list and verify the exact failed predicate. A projected call inside a loop follows COMP-VERIFY-002.
 
 Acceptance covers the empty list, early returns, late faults, typed list inputs, literals, call sites, checked arithmetic, non-vacuity and replay limits. A banking example must pass strict mode. Mutations must fail with concrete evidence.
+
+## COMP-VERIFY-006 · Exact prefix counts · 0.4 · Draft
+
+The specification and implementation select their own stopping positions over the same list. Each earlier element must satisfy the concept without a trap. The stopping position must be the length or an element where the concept fails or traps. Preserve the difference between a false predicate and an evaluation error. Do not equate the two cursors by assumption. Require a replayed counterexample for an implementation that always returns zero on nonempty valid input. Keep all existing bounds and checks.

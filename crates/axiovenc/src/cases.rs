@@ -25,6 +25,15 @@ fn fixture(e: &Expr, decls: &BTreeMap<String, Decl>, types: &Types) -> Result<()
                 fixture(item, decls, types)?
             }
         }
+        Node::PrefixCount(xs, check) => {
+            fixture(xs, decls, types)?;
+            let Node::Call(_, args) = &check.node else {
+                return Err(error("E2201", "examples", e.span, "Expected a concept"));
+            };
+            for arg in args {
+                fixture(arg, decls, types)?;
+            }
+        }
         Node::Call(n, args) => {
             if !matches!(
                 n.as_str(),
@@ -119,7 +128,7 @@ fn project(e: &mut Expr, alias: &str, fields: &BTreeMap<String, Ty>, params: &[(
         Node::InState(a, _) | Node::Unary(_, a) | Node::Field(a, _) => {
             project(a, alias, fields, params)
         }
-        Node::Binary(_, a, b) => {
+        Node::Binary(_, a, b) | Node::PrefixCount(a, b) => {
             project(a, alias, fields, params);
             project(b, alias, fields, params)
         }

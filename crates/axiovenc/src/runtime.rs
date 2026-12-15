@@ -331,6 +331,19 @@ impl Machine<'_> {
         let s = e.span;
         guard(d, s)?;
         match &e.node {
+            Node::PrefixCount(xs, check) => {
+                let Value::List(items) = self.eval(xs, env, d + 1)? else {
+                    return Err(invalid(s));
+                };
+                let mut local = env.clone();
+                for (i, item) in items.iter().enumerate() {
+                    local.insert("@item".into(), item.clone());
+                    if self.eval(check, &local, d + 1)? == Value::Bool(false) {
+                        return Ok(Value::Int(i as i64));
+                    }
+                }
+                Ok(Value::Int(items.len() as i64))
+            }
             Node::InState(subject, label) => {
                 let Value::Variant(state) = self.eval(subject, env, d + 1)? else {
                     return Err(invalid(s));

@@ -7,7 +7,22 @@ The owner defines the contract. Humans or agents supply implementations. The com
 
 ## Axioven 0.4.0-dev · Verifying batches
 
-The [batch implementation](examples/batch/src/batch.axv) stops at the first zero or over-limit amount. Its cursor counts the completed payments.
+The [batch contract](examples/batch/specs/batch.spec.axv) defines which amounts are payable and requires the exact length of the initial run of payable amounts. Money and Payable are defined in this project.
+
+```text
+concept Payable
+    applies to Money
+    input
+        limit: Money
+    means
+        self is positive
+        self must not exceed limit
+
+// In the guarantees of ReadyCount
+count is the number of leading amounts satisfying Payable(limit)
+```
+
+For `[5.00, 10.00, 10.01, 1.00]` at a limit of `10.00`, the result is 2. The third amount blocks the rest of the batch. The [implementation](examples/batch/src/batch.axv) uses a loop to find this position.
 
 ```text
 for amount at i in amounts
@@ -33,7 +48,7 @@ cd examples/batch
 ../../target/debug/axioven run
 ```
 
-All nine obligations pass. The program prints `2`. Changing the second invariant to `i < len(amounts)` fails at exhaustion, including on an empty list. See [checked iteration](specs/language/iteration.md) and [the scope of the proof](docs/reference/cli.md).
+All ten obligations pass. The program prints `2`. Returning zero unconditionally meets the bounds but violates the exact count. Changing the second invariant to `i < len(amounts)` fails at exhaustion, including on an empty list. See [checked iteration](specs/language/iteration.md) and [the scope of the proof](docs/reference/cli.md).
 
 ## Verifying payment states
 

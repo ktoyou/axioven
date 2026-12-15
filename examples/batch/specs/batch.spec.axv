@@ -6,7 +6,14 @@ pub value Money
         minimum is 0
         precision is 2
 
-// Count the consecutive payable amounts before the first blocked payment.
+concept Payable
+    applies to Money
+    input
+        limit: Money
+    means
+        self is positive
+        self must not exceed limit
+
 pub spec ReadyCount
     input
         amounts: List<Money>
@@ -17,3 +24,4 @@ pub spec ReadyCount
         count is non-negative
         count must not exceed len(amounts)
         limit != 0 || count = 0
+        count is the number of leading amounts satisfying Payable(limit)

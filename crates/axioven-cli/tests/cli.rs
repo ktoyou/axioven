@@ -853,7 +853,7 @@ fn z3_batch_invariants_and_false_results() {
     assert_eq!(cases["failed"], 0);
     let r = p.json(&strict, true);
     assert_eq!(r["missingProofs"], 0);
-    assert_eq!(r["proven"], 9);
+    assert_eq!(r["proven"], 10);
     let rows = r["requirements"].as_array().unwrap();
     assert_eq!(
         rows.iter()
@@ -907,4 +907,37 @@ fn z3_batch_invariants_and_false_results() {
     assert_eq!(w["code"], "R4102", "{r}");
     assert_eq!(w["result"], -1);
     assert!(w["inputs"]["amounts"][0].is_string());
+
+    for (mutation, exact_limit) in [
+        (
+            format!("{}{{return 0;}}", code.split_once('{').unwrap().0),
+            false,
+        ),
+        (code.replace("amount > limit", "amount >= limit"), true),
+    ] {
+        p.write("src/batch.axv", mutation);
+        let r = p.json(&strict, false);
+        assert_eq!(r["violated"], 1, "{r}");
+        let rows = r["requirements"].as_array().unwrap();
+        let row = rows
+            .iter()
+            .find(|r| r["formalVerification"] == "Violated")
+            .unwrap();
+        assert_eq!(
+            row["condition"],
+            "count is the number of leading amounts satisfying Payable(limit)"
+        );
+        let w = &row["counterexample"];
+        assert_eq!(w["code"], "R4102");
+        assert_eq!(w["replayed"], true);
+        let at = w["result"].as_u64().unwrap() as usize;
+        let item = &w["inputs"]["amounts"][at];
+        assert!(item.is_string() && item != "0.00");
+        if exact_limit {
+            assert_eq!(item, &w["inputs"]["limit"]);
+        } else {
+            assert_eq!(at, 0);
+            assert_eq!(p.json(&["test", "--format", "json"], false)["failed"], 3);
+        }
+    }
 }

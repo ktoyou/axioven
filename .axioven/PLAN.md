@@ -52,3 +52,4 @@ Specify checked integer semantics and translation of straight-line preconditions
 1. Add scoped cursors and pure invariant clauses. Check initial and final heads, early returns, nested loops, diagnostics and offline reports.
 2. Model immutable lists and annotated loops, including earlier returns and guard failures. Verify every reached head and the decreasing number of remaining items. Replay concrete faults.
 3. Check a banking batch, negative mutations, unknown cases, local gates and remote CI.
+4. Require the exact number of consecutive payable amounts. Check a constant zero implementation, the wrong limit comparison and a trap behind a rejected item.

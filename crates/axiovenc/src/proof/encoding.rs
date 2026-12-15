@@ -315,6 +315,7 @@ impl<'a> Encoding<'a> {
         use Op::*;
         match &e.node {
             Node::List(items) => self.list_literal(e.ty, items, env, live),
+            Node::PrefixCount(xs, check) => self.prefix_count(xs, check, env, live),
             Node::Call(n, args) => self.call(e, n, args, env, live),
             Node::InState(subject, label) => {
                 let t = self.expr(subject, env, live)?;

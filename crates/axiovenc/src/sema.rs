@@ -247,6 +247,14 @@ impl<'a> Checker<'a> {
             }
             Node::List(items) => return self.collection(items, want, span),
             Node::Match(subject, arms) => return self.match_expr(*subject, arms, want, span),
+            Node::PrefixCount(xs, check) => {
+                let xs = self.expr(*xs)?;
+                let element = self.element(xs.ty, xs.span)?;
+                let mut local = self.clone();
+                local.scopes.push(Scope::from([("@item".into(), element)]));
+                let check = local.predicate(false, *check)?;
+                (Node::PrefixCount(Box::new(xs), Box::new(check)), Ty::Int)
+            }
             Node::InState(subject, label) => {
                 let subject = self.expr(*subject)?;
                 let Some(Kind::Lifecycle(graph)) = self.types.domain.kind(subject.ty) else {

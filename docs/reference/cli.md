@@ -90,3 +90,9 @@ Each explicit invariant has a loopInvariant row. The interpreter checks the pred
 With a solver, an annotated loop also has a loopProgress row. It checks that remaining length is nonnegative and strictly decreases on a normal advance. It assumes each individual step completes. Normal return, including the absence of body traps, is a separate exit obligation.
 
 The solver supports scalar lists, literals, len, immutable locals, early returns and supported calls in annotated loops. It reasons over all representable lengths. Concrete list replay stores at most 16 elements per list within the existing 256-leaf model budget. A longer counterexample stays Unknown. The input domain is never truncated to the replay limit. Nested symbolic loops, loops without annotations and unsupported elements can leave proofs Unknown.
+
+An exact prefix guarantee appears as an ordinary ensures row. In the batch example, the implementation must count every leading amount satisfying Payable(limit). A lower bound, an upper bound and the zero-limit clause by themselves would accept a constant zero. The interpreter reports R4102 for the first incorrect count and preserves arithmetic diagnostics for an evaluated trap.
+
+## What a successful check assumes
+
+Proofs apply to the obligations emitted from the loaded project. Integer arithmetic uses checked signed 64-bit intermediates. Integer division truncates toward zero, including for negative operands. Decimal values use signed millionths and require exact results. The solver treats records and lists as immutable values. Two equal inputs may have identical contents without introducing an observable shared location. There is no model of mutable aliases, concurrent changes, external callers, database transactions or network failures. General recursive termination and resource exhaustion remain outside the proof. Runtime checks and example results remain separate evidence.

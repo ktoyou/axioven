@@ -1,4 +1,12 @@
-# Axioven 0.4.0-dev · Symbolic iteration
+# Axioven 0.4.0-dev · Exact prefix counts
+
+The [list comparison fix](https://github.com/ktoyou/axioven/commit/ba63c9a62df2a2371d090a43e6c6ab47d8ac9776) passed [Core CI](https://github.com/ktoyou/axioven/actions/runs/49623409868). The [batch contract](../examples/batch/specs/batch.spec.axv) now defines Payable and checks the exact prefix independently of the loop. It retains all earlier bounds. All ten obligations passed locally. A constant zero result previously passed strict mode while failing three cases. Both local Z3 versions now reproduce R4102 on amounts [0.01, 0.00] and limit 0.01. An exclusive upper limit also fails on a payment equal to the limit. Tests distinguish a reached arithmetic trap from one beyond the first rejected item.
+
+Formatting, Clippy, build and 57 ordinary tests passed locally. All 91 tests passed with Z3 5.5.0 and 4.13.3. All eight projects passed check, produced their expected output and passed all 32 declared cases. Strict mode with Z3 passed for bank, batch, lifecycle, rejections and verified. Transfer remains Unknown. The existing credit overflow still produces violations in payments and foundations. Offline strict mode remains Unknown for all eight.
+
+The [verification limits](../docs/reference/cli.md#what-a-successful-check-assumes) include recursive termination, unsupported list shapes, mutable shared state and external effects. Next, define opt-in layer rules for named modules and test the distinction between declared imports and cross-module implementation bindings.
+
+## Historical symbolic iteration
 
 The [first solver CI run for iteration](https://github.com/ktoyou/axioven/actions/runs/49615477468) returned Unknown for a wrong list result on Z3 4.13.3. Reproduced locally on that version. The corrected encoding uses a typed read function and compares observable cells, including inside records. Length mismatches and empty inputs have regression tests. All 88 tests now pass locally on both 4.13.3 and 5.5.0. Formatting, Clippy, build and the default suite passed.
 

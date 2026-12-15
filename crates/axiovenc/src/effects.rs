@@ -28,7 +28,7 @@ fn visit<'a>(e: &'a Expr<Ty>, out: &mut impl FnMut(&'a Expr<Ty>)) {
                 visit(a, out)
             }
         }
-        Node::Binary(_, a, b) => {
+        Node::Binary(_, a, b) | Node::PrefixCount(a, b) => {
             visit(a, out);
             visit(b, out)
         }
