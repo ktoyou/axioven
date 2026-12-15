@@ -1,4 +1,12 @@
 use serde_json::{Value, json};
+use std::{collections::BTreeSet, sync::Arc};
+
+/// Ownership assigned by a package resolver before module collection.
+pub struct Package {
+    pub name: String,
+    pub direct: BTreeSet<String>,
+    pub root: bool,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct SourceId(usize);
@@ -14,6 +22,7 @@ pub(crate) struct Span {
     pub end: usize,
 }
 struct SourceFile {
+    owner: Option<Arc<Package>>,
     path: String,
     text: String,
     lines: Vec<usize>,
@@ -24,10 +33,22 @@ pub struct Sources(Vec<SourceFile>);
 impl Sources {
     /// Append one UTF-8 source in compilation order.
     pub fn add(&mut self, path: String, text: String) {
+        self.add_owned(path, text, None);
+    }
+    /// Append a document with its resolved package and direct dependencies.
+    pub fn add_owned(&mut self, path: String, text: String, owner: Option<Arc<Package>>) {
         let lines = std::iter::once(0)
             .chain(text.match_indices('\n').map(|(i, _)| i + 1))
             .collect();
-        self.0.push(SourceFile { path, text, lines })
+        self.0.push(SourceFile {
+            path,
+            text,
+            lines,
+            owner,
+        })
+    }
+    pub(crate) fn owner(&self, id: SourceId) -> Option<&Arc<Package>> {
+        self.0.get(id.0)?.owner.as_ref()
     }
     /// Ordered paths and UTF-8 text used by this compilation.
     pub fn documents(&self) -> impl Iterator<Item = (&str, &str)> {

@@ -11,6 +11,19 @@ Use `axioven lsp` as a stdio language server for .axv and .spec.axv files. It ch
 
 Run `axioven fmt --check` to preview changed paths and `axioven fmt` to format a valid project. Editor formatting uses the same [source-preserving rules](specs/tooling/format.md).
 
+## Local packages
+
+The [wallet project](examples/packages) imports an operation from its [ledger package](examples/packages/packages/ledger/specs/available.spec.axv). From the repository root, inspect the graph and run the checked application.
+
+```sh
+cargo build --workspace
+cd examples/packages
+../../target/debug/axioven package list
+../../target/debug/axioven run
+```
+
+The wallet prints `80`. Use `axioven package add DIR` and `axioven package remove NAME` to manage direct path dependencies. Read the [package rules](docs/reference/cli.md#local-packages) for isolation and path limits.
+
 ## Standalone commands
 
 The [scalar instruction set](specs/compiler/executable-ir.md) makes evaluation order, runtime guards and early exits explicit. Compare the original bank withdrawal through the default interpreter and the lowered instructions.

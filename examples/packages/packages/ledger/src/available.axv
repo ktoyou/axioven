@@ -1,0 +1,5 @@
+module bank.ledger
+
+implement available(balance: Int, reserved: Int) -> Int {
+    return balance - reserved;
+}

@@ -143,7 +143,7 @@ pub(super) fn build(args: &[String]) -> Result<Value, Value> {
     if (target == "c-lib") != export.is_some() || (target == "c-lib" && output.is_none()) {
         return Err(issue(USAGE));
     }
-    let sources = load().map_err(issue)?;
+    let sources = load()?;
     let program = axiovenc::check(&sources).map_err(|e| e.json(&sources))?;
     let (source, header) = if let Some(name) = export {
         let bundle = program

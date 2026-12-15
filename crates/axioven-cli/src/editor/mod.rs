@@ -122,7 +122,10 @@ impl Server {
         let Ok(sources) = project::snapshot(root, &w.open) else {
             return error(id, -32803, "Cannot load project");
         };
-        let Ok(candidate) = axiovenc::format_project(&sources) else {
+        let Some(selected) = path.strip_prefix(root).ok().and_then(Path::to_str) else {
+            return error(id, -32602, "Unknown document");
+        };
+        let Ok(candidate) = axiovenc::format_document(&sources, selected) else {
             return error(id, -32803, "Fix project errors before formatting");
         };
         let Some((_, new)) = candidate.documents().find(|(p, _)| root.join(p) == path) else {

@@ -1,4 +1,10 @@
-# Axioven 0.7.0-dev · Formatting
+# Axioven 0.7.0-dev · Local packages
+
+The [formatter](https://github.com/ktoyou/axioven/actions/runs/49643527009) passed Core CI. The new [wallet example](../examples/packages) resolves ledger by path. The interpreter, native command and WASI command printed 80. Z3 proved its four stated requirements. The graph tests cover a shared dependency, cycles, attempted escapes, name mismatches, private symbols, direct dependency rules, root ownership and manifest preservation. Editing an unsaved ledger file updated the consuming application in the language server.
+
+All ten projects passed fmt --check. Local formatting, Clippy, build, 110 ordinary Rust tests and eight Node protocol tests passed. The CLI uses toml_edit for manifest edits. Sources remain local and mutable. No dependency downloads or registry resolution are implemented. Next, generate reference documentation from checked public declarations.
+
+## Historical Formatting
 
 The [editor service](https://github.com/ktoyou/axioven/actions/runs/49642528377) passed Core CI. Formatting now uses the same checked transformation in the CLI and editor. The first read-only check left all 47 files unchanged. Reviewing the candidate diff exposed spacing inside non-negative. A regression test now covers that phrase and nested match indentation. After correction only two implementation files in foundations needed formatting. All nine projects now pass fmt --check.
 

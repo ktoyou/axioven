@@ -3,7 +3,9 @@
 mod build;
 mod editor;
 mod format;
+mod packages;
 mod project;
+mod publish;
 mod rpc;
 use axiovenc::{Sources, check};
 use serde_json::{Value, json};
@@ -14,7 +16,7 @@ use std::{
     process::ExitCode,
 };
 
-const USAGE: &str = "axioven --version | lsp | fmt [--check] [--format json] | new NAME | check [--format json] | build [--target native|wasm] [--output FILE] [--format json] | build --target c-lib --export NAME --output DIR [--format json] | run [--engine ir] | test [--format json] | verify [--solver z3] [--strict] [--format json]";
+const USAGE: &str = "axioven --version | lsp | package (list | add DIR | remove NAME) [--format json] | fmt [--check] [--format json] | new NAME | check [--format json] | build [--target native|wasm] [--output FILE] [--format json] | build --target c-lib --export NAME --output DIR [--format json] | run [--engine ir] | test [--format json] | verify [--solver z3] [--strict] [--format json]";
 fn issue(message: impl ToString) -> Value {
     json!({"schemaVersion":1,"code":"E0001","phase":"project","severity":"error","message":message.to_string(),"location":null,"related":[],"details":{}})
 }
@@ -41,8 +43,14 @@ fn create(name: &str) -> io::Result<()> {
         "fn main() -> Unit effects [Console.Write] {\n    print(\"Hello, Axioven!\");\n}\n",
     )
 }
-fn load() -> io::Result<Sources> {
-    project::snapshot(Path::new("."), &Default::default())
+fn load() -> Result<Sources, Value> {
+    project::snapshot(Path::new("."), &Default::default()).map_err(|e| {
+        if e.kind() == io::ErrorKind::InvalidInput {
+            packages::diagnostic(e)
+        } else {
+            issue(e)
+        }
+    })
 }
 fn location(l: &Value) -> String {
     if let Some(file) = l["file"].as_str() {
@@ -88,6 +96,7 @@ fn dispatch(args: &[String], json: bool) -> Result<bool, Value> {
     };
     match (cmd.as_str(), rest) {
         ("lsp", []) => return editor::serve().map_err(issue),
+        ("package", _) => return packages::command(rest, &mut out),
         ("fmt", _) => return format::command(rest, &mut out),
         ("--version", []) => {
             writeln!(out, "axioven {}", env!("CARGO_PKG_VERSION")).map_err(issue)?
@@ -133,7 +142,7 @@ fn dispatch(args: &[String], json: bool) -> Result<bool, Value> {
                     _ => return Err(issue(USAGE)),
                 }
             }
-            let sources = load().map_err(issue)?;
+            let sources = load()?;
             let p = check(&sources).map_err(|e| e.json(&sources))?;
             if cmd == "test" {
                 let report = p.test(&sources).map_err(|e| e.json(&sources))?;

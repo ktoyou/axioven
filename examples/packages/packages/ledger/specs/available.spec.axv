@@ -1,0 +1,8 @@
+module bank.ledger
+
+pub spec fn available(balance: Int, reserved: Int) -> Int {
+    requires reserved >= 0;
+    requires balance >= reserved;
+    ensures result == balance - reserved;
+    ensures result >= 0;
+}

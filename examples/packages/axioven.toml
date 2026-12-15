@@ -1,0 +1,5 @@
+[package]
+name = "wallet"
+
+[dependencies]
+ledger = "packages/ledger"

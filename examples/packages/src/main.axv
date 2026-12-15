@@ -1,0 +1,6 @@
+module wallet
+import bank.ledger.available
+
+fn main() -> Unit effects [Console.Write] {
+    print(available(100, 20));
+}

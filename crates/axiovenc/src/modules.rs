@@ -277,6 +277,58 @@ fn intrinsic(n: &str) -> bool {
             | "Result"
     )
 }
+fn package_error(span: Span, message: impl Into<String>) -> Box<crate::Diagnostic> {
+    error("E6202", "packages", span, message)
+}
+
+fn boundaries(sources: &Sources, files: &[File]) -> Result<()> {
+    let mut owners = BTreeMap::new();
+    for file in files {
+        let Some(package) = sources.owner(file.origin.file) else {
+            continue;
+        };
+        let module = &file.header.module;
+        if !package.root && (module.is_empty() || file.decls.iter().any(|d| d.name.text == "main"))
+        {
+            return Err(package_error(
+                file.origin,
+                "A dependency requires a named module without main",
+            ));
+        }
+        if let Some(previous) = owners.insert(module.as_str(), &package.name)
+            && previous != &package.name
+        {
+            return Err(package_error(
+                file.origin,
+                format!(
+                    "Module {module} belongs to both {previous} and {}",
+                    package.name
+                ),
+            ));
+        }
+    }
+    for file in files {
+        let Some(package) = sources.owner(file.origin.file) else {
+            continue;
+        };
+        for token in file.header.imports.values() {
+            if let Some((module, _)) = token.text.rsplit_once('.')
+                && let Some(&target) = owners.get(module)
+                && target != &package.name
+                && !package.direct.contains(target)
+            {
+                return Err(package_error(
+                    token.span,
+                    format!(
+                        "Package {} requires a direct dependency on {target}",
+                        package.name
+                    ),
+                ));
+            }
+        }
+    }
+    Ok(())
+}
 fn validate(files: &[File]) -> Result<()> {
     let mut names = BTreeSet::new();
     let mut exports = BTreeSet::new();
@@ -406,6 +458,12 @@ pub fn collect(
         };
         let origin = first.span;
         if first.kind == K::Id && first.text == "architecture" {
+            if files.owner(id).is_some_and(|p| !p.root) {
+                return Err(package_error(
+                    origin,
+                    "Only the root package may supply an architecture policy",
+                ));
+            }
             if !path.ends_with(".spec.axv") || policy.is_some() {
                 return Err(crate::declarative::architecture::invalid(
                     origin,
@@ -463,6 +521,7 @@ pub fn collect(
             }
         }
     }
+    boundaries(files, &units)?;
     validate(&units)?;
     let architecture = policy.map(|p| architecture::check(p, &units)).transpose()?;
     let mut out = vec![];

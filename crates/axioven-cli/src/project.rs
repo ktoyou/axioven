@@ -30,16 +30,25 @@ pub fn root_for(path: &Path, roots: &[PathBuf]) -> Option<PathBuf> {
             return None;
         }
     }
+    let mut chosen = None;
     for parent in path
         .ancestors()
         .skip(1)
         .take_while(|p| p.starts_with(workspace))
     {
         if parent.join("axioven.toml").is_file() {
-            return source_path(path.strip_prefix(parent).ok()?).then(|| parent.to_owned());
+            let local = path.strip_prefix(parent).ok()?;
+            if source_path(local)
+                || chosen.as_ref().is_some_and(|child: &PathBuf| {
+                    crate::packages::resolve(parent, None)
+                        .is_ok_and(|g| g.contains_key(child.strip_prefix(parent).unwrap_or(child)))
+                })
+            {
+                chosen = Some(parent.to_owned());
+            }
         }
     }
-    None
+    chosen
 }
 
 fn discover(root: &Path, dir: &str, paths: &mut BTreeSet<PathBuf>) -> io::Result<()> {
@@ -87,33 +96,40 @@ pub fn snapshot(root: &Path, overlays: &Overlays) -> io::Result<Sources> {
         ));
     }
     let mut sources = Sources::default();
-    for dir in ["specs", "src"] {
-        let mut paths = BTreeSet::new();
-        discover(root, dir, &mut paths)?;
-        for path in overlays.keys() {
-            if let Ok(rel) = path.strip_prefix(root)
-                && rel.starts_with(dir)
-                && source_path(rel)
-            {
-                paths.insert(rel.into());
+    for (prefix, owner) in crate::packages::resolve(root, None)? {
+        let package_root = root.join(&prefix);
+        for dir in ["specs", "src"] {
+            let mut paths = BTreeSet::new();
+            discover(&package_root, dir, &mut paths)?;
+            for path in overlays.keys() {
+                if let Ok(rel) = path.strip_prefix(&package_root)
+                    && rel.starts_with(dir)
+                    && source_path(rel)
+                {
+                    paths.insert(rel.into());
+                }
             }
-        }
-        for rel in paths {
-            let path = rel
-                .to_str()
-                .ok_or_else(|| io::Error::other("Source path must be UTF-8"))?;
-            if path.ends_with(".spec.axv") != (dir == "specs") {
-                return Err(io::Error::other(format!(
-                    "Wrong source directory for {path}"
-                )));
+            for rel in paths {
+                let path = rel
+                    .to_str()
+                    .ok_or_else(|| io::Error::other("Source path must be UTF-8"))?;
+                if path.ends_with(".spec.axv") != (dir == "specs") {
+                    return Err(io::Error::other(format!(
+                        "Wrong source directory for {path}"
+                    )));
+                }
+                let file = package_root.join(&rel);
+                let text = match overlays.get(&file) {
+                    Some(doc) => doc.text.clone(),
+                    None => fs::read_to_string(file)
+                        .map_err(|e| io::Error::other(format!("{path}: {e}")))?,
+                };
+                sources.add_owned(
+                    prefix.join(path).to_string_lossy().into_owned(),
+                    text,
+                    Some(owner.clone()),
+                );
             }
-            let file = root.join(&rel);
-            let text = match overlays.get(&file) {
-                Some(doc) => doc.text.clone(),
-                None => fs::read_to_string(file)
-                    .map_err(|e| io::Error::other(format!("{path}: {e}")))?,
-            };
-            sources.add(path.into(), text);
         }
     }
     Ok(sources)

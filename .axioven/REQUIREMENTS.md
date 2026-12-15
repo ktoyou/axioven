@@ -29,3 +29,5 @@
 - [TOOL-EDITOR-002](../specs/tooling/editor.md) → versioned project overlays, UTF-16 mapping, protocol lifecycle, CLI parity and recovery
 
 - [TOOL-FMT-003](../specs/tooling/format.md) → lexical preservation, checked candidate project, idempotence, staged writes and LSP formatting
+
+- [TOOL-PKG-004](../specs/tooling/packages.md) → local add, remove, graph resolution, direct import rules and library overlays

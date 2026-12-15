@@ -1,5 +1,5 @@
 # CLI 0.7 · Draft
-Run from the directory containing axioven.toml. The file is a marker. Its values are currently ignored. Discovery sorts UTF-8 paths recursively within specs then src. Put only .spec.axv declarations in specs and ordinary .axv sources in src. Symlinks within these trees are rejected. Directories do not introduce namespaces.
+Run from the directory containing axioven.toml. The manifest declares a package name and optional local dependencies. An empty marker remains valid for a standalone project. Discovery sorts UTF-8 paths recursively within specs then src. Put only .spec.axv declarations in specs and ordinary .axv sources in src. Symlinks within these trees are rejected. Directories do not introduce namespaces.
 
 | Command | Behavior |
 | --- | --- |
@@ -9,6 +9,9 @@ Run from the directory containing axioven.toml. The file is a marker. Its values
 | axioven lsp | Serve local editor projects over stdio with UTF-16 diagnostic ranges |
 | axioven fmt --check | Check a valid project, list formatting changes and exit 1 for drift without writing |
 | axioven fmt | Prepare the whole project, then replace changed files individually |
+| axioven package list | Show resolved local packages and direct dependencies |
+| axioven package add DIR | Record an existing library by its declared package name |
+| axioven package remove NAME | Remove a direct manifest edge and keep files in place |
 | axioven run | Check then invoke a Unit main, supplying a ConsoleWriter only when explicitly granted |
 | axioven run --engine ir | Check the whole project, lower the entry graph and execute scalar instructions |
 | axioven build | Check and compile the entry graph into a host command |
@@ -30,6 +33,22 @@ Configure an LSP client to launch `axioven lsp` for .axv files under a workspace
 The CLI and editor share the [formatter](../../specs/tooling/format.md). Use `axioven fmt --check --format json` for a status of Clean or WouldFormat and an ordered files list. Omit --check to apply changes. Formatted means at least one file changed. An invalid project produces the original diagnostic. Formatting requires valid code. It preserves raw string literals, line comments, significant indentation and the source token sequence. Replacements retain file permissions. Each rename is atomic. An I/O failure during publication could leave earlier files formatted.
 
 The language server handles textDocument/formatting for open documents. It returns a whole-document edit or an empty array when the current snapshot already matches. The client decides whether to apply an edit.
+
+## Local packages
+
+The [wallet manifest](../../examples/packages/axioven.toml) selects a ledger directory inside the application.
+
+```toml
+[package]
+name = "wallet"
+
+[dependencies]
+ledger = "packages/ledger"
+```
+
+Paths are relative to the manifest declaring them. All resolved paths stay within the application root, outside src and specs. Library sources require named modules. A package can import public declarations from direct dependencies. Private symbols stay private. The root owns main and any project-wide architecture policy. The compiler checks the combined project. Root formatting leaves library files untouched.
+
+Use the optional trailing `--format json` for the graph. Changes validate the candidate manifest graph before publication. Run check to validate imports after an edit. The editor uses an enclosing application snapshot for open library files included in its graph. The [package design](../../specs/tooling/packages.md) limits resolution to 256 packages and excludes registry access.
 
 ## Building a command
 
@@ -84,6 +103,8 @@ Arguments use signed 64-bit slots. A Bool must be 0 or 1. The returned record co
 | E6002 | Toolchain, linking or artifact publication failure |
 | E6003 | Unknown, inaccessible or incompatible C export |
 | E6101 | Formatting failed to preserve source tokens, stable layout or static validity |
+| E6201 | Invalid manifest, dependency graph or package edit |
+| E6202 | Package import, module ownership or root-only declaration violation |
 
 ## Evidence
 The check result StaticChecked covers binding, types and effects. RuntimeEnforced describes an installed guard. Tested records a passing example. Formal status defaults to Unknown. With Z3, Proven applies to the reported scope. Violated records a reproduced failure of the obligation, including arithmetic traps. Categories can coexist and have no numerical order. Predicate IDs use a symbol and one-based source ordinal. Reordering predicates changes these IDs.

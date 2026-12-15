@@ -90,3 +90,6 @@ Specify checked integer semantics and translation of straight-line preconditions
 
 ### Formatter acceptance
 Run the read-only path on the nine examples. Compare candidate text and execution in memory, then enable staged writes and the document formatting request. Check the original examples in isolated copies.
+
+### Local packages
+Resolve and inspect local dependencies. Keep library modules isolated during binding and preserve their ownership across editor overlays and formatter candidates. Check graph edits and execution with a diamond dependency graph.

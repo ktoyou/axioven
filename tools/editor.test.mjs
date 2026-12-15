@@ -277,3 +277,25 @@ test("document formatting returns only a checked edit and keeps disk untouched",
   assert.equal(answers[3].error.code, -32602);
   assert.equal(readFileSync(join(root, "src/main.axv"), "utf8"), original);
 });
+
+test("unsaved library changes invalidate the consuming application", (t) => {
+  const root = fixture(t, "packages"),
+    main = file(root, "src/main.axv");
+  const source = "packages/ledger/src/available.axv",
+    lib = file(root, source);
+  const original = readFileSync(join(root, source), "utf8");
+  const messages = session(root, [
+    open(main, readFileSync(join(root, "src/main.axv"), "utf8")),
+    open(lib, original.replace("balance - reserved", "unknown")),
+    change(lib, 2, { text: original }),
+    close(lib),
+    close(main),
+  ]);
+  const reports = messages
+    .filter((m) => m.params?.uri === lib)
+    .map((m) => m.params);
+  assert.equal(reports[0].diagnostics[0].code, "E2004");
+  assert.deepEqual(reports[1].diagnostics, []);
+  assert.equal(messages.filter((m) => m.params?.uri === main).length, 5);
+  assert.equal(readFileSync(join(root, source), "utf8"), original);
+});

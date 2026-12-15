@@ -219,10 +219,29 @@ fn formatted(id: SourceId, path: &str, input: &str) -> Result<String> {
 
 /// Check the original and the complete formatted project before returning any edits.
 pub fn format_project(sources: &Sources) -> Result<Sources> {
+    format_selection(sources, None)
+}
+
+/// Format just one explicitly selected document in an editor snapshot.
+pub fn format_document(sources: &Sources, selected: &str) -> Result<Sources> {
+    format_selection(sources, Some(selected))
+}
+
+fn format_selection(sources: &Sources, selected: Option<&str>) -> Result<Sources> {
     check(sources)?;
     let mut candidate = Sources::default();
     for (id, path, text) in sources.files() {
-        candidate.add(path.into(), formatted(id, path, text)?);
+        let owner = sources.owner(id).cloned();
+        let skip = selected.map_or_else(
+            || owner.as_ref().is_some_and(|p| !p.root),
+            |name| name != path,
+        );
+        let output = if skip {
+            text.to_owned()
+        } else {
+            formatted(id, path, text)?
+        };
+        candidate.add_owned(path.into(), output, owner);
     }
     check(&candidate).map_err(|_| {
         error(
