@@ -10,6 +10,7 @@ Run from the directory containing axioven.toml. The file is a marker. Its values
 | axioven run --engine ir | Check the whole project, lower the entry graph and execute scalar instructions |
 | axioven build | Check and compile the entry graph into a host command |
 | axioven build --target wasm | Build a standalone WASI Preview 1 command |
+| axioven build --target c-lib --export NAME --output DIR | Publish a shared library and C11 header for one pure specification |
 | axioven test | Type check the whole project, then execute each declared case without invoking main. Exit 1 for an empty suite or any failure |
 | axioven verify | Check then report available evidence without executing main |
 | axioven verify --solver z3 | Check supported contracts, replay candidate counterexamples and fail on confirmed violations. Combine with --strict and --format json |
@@ -24,6 +25,14 @@ Use stable rustc and a host linker on PATH. The default target is native. WebAss
 The managed output paths are `target/axioven/app` and `target/axioven/app.wasm`. A successful rebuild replaces that target. Pass `--output FILE` for a new filename in an existing directory on a filesystem supporting hard links. Existing explicit paths, source files and project markers are reserved. Build failures leave previous outputs in place. JSON success includes schemaVersion 1, status Built, target and artifact.
 
 Run the host file directly. Run a WASI module with the [Node launcher](../../tools/run-wasm.mjs) or another WASI Preview 1 host. Commands retain relative source locations and relevant predicates in their diagnostics. Normal completion exits 0. A fault preserves earlier output, writes the first diagnostic to stderr and exits 1. Building and running a command do not establish formal proof.
+
+## Exporting a C entry
+
+Select an operation by its qualified Axioven name, such as `bank.api.withdraw`. A named module must declare a public specification. A legacy root operation needs a specification and explicit selection. The project may omit main. Parameters must be Int or Bool. Results can also be Unit. Effects, generics, rejection outcomes and unsupported representations fail the build.
+
+Use an existing parent and a fresh output directory. The directory appears after linking succeeds and the header is written. JSON includes target c-lib, export, artifact and header. Compile a host client against the matching `axioven.h` with native structure packing. Link only one library providing `axioven_v1_call` per symbol namespace.
+
+Arguments use signed 64-bit slots. A Bool must be 0 or 1. The returned record contains value, status and source coordinates. Status 0 indicates success. A runtime trap returns its numeric code with zero value. Status 6004 identifies an invalid Bool. Use `axioven_v1_source(result.file)` for the file path. Independent calls can run on separate host threads. Keep the library loaded until all calls finish. See the [C example](../../examples/bank/client.c) and [boundary rules](../../specs/runtime/ffi.md).
 
 ## Diagnostic codes
 | Code | Meaning |
@@ -60,6 +69,7 @@ Run the host file directly. Run a WASI module with the [Node launcher](../../too
 | T5001–T5002 | Unexpected outcome or false expectation |
 | E6001 | Unsupported executable entry, type, expression, call or frame size |
 | E6002 | Toolchain, linking or artifact publication failure |
+| E6003 | Unknown, inaccessible or incompatible C export |
 
 ## Evidence
 The check result StaticChecked covers binding, types and effects. RuntimeEnforced describes an installed guard. Tested records a passing example. Formal status defaults to Unknown. With Z3, Proven applies to the reported scope. Violated records a reproduced failure of the obligation, including arithmetic traps. Categories can coexist and have no numerical order. Predicate IDs use a symbol and one-based source ordinal. Reordering predicates changes these IDs.

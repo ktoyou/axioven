@@ -30,6 +30,19 @@ node --no-warnings ../../tools/run-wasm.mjs target/axioven/app.wasm
 
 Both standalone commands print `80`. The [backend](docs/adr/0022.md) uses rustc at build time. The native command can run without the project, compiler or solver. The WebAssembly command needs a WASI host. The included launcher uses Node 22 or later. [Build options](docs/reference/cli.md#building-a-command) describe output paths and error handling. Runtime checks remain active regardless of solver results.
 
+## Calling a contract from C
+
+The [C client](examples/bank/client.c) calls the same withdrawal three times. From the bank directory on macOS or Linux, choose a fresh output directory and use a C11 compiler.
+
+```sh
+../../target/debug/axioven build --target c-lib --export withdraw --output bank-ffi
+cc -std=c11 -I bank-ffi client.c -L bank-ffi -laxioven \
+  -Wl,-rpath,"$PWD/bank-ffi" -o bank-ffi/client
+./bank-ffi/client
+```
+
+The first call returns 80. The second returns status 4101 at `specs/account.spec.axv:3:14` because 200 exceeds the balance. The client continues and the third call returns 75. [ABI v1](specs/runtime/ffi.md) supports a single pure operation per library with Int and Bool inputs and an Int, Bool or Unit result.
+
 ## Checking project architecture
 
 The [banking policy](examples/verified/specs/architecture.spec.axv) groups five modules into layers. Only the application can write to the console. It selects the ledger as the provider of both operations. The contracts depend on the domain alone.

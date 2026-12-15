@@ -2,6 +2,11 @@ use serde_json::{Value, json};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct SourceId(usize);
+impl SourceId {
+    pub(crate) fn number(self) -> usize {
+        self.0.saturating_add(1)
+    }
+}
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Span {
     pub file: SourceId,

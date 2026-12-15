@@ -79,3 +79,10 @@ Specify checked integer semantics and translation of straight-line preconditions
    The host and WASI probes selected [rustc](../docs/adr/0022.md) for ahead-of-time generation.
 5. Generate and run independent native and WebAssembly commands. Check diagnostics, output publication and rejection of unsupported code.
 6. Publish an explicit scalar foreign entry and run a C client, including repeated calls after traps and concurrent callers. Check all gates on both solvers and GitHub.
+   Publish a matched library and header together under [ADR-0023](../docs/adr/0023.md). Test visibility, exact boundary types, recovery and thread isolation.
+
+## 0.7 Developer Experience · next iteration
+1. Define project discovery, in-memory document overlays and diagnostic ranges for editor clients. Establish UTF-8 byte and UTF-16 position tests with multiline and non-ASCII text.
+2. Share project loading between the CLI and an initial language server. Compare open, change and close diagnostics against the CLI on the bank, transfer and protected projects.
+3. Specify formatting for both declaration styles. Retain comments, string contents and significant indentation. Require idempotence, unchanged parsed behavior and a read-only check mode before enabling file writes.
+4. Evaluate package manifests, documentation extraction, VS Code integration and source-level debugging after validating those boundaries.

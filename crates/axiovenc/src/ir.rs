@@ -35,6 +35,7 @@ pub struct Function {
 }
 #[derive(Debug)]
 pub(crate) struct TypedModule {
+    pub public_specs: std::collections::BTreeSet<String>,
     pub protected: std::collections::BTreeSet<Ty>,
     pub architecture: Option<crate::modules::architecture::Evidence>,
     pub lists: BTreeMap<Ty, Ty>,

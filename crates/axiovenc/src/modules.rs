@@ -472,6 +472,9 @@ pub fn collect(
     for f in &units {
         for d in &f.decls {
             if d.role == Role::Spec {
+                if f.header.module.is_empty() || f.header.public.contains_key(&d.name.text) {
+                    all.public_specs.insert(f.header.resolve(&d.name.text));
+                }
                 let mut scope: BTreeSet<_> = d.args.iter().map(|(n, _)| n.text.clone()).collect();
                 if let Some(n) = f.extra.aliases.get(&d.name.text) {
                     scope.insert(n.clone());

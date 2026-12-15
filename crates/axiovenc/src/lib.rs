@@ -9,7 +9,7 @@ pub use source::{Diagnostic, Sources};
 use source::{Result, Span, error};
 mod executable;
 mod ir;
-pub use executable::Executable;
+pub use executable::{CExport, Executable};
 mod operator;
 mod parser;
 mod secrets;

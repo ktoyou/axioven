@@ -35,7 +35,7 @@ impl Executable {
         code
     }
 
-    fn routines(&self, code: &mut String) -> BTreeSet<Site> {
+    pub(super) fn routines(&self, code: &mut String) -> BTreeSet<Site> {
         code.push_str("mod operator {\n");
         code.push_str(include_str!("../operator.rs"));
         code.push_str("\n}\nmod scalar {\n");

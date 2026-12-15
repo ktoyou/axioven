@@ -45,7 +45,7 @@ impl Program {
         self.lower_entry(entry, self.explicit_console())
     }
 
-    fn lower_entry(&self, entry: &str, writer: bool) -> Result<Executable> {
+    pub(super) fn lower_entry(&self, entry: &str, writer: bool) -> Result<Executable> {
         let mut lower = Lower {
             program: self,
             module: Executable {

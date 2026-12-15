@@ -1,5 +1,8 @@
 #[path = "cli/artifacts.rs"]
 mod artifacts;
+#[cfg(unix)]
+#[path = "cli/foreign.rs"]
+mod foreign;
 use serde_json::Value;
 use std::{
     fs,

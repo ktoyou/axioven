@@ -35,24 +35,29 @@ impl Stage {
         Err(io::Error::other("Cannot reserve build directory"))
     }
 
-    fn compile(&self, source: &str, target: &str) -> io::Result<()> {
+    fn compile(&self, source: &str, target: &str, destination: &Path) -> io::Result<()> {
         fs::write(self.0.join("program.rs"), source)?;
         let mut tool = Command::new("rustc");
         tool.current_dir(&self.0).args([
             "--edition=2024",
             "--crate-name",
             "axioven_generated",
-            "--crate-type=bin",
             "-C",
             "opt-level=1",
             "-C",
             "overflow-checks=yes",
             "-C",
             "panic=abort",
-            "-o",
-            "artifact",
             "program.rs",
         ]);
+        if target == "c-lib" {
+            tool.arg("--crate-type=cdylib");
+            #[cfg(target_os = "macos")]
+            tool.args(["-C", "link-arg=-Wl,-install_name,@rpath/libaxioven.dylib"]);
+        } else {
+            tool.arg("--crate-type=bin");
+        }
+        tool.arg("-o").arg(destination);
         if target == "wasm" {
             tool.args(["--target", "wasm32-wasip1"]);
         }
@@ -75,6 +80,12 @@ impl Stage {
                 result.status,
                 reason.chars().take(500).collect::<String>()
             )));
+        }
+        let output = fs::symlink_metadata(self.0.join(destination));
+        if !output.is_ok_and(|m| m.is_file() && m.len() > 0) {
+            return Err(io::Error::other(
+                "rustc did not produce a regular, nonempty artifact",
+            ));
         }
         Ok(())
     }
@@ -108,6 +119,7 @@ fn managed_directory(parent: &Path) -> io::Result<()> {
 pub(super) fn build(args: &[String]) -> Result<Value, Value> {
     let mut target = None;
     let mut output = None;
+    let mut export = None;
     let mut format = false;
     let mut it = args.iter();
     while let Some(flag) = it.next() {
@@ -116,18 +128,32 @@ pub(super) fn build(args: &[String]) -> Result<Value, Value> {
             .filter(|v| !v.is_empty() && !v.starts_with("--"))
             .ok_or_else(|| issue(USAGE))?;
         match flag.as_str() {
-            "--target" if target.is_none() && matches!(value.as_str(), "native" | "wasm") => {
+            "--target"
+                if target.is_none() && matches!(value.as_str(), "native" | "wasm" | "c-lib") =>
+            {
                 target = Some(value.as_str())
             }
             "--output" if output.is_none() => output = Some(Path::new(value)),
+            "--export" if export.is_none() => export = Some(value.as_str()),
             "--format" if !format && value == "json" => format = true,
             _ => return Err(issue(USAGE)),
         }
     }
     let target = target.unwrap_or("native");
+    if (target == "c-lib") != export.is_some() || (target == "c-lib" && output.is_none()) {
+        return Err(issue(USAGE));
+    }
     let sources = load().map_err(issue)?;
     let program = axiovenc::check(&sources).map_err(|e| e.json(&sources))?;
-    let executable = program.executable().map_err(|e| e.json(&sources))?;
+    let (source, header) = if let Some(name) = export {
+        let bundle = program
+            .c_export(name, &sources)
+            .map_err(|e| e.json(&sources))?;
+        (bundle.source, Some(bundle.header))
+    } else {
+        let executable = program.executable().map_err(|e| e.json(&sources))?;
+        (executable.command_source(&sources), None)
+    };
     let default = Path::new("target/axioven").join(if target == "wasm" {
         "app.wasm".into()
     } else {
@@ -152,8 +178,24 @@ pub(super) fn build(args: &[String]) -> Result<Value, Value> {
         )));
     }
     let stage = Stage::new(parent).map_err(failure)?;
+    if let Some(header) = header {
+        use std::env::consts::{DLL_PREFIX, DLL_SUFFIX};
+        let file = format!("{DLL_PREFIX}axioven{DLL_SUFFIX}");
+        let dir = Path::new("bundle");
+        let bundle = stage.0.join(dir);
+        fs::create_dir(&bundle).map_err(failure)?;
+        stage
+            .compile(&source, target, &dir.join(&file))
+            .map_err(failure)?;
+        fs::write(bundle.join("axioven.h"), header).map_err(failure)?;
+        fs::rename(bundle, path).map_err(failure)?;
+        return Ok(
+            json!({"schemaVersion":1,"status":"Built","target":target,"export":export,
+            "artifact":path.join(file),"header":path.join("axioven.h")}),
+        );
+    }
     stage
-        .compile(&executable.command_source(&sources), target)
+        .compile(&source, target, Path::new("artifact"))
         .map_err(failure)?;
     let artifact = stage.0.join("artifact");
     if output.is_some() {

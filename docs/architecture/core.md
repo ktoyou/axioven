@@ -69,3 +69,7 @@ The compiler lowers checked functions into a closed graph of structured instruct
 ## Command generation
 
 The [ahead-of-time backend](../adr/0022.md) emits one function per reachable routine. A labelled block gives every early return a common checked exit. The IR runner and generated code share scalar primitives. Commands retain immutable data, source coordinates, names and the snippets needed for runtime diagnostics. The CLI compiles in a private staging directory, publishes a completed file and removes intermediate source. The build toolchain and output directory are trusted. Generated commands use no unsafe code.
+
+## Foreign calls
+
+Module collection records the publicly selectable specifications before qualification consumes file headers. Binding retains that set on the checked module. The [C backend](../adr/0023.md) checks visibility and the signature before lowering the selected entry. A library receives scalar arguments by value, validates Bool inputs, and maps the first fault to a status with source coordinates. The C header includes the file map. Independent invocations own all frames and error data. Source programs cannot import foreign symbols.

@@ -1,4 +1,20 @@
-# Axioven 0.6.0-dev · Native and WebAssembly commands
+# Axioven 0.6.0-dev · Scalar compilation and C exports
+
+The [native and WASI backend](https://github.com/ktoyou/axioven/commit/3e158559f7bd016d580605fef48a5099c3f3c9eb) passed [Core CI](https://github.com/ktoyou/axioven/actions/runs/49636869566). A pure specified operation can now be exported to C. The [bank client](../examples/bank/client.c) returned 80, identified R4101 at specs/account.spec.axv line 3 column 14, then returned 75. A separate four-thread test made 8,000 calls across postcondition failures, overflow, invalid withdrawals and successes. Other tests checked Bool input validation, Unit results, private contracts, unsupported signatures and incomplete backend output. The host library exported only axioven_v1_call in the local macOS symbol inspection.
+
+Local formatting, Clippy with warnings denied, build and 98 ordinary tests passed. All 135 tests passed on each of Z3 5.5.0 and 4.13.3 including real WASI and C clients. All nine projects passed static checking, interpreter output checks and all 33 declared cases. Offline strict verification reported Unknown for every project. Both solver versions produced the same outcomes.
+
+| Strict result | Projects |
+| --- | --- |
+| Proven | bank, batch, lifecycle, rejections, verified |
+| Unknown | protected, transfer |
+| Violated | foundations, payments |
+
+The two older projects still expose unchecked credit overflow. Verification covers [specific obligations](../docs/reference/cli.md#what-a-successful-check-assumes). Both build targets produced 80 for bank. Each of the other eight example applications reported E6001 at an unsupported operation on both targets and published no file. The [scalar subset](../specs/compiler/executable-ir.md) excludes aggregate layouts, generic calls, loops, rejection outcomes and secret operations. The C boundary supports one fixed symbol per namespace and requires the matching header. Native compilation needs a trusted Rust toolchain. Windows has not been tested.
+
+Next, define editor positions and in-memory project overlays, then share project discovery with a language server. See the [0.7 plan](PLAN.md).
+
+## Historical native and WebAssembly commands
 
 The [scalar IR](https://github.com/ktoyou/axioven/commit/9508df1f09bb08e4c74b24967da5c5fa75af0e29) passed [Core CI](https://github.com/ktoyou/axioven/actions/runs/49635556415). The original bank now builds to a Mach-O arm64 executable on this host and a WASI Preview 1 module. Both printed 80. Seven scenarios per target matched interpreter stdout, stderr and exit status in an empty working directory. They covered two bank failures, short circuit and overflow, recursion, refined Decimal constraints and an explicit writer. Separate tests exercised publication, invalid options, a redirected target directory, unsupported source and a missing backend.
 
