@@ -4,6 +4,7 @@ pub enum TokenKind {
     Id,
     Keyword,
     Int,
+    Decimal,
     Str,
     Bool,
     Symbol,
@@ -47,7 +48,19 @@ pub fn lex(file: SourceId, input: &str) -> Result<Vec<Token>> {
                 while let Some((_, x)) = it.next_if(|(_, x)| x.is_ascii_digit()) {
                     text.push(x)
                 }
-                TokenKind::Int
+                let mut look = it.clone();
+                if matches!(look.next(), Some((_, '.')))
+                    && look.next().is_some_and(|(_, x)| x.is_ascii_digit())
+                {
+                    it.next();
+                    text.push('.');
+                    while let Some((_, x)) = it.next_if(|(_, x)| x.is_ascii_digit()) {
+                        text.push(x)
+                    }
+                    TokenKind::Decimal
+                } else {
+                    TokenKind::Int
+                }
             }
             '"' => {
                 text.clear();

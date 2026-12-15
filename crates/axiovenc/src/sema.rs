@@ -1,18 +1,37 @@
+use crate::domain::{Domain, Kind};
 use crate::{Result, Span, error, ir::*, lexer::Token, tree::*};
 use std::collections::{BTreeMap, BTreeSet};
 pub type Symbols = BTreeMap<String, Signature>;
 type Scope = BTreeMap<String, Ty>;
 #[derive(Default)]
 pub struct Types {
+    pub domain: Domain,
+    pub outcomes: BTreeMap<String, Ty>,
     names: BTreeMap<String, usize>,
-    fields: Vec<BTreeMap<String, Ty>>,
+    pub fields: Vec<BTreeMap<String, Ty>>,
 }
 impl Types {
-    pub fn collect(decls: &BTreeMap<String, Decl>) -> Result<Self> {
-        let mut types = Self::default();
+    pub fn collect(decls: &BTreeMap<String, Decl>, domain: Domain) -> Result<Self> {
+        let mut types = Self {
+            domain,
+            ..Self::default()
+        };
+        for d in decls.values() {
+            if types.domain.names.contains_key(&d.name.text) {
+                return Err(error(
+                    "E2002",
+                    "types",
+                    d.name.span,
+                    "Type name already in use",
+                ));
+            }
+        }
         let entities: Vec<_> = decls.values().filter(|d| d.role == Role::Entity).collect();
         for (i, d) in entities.iter().enumerate() {
-            if matches!(d.name.text.as_str(), "Int" | "String" | "Bool" | "Unit") {
+            if matches!(
+                d.name.text.as_str(),
+                "Int" | "String" | "Bool" | "Unit" | "Decimal"
+            ) {
                 return Err(error(
                     "E2002",
                     "types",
@@ -59,15 +78,17 @@ impl Types {
     }
     fn ty(&self, t: &Token) -> Result<Ty> {
         match t.text.as_str() {
+            "Decimal" => Ok(Ty::Decimal),
             "Int" => Ok(Ty::Int),
             "String" => Ok(Ty::String),
             "Bool" => Ok(Ty::Bool),
             "Unit" => Ok(Ty::Unit),
             n => self
+                .domain
                 .names
                 .get(n)
                 .copied()
-                .map(Ty::Entity)
+                .or_else(|| self.names.get(n).copied().map(Ty::Entity))
                 .ok_or_else(|| error("E2001", "types", t.span, format!("Unknown type {n}"))),
         }
     }
@@ -97,10 +118,17 @@ impl Types {
                 .find(|(_, i)| **i == id)
                 .map(|(n, _)| n.clone())
                 .unwrap_or_default(),
+            Ty::Named(_) => self
+                .domain
+                .names
+                .iter()
+                .find(|(_, ty)| **ty == t)
+                .map(|(n, _)| n.clone())
+                .unwrap_or_default(),
             _ => format!("{t:?}"),
         }
     }
-    fn expect(&self, span: Span, actual: Ty, want: Ty) -> Result<()> {
+    pub fn expect(&self, span: Span, actual: Ty, want: Ty) -> Result<()> {
         if actual != want {
             return Err(error(
                 "E2003",
@@ -120,6 +148,7 @@ pub struct Checker<'a> {
     symbols: &'a Symbols,
     types: &'a Types,
     scopes: Vec<Scope>,
+    pub implicit_receiver: bool,
     output: Ty,
 }
 impl<'a> Checker<'a> {
@@ -127,18 +156,56 @@ impl<'a> Checker<'a> {
         Self {
             symbols,
             types,
+            implicit_receiver: false,
             scopes: vec![sig.params.iter().cloned().collect()],
             output: sig.output,
         }
     }
-    fn expr(&self, e: Expr) -> Result<Expr<Ty>> {
+    pub fn fixture(&self, e: Expr) -> Result<Expr<Ty>> {
+        Self {
+            symbols: self.symbols,
+            types: self.types,
+            implicit_receiver: false,
+            scopes: vec![],
+            output: Ty::Unit,
+        }
+        .expr(e)
+    }
+    pub fn bind_local(&mut self, n: String, t: Ty) {
+        if let Some(scope) = self.scopes.last_mut() {
+            scope.insert(n, t);
+        }
+    }
+    pub fn expr(&self, e: Expr) -> Result<Expr<Ty>> {
         use Op::*;
         let span = e.span;
         let (node, ty) = match e.node {
+            Node::Variant(_) | Node::Wrap(_) => {
+                return Err(error(
+                    "E2003",
+                    "types",
+                    span,
+                    "Unexpected lowered expression",
+                ));
+            }
+            Node::Decimal(i) => (Node::Decimal(i), Ty::Decimal),
             Node::Int(i) => (Node::Int(i), Ty::Int),
             Node::Bool(b) => (Node::Bool(b), Ty::Bool),
             Node::Str(s) => (Node::Str(s), Ty::String),
             Node::Name(n) => {
+                if self.implicit_receiver && !self.scopes.iter().any(|scope| scope.contains_key(&n))
+                {
+                    let base = Expr {
+                        node: Node::Name("self".into()),
+                        span,
+                        ty: (),
+                    };
+                    return self.expr(Expr {
+                        node: Node::Field(Box::new(base), n),
+                        span,
+                        ty: (),
+                    });
+                }
                 let t = self
                     .scopes
                     .iter()
@@ -151,25 +218,73 @@ impl<'a> Checker<'a> {
                 (Node::Name(n), t)
             }
             Node::Field(base, key) => {
+                if let Node::Name(n) = &base.node
+                    && !self.scopes.iter().any(|scope| scope.contains_key(n))
+                    && let Some(&ty) = self.types.domain.names.get(n)
+                    && let Some(Kind::Enumeration(members)) = self.types.domain.kind(ty)
+                {
+                    if !members.contains(&key) {
+                        return Err(error(
+                            "E2012",
+                            "types",
+                            span,
+                            format!("Unknown variant {n}.{key}"),
+                        ));
+                    }
+                    return Ok(Expr {
+                        span,
+                        ty,
+                        node: Node::Variant(format!("{n}.{key}")),
+                    });
+                }
                 let base = self.expr(*base)?;
-                let Ty::Entity(id) = base.ty else {
-                    return Err(error(
+                let field = match base.ty {
+                    Ty::Entity(id) => self
+                        .types
+                        .fields
+                        .get(id)
+                        .and_then(|fields| fields.get(&key))
+                        .copied(),
+                    t => match self.types.domain.kind(t) {
+                        Some(Kind::Outcome { value, error }) => match key.as_str() {
+                            "accepted" => Some(Ty::Bool),
+                            "value" => Some(*value),
+                            "error" => Some(*error),
+                            _ => None,
+                        },
+                        _ => None,
+                    },
+                }
+                .ok_or_else(|| {
+                    error(
                         "E2008",
                         "types",
                         span,
-                        "Field access requires an entity",
-                    ));
-                };
-                let field = self
-                    .types
-                    .fields
-                    .get(id)
-                    .and_then(|fields| fields.get(&key))
-                    .copied()
-                    .ok_or_else(|| error("E2008", "types", span, format!("Unknown field {key}")))?;
+                        format!("Unknown field {key} on {}", self.types.describe(base.ty)),
+                    )
+                })?;
                 (Node::Field(Box::new(base), key), field)
             }
             Node::Call(n, args) => {
+                if let Some(&ty) = self.types.domain.names.get(&n)
+                    && let Some(Kind::Refined { base, .. }) = self.types.domain.kind(ty)
+                {
+                    let [arg]: [Expr; 1] = args.try_into().map_err(|_| {
+                        error(
+                            "E2006",
+                            "types",
+                            span,
+                            "Value constructor expects one argument",
+                        )
+                    })?;
+                    let arg = self.expr(arg)?;
+                    self.types.expect(arg.span, arg.ty, *base)?;
+                    return Ok(Expr {
+                        span,
+                        ty,
+                        node: Node::Wrap(Box::new(arg)),
+                    });
+                }
                 let sig = if n == "print" {
                     None
                 } else {
@@ -212,22 +327,63 @@ impl<'a> Checker<'a> {
                         self.types.expect(a.span, a.ty, *t)?
                     }
                 }
-                (Node::Call(n, args), sig.map_or(Ty::Unit, |s| s.output))
+                let output = self
+                    .types
+                    .outcomes
+                    .get(&n)
+                    .copied()
+                    .unwrap_or_else(|| sig.map_or(Ty::Unit, |s| s.output));
+                (Node::Call(n, args), output)
             }
             Node::Unary(op, x) => {
                 let x = self.expr(*x)?;
-                let t = if op == Not { Ty::Bool } else { Ty::Int };
+                let t = if op == Not {
+                    Ty::Bool
+                } else if matches!(self.types.domain.base(x.ty), Ty::Int | Ty::Decimal) {
+                    x.ty
+                } else {
+                    Ty::Int
+                };
                 self.types.expect(x.span, x.ty, t)?;
                 (Node::Unary(op, Box::new(x)), t)
             }
             Node::Binary(op, l, r) => {
-                let l = self.expr(*l)?;
-                let r = self.expr(*r)?;
+                let mut l = self.expr(*l)?;
+                let mut r = self.expr(*r)?;
+                // A zero literal is a comparison boundary, never a constructed quantity.
+                if matches!(op, Eq | Ne | Lt | Le | Gt | Ge) {
+                    let (zero, other) = if matches!(l.node, Node::Int(0)) {
+                        (&mut l, r.ty)
+                    } else {
+                        (&mut r, l.ty)
+                    };
+                    let base = self.types.domain.base(other);
+                    if matches!(zero.node, Node::Int(0)) && matches!(base, Ty::Int | Ty::Decimal) {
+                        if base == Ty::Decimal {
+                            zero.node = Node::Decimal(crate::decimal::Decimal(0))
+                        }
+                        zero.ty = other;
+                    }
+                }
+                let base = self.types.domain.base(l.ty);
+                let numeric = if matches!(base, Ty::Int | Ty::Decimal) {
+                    l.ty
+                } else {
+                    Ty::Int
+                };
+                if matches!(op, Mul | Div | Rem) && matches!(l.ty, Ty::Named(_)) {
+                    return Err(error(
+                        "E2003",
+                        "types",
+                        span,
+                        "Refined quantities only support addition and subtraction",
+                    ));
+                }
                 let (arg, out) = match op {
                     Eq | Ne => (l.ty, Ty::Bool),
                     And | Or => (Ty::Bool, Ty::Bool),
-                    Lt | Le | Gt | Ge => (Ty::Int, Ty::Bool),
-                    _ => (Ty::Int, Ty::Int),
+                    Lt | Le | Gt | Ge => (numeric, Ty::Bool),
+                    _ => (numeric, numeric),
                 };
                 self.types.expect(l.span, l.ty, arg)?;
                 self.types.expect(r.span, r.ty, arg)?;

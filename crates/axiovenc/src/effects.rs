@@ -17,7 +17,7 @@ fn calls<'a>(e: &'a Expr<Ty>, out: &mut Calls<'a>) {
             calls(a, out);
             calls(b, out)
         }
-        Node::Unary(_, a) | Node::Field(a, _) => calls(a, out),
+        Node::Wrap(a) | Node::Unary(_, a) | Node::Field(a, _) => calls(a, out),
         _ => (),
     }
 }
@@ -36,11 +36,12 @@ fn block<'a>(body: &'a [Stmt<Ty>], out: &mut Calls<'a>) {
 }
 /// Parse, bind, type check and enforce transitive permissions before execution.
 pub fn check(files: &Sources) -> Result<Program> {
-    let functions = crate::binding::bind(files)?;
+    let module = crate::binding::bind(files)?;
+    let functions = &module.functions;
     let mut reverse: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
     let mut work = VecDeque::from(["print"]);
     let mut edges = BTreeMap::new();
-    for (name, f) in &functions {
+    for (name, f) in functions {
         let mut direct = vec![];
         block(&f.body, &mut direct);
         if f.sig.console {
@@ -99,9 +100,15 @@ pub fn check(files: &Sources) -> Result<Program> {
             work.extend(parents)
         }
     }
-    for (name, f) in &functions {
+    for (name, f) in functions {
         let mut forbidden = vec![];
         for (_, e) in &f.contracts {
+            calls(e, &mut forbidden)
+        }
+        for (_, e) in &f.branches.rejects {
+            calls(e, &mut forbidden)
+        }
+        for e in &f.branches.failure {
             calls(e, &mut forbidden)
         }
         let predicates = forbidden.len();
@@ -139,7 +146,7 @@ pub fn check(files: &Sources) -> Result<Program> {
             }
         }
     }
-    Ok(Program(functions))
+    Ok(Program(module))
 }
 #[test]
 fn effects() {

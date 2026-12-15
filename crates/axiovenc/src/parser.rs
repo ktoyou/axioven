@@ -249,7 +249,14 @@ impl Parser {
                     } else {
                         Op::Not
                     };
-                    if op == Op::Sub
+                    if op == Op::Sub && self.peek().kind == K::Decimal {
+                        let literal = self.pop();
+                        span.end = literal.span.end;
+                        Node::Decimal(crate::decimal::Decimal::parse(
+                            &format!("-{}", literal.text),
+                            span,
+                        )?)
+                    } else if op == Op::Sub
                         && self.peek().kind == K::Int
                         && self.peek().text.trim_start_matches('0') == "9223372036854775808"
                     {
@@ -263,6 +270,9 @@ impl Parser {
                 }
                 "result" => Node::Name(self.pop().text),
                 _ => match self.peek().kind {
+                    K::Decimal => {
+                        Node::Decimal(crate::decimal::Decimal::parse(&self.pop().text, span)?)
+                    }
                     K::Int => Node::Int(self.pop().text.parse().map_err(|_| {
                         error("E1102", "parser", span, "Integer outside Int range")
                     })?),

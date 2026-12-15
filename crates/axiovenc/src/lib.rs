@@ -1,5 +1,8 @@
 //! Axioven compiler and checked interpreter.
 #![forbid(unsafe_code)]
+mod cases;
+mod decimal;
+mod domain;
 mod lexer;
 mod source;
 pub use source::{Diagnostic, Sources};

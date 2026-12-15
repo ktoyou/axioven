@@ -1,12 +1,51 @@
-use crate::{Program, Sources};
+use crate::{Program, Sources, Span, domain::Kind};
 use serde_json::{Value, json};
 
+struct Report<'a> {
+    sources: &'a Sources,
+    requirements: Vec<Value>,
+    missing: usize,
+}
+impl Report<'_> {
+    fn record(
+        &mut self,
+        name: &str,
+        id: &str,
+        kind: &str,
+        span: Span,
+        implementation: Span,
+        mechanism: &str,
+    ) {
+        let structural = kind == "unchanged";
+        let mut evidence =
+            vec![json!({"mechanism":"type and purity checks","result":"StaticChecked"})];
+        let limitations = if structural {
+            evidence.push(json!({"mechanism":mechanism,"result":"StaticChecked"}));
+            vec!["Immutable arguments only. No external storage guarantee"]
+        } else {
+            self.missing += 1;
+            evidence.push(json!({"mechanism":mechanism,"result":"RuntimeEnforced"}));
+            evidence.push(json!({"mechanism":"formal proof","result":"Unknown"}));
+            vec!["Only executed paths are guarded", "No solver backend"]
+        };
+        self.requirements.push(json!({
+            "requirementId":format!("{name}.{id}"),"symbol":name,"kind":kind,
+            "condition":self.sources.snippet(span),
+            "specification":self.sources.location(span),"implementation":self.sources.location(implementation),
+            "evidence":evidence,"limitations":limitations,
+            "assumptions":["Execution uses the checked interpreter"]
+        }));
+    }
+}
 impl Program {
-    /// Report available mechanisms without executing code or assuming proof.
-    /// Use the same sources that were passed to check.
+    /// Report mechanisms without executing main or examples. Use the original source collection.
     pub fn verification(&self, sources: &Sources) -> Value {
-        let mut requirements = vec![];
-        for (name, f) in &self.0 {
+        let mut report = Report {
+            sources,
+            requirements: vec![],
+            missing: 0,
+        };
+        for (name, f) in &self.0.functions {
             for (index, (post, e)) in f.contracts.iter().enumerate() {
                 let kind = if f.constructor {
                     "invariant"
@@ -15,31 +54,66 @@ impl Program {
                 } else {
                     "requires"
                 };
-                requirements.push(json!({
-                    "requirementId": format!("{name}.{}", index + 1),
-                    "symbol": name,
-                    "kind": kind,
-                    "condition": sources.snippet(e.span),
-                    "specification": sources.location(e.span),
-                    "implementation": sources.location(f.sig.span),
-                    "evidence": [
-                        {"mechanism": "type and purity checks", "result": "StaticChecked"},
-                        {"mechanism": "interpreter guard", "result": "RuntimeEnforced"},
-                        {"mechanism": "formal proof", "result": "Unknown"}
-                    ],
-                    "limitations": ["Only executed calls are guarded", "No solver backend"],
-                    "assumptions": ["Execution uses the checked interpreter"]
-                }))
+                report.record(
+                    name,
+                    &(index + 1).to_string(),
+                    kind,
+                    e.span,
+                    f.sig.span,
+                    "interpreter guard",
+                );
+            }
+            for (index, (reason, e)) in f.branches.rejects.iter().enumerate() {
+                report.record(
+                    name,
+                    &format!("reject.{}", index + 1),
+                    "reject",
+                    e.span,
+                    reason.span,
+                    &format!("ordered rejection as {name}Error.{}", reason.text),
+                );
+            }
+            for (index, e) in f.branches.failure.iter().enumerate() {
+                report.record(
+                    name,
+                    &format!("failure.{}", index + 1),
+                    "failure",
+                    e.span,
+                    f.sig.span,
+                    "rejection guard",
+                );
+            }
+            for input in &f.branches.unchanged {
+                report.record(
+                    name,
+                    &format!("unchanged.{}", input.text),
+                    "unchanged",
+                    input.span,
+                    f.sig.span,
+                    "immutable inputs and skipped implementation",
+                );
+            }
+        }
+        for (name, ty) in &self.0.domain.names {
+            if let Some(Kind::Refined { checks, .. }) = self.0.domain.kind(*ty) {
+                for (idx, c) in checks.iter().enumerate() {
+                    report.record(
+                        name,
+                        &format!("constraint.{}", idx + 1),
+                        "constraint",
+                        c.span,
+                        c.span,
+                        "construction and arithmetic checks",
+                    );
+                }
             }
         }
         json!({
-            "schemaVersion": 1,
-            "staticChecks": "StaticChecked",
+            "schemaVersion": 1,"staticChecks": "StaticChecked",
             "checks": ["binding", "types", "effects"],
-            "formalVerification": "Unknown",
-            "solverAvailable": false,
-            "missingProofs": requirements.len(),
-            "requirements": requirements
+            "formalVerification": "Unknown","solverAvailable": false,
+            "missingProofs": report.missing,"requirements":report.requirements,
+            "examplesDeclared":self.0.cases.len()
         })
     }
 }

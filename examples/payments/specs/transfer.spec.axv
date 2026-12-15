@@ -1,0 +1,43 @@
+spec Transfer
+    input
+        sender: Account
+        receiver: Account
+        amount: Money
+    output
+        receipt: Receipt
+    reject
+        when amount is zero
+            InvalidAmount
+        when sender.id = receiver.id
+            SameAccount
+        when sender is not Available
+            SenderUnavailable
+        when receiver is not Available
+            ReceiverUnavailable
+        when sender.currency != receiver.currency
+            CurrencyMismatch
+        when sender.balance < amount
+            InsufficientFunds
+        when amount > sender.dailyLimit - sender.dailySpent
+            DailyLimitExceeded
+    failure
+        sender remains unchanged
+        receiver remains unchanged
+    success
+        sender.balance decreases by amount
+        receiver.balance increases by amount
+        sender.dailySpent increases by amount
+        receipt.amount = amount
+    guarantees
+        sender.balance + receiver.balance remains unchanged
+        sender.id remains unchanged
+        receiver.id remains unchanged
+        sender.status remains unchanged
+        receiver.status remains unchanged
+        sender.currency remains unchanged
+        receiver.currency remains unchanged
+        sender.dailyLimit remains unchanged
+        receiver.dailyLimit remains unchanged
+        receiver.dailySpent remains unchanged
+    effects
+        none

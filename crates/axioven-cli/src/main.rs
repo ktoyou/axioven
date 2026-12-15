@@ -9,7 +9,7 @@ use std::{
     process::ExitCode,
 };
 
-const USAGE: &str = "axioven --version | new NAME | check [--format json] | run | verify [--strict] [--format json]";
+const USAGE: &str = "axioven --version | new NAME | check [--format json] | run | test [--format json] | verify [--strict] [--format json]";
 fn issue(message: impl ToString) -> Value {
     json!({"schemaVersion":1,"code":"E0001","phase":"project","severity":"error","message":message.to_string(),"location":null,"related":[],"details":{}})
 }
@@ -137,7 +137,7 @@ fn dispatch(args: &[String], json: bool) -> Result<bool, Value> {
         }
         ("--help", []) => writeln!(out, "{USAGE}").map_err(issue)?,
         ("new", [name]) => create(name).map_err(issue)?,
-        ("check" | "verify" | "run", _) => {
+        ("check" | "verify" | "run" | "test", _) => {
             let mut strict = false;
             let mut format = false;
             let mut it = rest.iter();
@@ -154,7 +154,35 @@ fn dispatch(args: &[String], json: bool) -> Result<bool, Value> {
             }
             let sources = load().map_err(issue)?;
             let p = check(&sources).map_err(|e| e.json(&sources))?;
-            if cmd == "run" {
+            if cmd == "test" {
+                let report = p.test(&sources).map_err(|e| e.json(&sources))?;
+                if json {
+                    writeln!(out, "{report}").map_err(issue)?
+                } else {
+                    if let Some(cases) = report["cases"].as_array() {
+                        for case in cases {
+                            writeln!(
+                                out,
+                                "{} {}.{}",
+                                string(&case["status"]),
+                                string(&case["operation"]),
+                                string(&case["case"])
+                            )
+                            .map_err(issue)?;
+                            if !case["diagnostic"].is_null() {
+                                writeln!(out, "{}", human(&case["diagnostic"])).map_err(issue)?
+                            }
+                        }
+                    }
+                    writeln!(
+                        out,
+                        "{} cases, {} failed",
+                        report["total"], report["failed"]
+                    )
+                    .map_err(issue)?
+                }
+                return Ok(report["failed"] == 0 && report["total"] != 0);
+            } else if cmd == "run" {
                 p.run(&mut out).map_err(|e| e.json(&sources))?
             } else if cmd == "check" {
                 if json {
@@ -178,9 +206,14 @@ fn dispatch(args: &[String], json: bool) -> Result<bool, Value> {
                     writeln!(out,"StaticChecked — binding, types and effects\nFormal verification: Unknown (no solver)\nMissing proofs: {}",report["missingProofs"]).map_err(issue)?;
                     if let Some(items) = report["requirements"].as_array() {
                         for r in items {
+                            let evidence = if r["kind"] == "unchanged" {
+                                "StaticChecked for immutable inputs"
+                            } else {
+                                "RuntimeEnforced on executed paths, proof Unknown"
+                            };
                             writeln!(
                                 out,
-                                "{}{} {} — {} [RuntimeEnforced on executed calls, proof Unknown]",
+                                "{}{} {} — {} [{evidence}]",
                                 location(&r["specification"]),
                                 string(&r["requirementId"]),
                                 string(&r["kind"]),

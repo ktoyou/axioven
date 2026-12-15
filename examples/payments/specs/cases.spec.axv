@@ -1,0 +1,91 @@
+examples Transfer
+
+    case ExactCents
+        given
+            sender = Account(1, Currency.RUB, AccountStatus.Active, Money(100.00), Money(0.00), Money(100.00))
+            receiver = Account(2, Currency.RUB, AccountStatus.Active, Money(0.10), Money(0.00), Money(100.00))
+            amount = Money(0.20)
+        expect
+            receipt.sender.balance = Money(99.80)
+            receipt.receiver.balance = Money(0.30)
+            receipt.sender.dailySpent = Money(0.20)
+
+    case EntireBalance
+        given
+            sender = Account(1, Currency.RUB, AccountStatus.Active, Money(100.00), Money(0.00), Money(100.00))
+            receiver = Account(2, Currency.RUB, AccountStatus.Active, Money(0.10), Money(0.00), Money(100.00))
+            amount = Money(100.00)
+        expect
+            receipt.sender.balance = Money(0.00)
+            receipt.receiver.balance = Money(100.10)
+            receipt.sender.dailySpent = Money(100.00)
+
+    case ZeroBeforeSameAccount
+        given
+            sender = Account(1, Currency.RUB, AccountStatus.Active, Money(100.00), Money(0.00), Money(100.00))
+            receiver = Account(1, Currency.RUB, AccountStatus.Active, Money(0.10), Money(0.00), Money(100.00))
+            amount = Money(0.00)
+        expect
+            rejection is InvalidAmount
+            sender remains unchanged
+            receiver remains unchanged
+
+    case SelfTransfer
+        given
+            sender = Account(1, Currency.RUB, AccountStatus.Active, Money(100.00), Money(0.00), Money(100.00))
+            receiver = Account(1, Currency.RUB, AccountStatus.Active, Money(0.10), Money(0.00), Money(100.00))
+            amount = Money(1.00)
+        expect
+            rejection is SameAccount
+            sender remains unchanged
+            receiver remains unchanged
+
+    case FrozenSender
+        given
+            sender = Account(1, Currency.RUB, AccountStatus.Blocked, Money(100.00), Money(0.00), Money(100.00))
+            receiver = Account(2, Currency.RUB, AccountStatus.Active, Money(0.10), Money(0.00), Money(100.00))
+            amount = Money(1.00)
+        expect
+            rejection is SenderUnavailable
+            sender remains unchanged
+            receiver remains unchanged
+
+    case ClosedReceiver
+        given
+            sender = Account(1, Currency.RUB, AccountStatus.Active, Money(100.00), Money(0.00), Money(100.00))
+            receiver = Account(2, Currency.RUB, AccountStatus.Closed, Money(0.10), Money(0.00), Money(100.00))
+            amount = Money(1.00)
+        expect
+            rejection is ReceiverUnavailable
+            sender remains unchanged
+            receiver remains unchanged
+
+    case DifferentCurrencies
+        given
+            sender = Account(1, Currency.RUB, AccountStatus.Active, Money(100.00), Money(0.00), Money(100.00))
+            receiver = Account(2, Currency.EUR, AccountStatus.Active, Money(0.10), Money(0.00), Money(100.00))
+            amount = Money(1.00)
+        expect
+            rejection is CurrencyMismatch
+            sender remains unchanged
+            receiver remains unchanged
+
+    case InsufficientFunds
+        given
+            sender = Account(1, Currency.RUB, AccountStatus.Active, Money(100.00), Money(0.00), Money(100.00))
+            receiver = Account(2, Currency.RUB, AccountStatus.Active, Money(0.10), Money(0.00), Money(100.00))
+            amount = Money(150.00)
+        expect
+            rejection is InsufficientFunds
+            sender remains unchanged
+            receiver remains unchanged
+
+    case OverDailyLimit
+        given
+            sender = Account(1, Currency.RUB, AccountStatus.Active, Money(100.00), Money(80.00), Money(100.00))
+            receiver = Account(2, Currency.RUB, AccountStatus.Active, Money(0.10), Money(0.00), Money(100.00))
+            amount = Money(20.01)
+        expect
+            rejection is DailyLimitExceeded
+            sender remains unchanged
+            receiver remains unchanged

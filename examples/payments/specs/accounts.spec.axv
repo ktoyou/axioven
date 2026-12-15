@@ -1,0 +1,38 @@
+value Money
+    based on Decimal
+    constraints
+        precision is 2
+        minimum is 0
+
+enum AccountStatus
+    Active
+    Blocked
+    Closed
+
+enum Currency
+    RUB
+    EUR
+
+entity Account
+    fields
+        id: Int
+        currency: Currency
+        status: AccountStatus
+        balance: Money
+        dailySpent: Money
+        dailyLimit: Money
+    invariants
+        dailySpent must not exceed dailyLimit
+
+entity Receipt
+    fields
+        sender: Account
+        receiver: Account
+        amount: Money
+    invariants
+        amount is positive
+
+concept Available
+    applies to Account
+    means
+        status = AccountStatus.Active

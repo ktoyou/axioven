@@ -1,3 +1,5 @@
+use crate::domain::{Branches, Extras, Kind};
+use crate::ir::TypedModule;
 use crate::{
     Result, Sources, error,
     ir::Function,
@@ -6,13 +8,14 @@ use crate::{
 };
 use std::collections::BTreeMap;
 type Table = BTreeMap<String, Decl>;
-pub fn bind(files: &Sources) -> Result<BTreeMap<String, Function>> {
+pub fn bind(files: &Sources) -> Result<TypedModule> {
+    let mut extra = Extras::default();
     let mut specs = Table::new();
     let mut bodies = Table::new();
     for (id, path, text) in files.files() {
         let tokens = crate::lexer::lex(id, text)?;
         let decls = if path.ends_with(".spec.axv") && crate::declarative::recognizes(&tokens) {
-            crate::declarative::parse(text, tokens)?
+            crate::declarative::parse(text, tokens, &mut extra)?
         } else {
             crate::parser::parse(tokens)?
         };
@@ -58,7 +61,7 @@ pub fn bind(files: &Sources) -> Result<BTreeMap<String, Function>> {
             ));
         }
     }
-    let types = Types::collect(&bodies)?;
+    let mut types = Types::collect(&bodies, std::mem::take(&mut extra.domain))?;
     let mut symbols = Symbols::new();
     for (n, d) in &bodies {
         let mut sig = types.signature(d)?;
@@ -102,12 +105,49 @@ pub fn bind(files: &Sources) -> Result<BTreeMap<String, Function>> {
         }
         symbols.insert(n.clone(), sig);
     }
+    for (name, branch) in &extra.branches {
+        let Some(sig) = symbols.get(name) else {
+            continue;
+        };
+        let err_name = format!("{name}Error");
+        let err = *types
+            .domain
+            .names
+            .get(&err_name)
+            .ok_or_else(|| error("E2012", "types", sig.span, "Missing error type"))?;
+        let mut outcome = crate::lexer::Token {
+            kind: crate::lexer::TokenKind::Id,
+            text: format!("{name}Outcome"),
+            span: sig.span,
+        };
+        if let Some((reason, _)) = branch.rejects.first() {
+            outcome.span = reason.span;
+        }
+        if symbols.contains_key(&outcome.text) {
+            return Err(error(
+                "E2002",
+                "types",
+                outcome.span,
+                "Outcome name already used",
+            ));
+        }
+        let ty = types.domain.register(
+            &outcome,
+            Kind::Outcome {
+                value: sig.output,
+                error: err,
+            },
+        )?;
+        types.outcomes.insert(name.clone(), ty);
+    }
+    let cases = crate::cases::check_cases(&mut extra, &symbols, &types, &bodies)?;
     let mut out = BTreeMap::new();
     for (n, d) in bodies {
         let Some(sig) = symbols.get(&n) else {
             return Err(error("E2105", "binding", d.name.span, "Missing signature"));
         };
         let mut checker = Checker::new(&symbols, sig, &types);
+        checker.implicit_receiver = d.role == Role::Concept;
         let mut contracts = vec![];
         let mut spec = None;
         if let Some(s) = specs.remove(&n) {
@@ -115,6 +155,18 @@ pub fn bind(files: &Sources) -> Result<BTreeMap<String, Function>> {
             for (post, e) in s.contracts {
                 contracts.push((post, checker.predicate(post, e)?))
             }
+        }
+        let mut branches = Branches::default();
+        if let Some(raw) = extra.branches.remove(&n) {
+            for (reason, pred) in raw.rejects {
+                branches
+                    .rejects
+                    .push((reason, checker.predicate(false, pred)?))
+            }
+            for pred in raw.failure {
+                branches.failure.push(checker.predicate(false, pred)?)
+            }
+            branches.unchanged = raw.unchanged;
         }
         let constructor = d.role == Role::Entity;
         let body = if constructor {
@@ -130,6 +182,7 @@ pub fn bind(files: &Sources) -> Result<BTreeMap<String, Function>> {
             n,
             Function {
                 constructor,
+                branches,
                 sig: sig.clone(),
                 spec,
                 contracts,
@@ -137,7 +190,11 @@ pub fn bind(files: &Sources) -> Result<BTreeMap<String, Function>> {
             },
         );
     }
-    Ok(out)
+    Ok(TypedModule {
+        functions: out,
+        domain: types.domain,
+        cases,
+    })
 }
 #[cfg(test)]
 pub fn pair(spec: &str, body: &str) -> Sources {

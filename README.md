@@ -5,6 +5,32 @@ A general-purpose, specification-first programming language designed for human-g
 
 The owner defines the contract. Humans or agents supply implementations. The compiler checks signatures, types and effects. The interpreter checks predicates on executed calls. Formal proof remains unknown.
 
+## Axioven 0.2.0-dev · Executable transfer specification
+
+Use stable Rust with Cargo, rustfmt and Clippy. From the repository root run the [payments example](examples/payments/specs/transfer.spec.axv).
+
+```sh
+cargo build --workspace
+cd examples/payments
+../../target/debug/axioven check
+../../target/debug/axioven test
+../../target/debug/axioven run
+../../target/debug/axioven verify --format json
+```
+
+The [nine executable cases](examples/payments/specs/cases.spec.axv) cover exact cents, the entire balance and seven business rejections. The example prints 99.80, 0.30 and TransferError.InsufficientFunds. Each operation takes immutable snapshots. No external storage is involved.
+
+```text
+    reject
+        when sender.balance < amount
+            InsufficientFunds
+    failure
+        sender remains unchanged
+        receiver remains unchanged
+```
+
+The first matching guard returns an operation-specific error before entering the implementation. A caller checks `paid.accepted` before using `paid.value` or `paid.error`. A violated contract still traps. See [exact amounts, outcomes and cases](specs/language/outcomes.md) and [the design trade-offs](docs/adr/0009.md).
+
 ## Try a declarative contract
 
 The [transfer example](examples/transfer/specs/transfer.spec.axv) checks a pure operation over immutable account snapshots. Its [domain concepts](examples/transfer/specs/concepts.spec.axv) are defined by the project. The compiler parses them offline.

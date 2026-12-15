@@ -5,8 +5,9 @@ pub(super) enum Context<'a> {
         output: Option<&'a str>,
         inputs: &'a [(Token, Token)],
     },
-    Concept(&'a [(Token, Token)]),
+    Concept,
     Invariant,
+    Example,
 }
 fn expr(span: Span, node: Node<()>) -> Expr {
     Expr { span, ty: (), node }
@@ -37,15 +38,17 @@ impl Context<'_> {
     fn resolve(&self, e: &mut Expr) -> Result<()> {
         match &mut e.node {
             Node::Name(n) => match self {
-                Self::Concept(args) if !args.iter().any(|(id, _)| id.text == *n) => {
-                    e.node = field(e.span, "self", n.clone());
-                }
                 Self::Operation {
                     output: Some(alias),
                     ..
                 } if n == alias => *n = "result".into(),
                 _ => (),
             },
+            Node::Call(_, args) if matches!(self, Self::Example) => {
+                for arg in args {
+                    self.resolve(arg)?
+                }
+            }
             Node::Call(..) => {
                 return Err(invalid(
                     e.span,

@@ -57,7 +57,10 @@ impl Drop for Project {
 #[test]
 fn cli() {
     let p = Project::new("cli");
-    assert_eq!(p.command(&["--version"], true).stdout, b"axioven 0.1.0\n");
+    assert_eq!(
+        p.command(&["--version"], true).stdout,
+        b"axioven 0.2.0-dev\n"
+    );
     p.command(&["new", "bank"], false);
     assert_eq!(p.command(&["run"], true).stdout, b"Hello, Axioven!\n");
     p.command(&["verify", "--strict"], true);
@@ -195,5 +198,55 @@ fn declarative_transfer_cli() {
                 |r| r["condition"] == "sender satisfies SufficientFunds(amount)"
                     && r["specification"]["line"] == 14
             )
+    );
+}
+
+#[test]
+fn command_test_isolated_and_machine_readable() {
+    let p = Project::new("examples");
+    let args = ["test", "--format", "json"];
+    assert_eq!(p.json(&args, false)["total"], 0);
+    p.write(
+        "src/main.axv",
+        "implement Double(x:Int)->Int{print(x);return x*2;} fn main()->Unit{1/0;}",
+    );
+    let spec = "spec Double
+    input
+        x: Int
+    output
+        doubled: Int
+    effects
+        allow Console.Write
+
+examples Double
+    case First
+        given
+            x = 5
+        expect
+            doubled = 10
+    case Next
+        given
+            x = 1
+        expect
+            doubled = 2";
+    p.write("specs/double.spec.axv", spec);
+    let ok = p.json(&args, true);
+    assert_eq!(ok["total"], 2);
+    assert_eq!(ok["failed"], 0);
+    assert_eq!(ok["cases"][1]["status"], "Tested");
+    assert!(p.command(&["run"], false).stdout.is_empty());
+    p.write(
+        "specs/double.spec.axv",
+        spec.replace("doubled = 10", "doubled = 9"),
+    );
+    p.command(&["check"], true);
+    let bad = p.json(&args, false);
+    assert_eq!(bad["failed"], 1);
+    assert_eq!(bad["cases"][0]["diagnostic"]["code"], "T5002");
+    assert_eq!(bad["cases"][1]["status"], "Tested");
+    assert!(
+        String::from_utf8(p.command(&["test"], false).stdout)
+            .unwrap()
+            .contains("Failed Double.First")
     );
 }

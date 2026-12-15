@@ -6,6 +6,8 @@ use std::collections::BTreeMap;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Ty {
     Int,
+    Decimal,
+    Named(usize),
     Bool,
     String,
     Unit,
@@ -21,11 +23,18 @@ pub struct Signature {
 #[derive(Debug)]
 pub struct Function {
     pub constructor: bool,
+    pub branches: crate::domain::Branches<Ty>,
     pub sig: Signature,
     pub spec: Option<Span>,
     pub contracts: Vec<(bool, Expr<Ty>)>,
     pub body: Vec<Stmt<Ty>>,
 }
-/// A statically checked program. Only the analysis pipeline constructs it.
 #[derive(Debug)]
-pub struct Program(pub(crate) BTreeMap<String, Function>);
+pub(crate) struct TypedModule {
+    pub functions: BTreeMap<String, Function>,
+    pub domain: crate::domain::Domain,
+    pub cases: Vec<crate::domain::Case<Ty>>,
+}
+/// A typed module that passed the effect and concept dependency checks.
+#[derive(Debug)]
+pub struct Program(pub(crate) TypedModule);

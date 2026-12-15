@@ -1,18 +1,16 @@
-# Axioven · Declarative specifications preview
+# Axioven 0.2.0-dev · Specification Language
 
 ## Current work
-LANG-SPEC-002 is implemented locally as a draft extension to the 0.1.0 workspace. No version bump or remote release. The original spec fn grammar remains available in separate files. See [the transfer contract](../examples/transfer/specs/transfer.spec.axv) and [ADR-0008](../docs/adr/0008.md).
+The first declarative compiler slice passed GitHub Actions on 597021f. LANG-OUTCOME-003 adds exact fixed-point arithmetic, constrained nominal values, enums, typed rejection, failure predicates and executable cases. Draft decisions are documented in ADR-0008 and ADR-0009. The original bank and the immutable transfer example remain supported.
 
-The new parser checks indentation and sections. Nominal immutable entities support positional construction, field access and invariants. Concepts are typed, acyclic, pure predicates. Rules guard entry, success and guarantees guard normal return, and state changes compare explicit returned fields with input snapshots. Diagnostics and verification reports include predicate text.
+## Local validation
+All four contribution gates passed, including 33 Rust tests (9 unit, 7 CLI, 9 declarative and 8 outcome tests). The payments suite adds nine language-level examples. Its two successful transfers and seven rejection cases passed. Run prints 99.80, 0.30 and TransferError.InsufficientFunds. Strict verification reports 25 missing proofs out of 27 requirements. The other two are static checks of immutable inputs on rejection. No solver is installed in the pipeline.
 
-## Latest local gates
-Formatting check, Clippy with warnings denied, workspace tests and debug build passed. 24 tests passed across 9 unit, 9 declarative integration and 6 CLI tests. No remote CI run for these changes.
-Transfer printed 800, 700 and 300. Strict mode exited 1 with 27 missing proofs including four entity invariants. The original bank still printed 80. Negative tests cover invalid accounts, limits, currency, amount, altered receipts, concept cycles, layout errors, arithmetic overflow and unauthorized effects.
+## Audit and next work
+Resolved enum names inside concepts after collecting type names. Prevented a rejecting main from hiding its result. Tested a wrong credit, incorrect example expectations, inactive payload access, a rejected operation with an effectful body, malformed fixtures, quantity constraints and arithmetic boundaries. Test results are separate from verification evidence.
 
-## Remaining work and risks
-No known failures in these gates. Only Int minor units are modeled. Checked arithmetic in a guarantee can trap even when the individual balances fit. The interpreter checks only executed paths. Immutable values do not model persistent transactions, atomicity or concurrency. A failed rule traps. Typed business rejections, failure branches, policy declarations, executable specification examples and a solver remain future work.
-
-Next, define recoverable rejections and the meaning of unchanged state on refusal before adding reject and failure syntax. Keep infrastructure assumptions separate. The module and visibility work below is still pending.
+No known failures in the local suite. Decimal stores signed i64 millionths. Excess precision traps, including in intermediate calculations. Money in the example permits two fractional places. Inactive outcome fields trap at runtime. Immutable values provide no persistence, rollback or concurrency guarantee. Cases require complete data. No lifecycle declarations or policy enforcement yet.
+Next, design module identity, visibility and exhaustive outcome handling. Keep existing examples as compatibility fixtures.
 
 ## 0.1 baseline
 ### Evidence by stage
@@ -35,4 +33,4 @@ The manifest is a marker, all symbols share one namespace and analysis stops at 
 No formal solver, native backend, module isolation or repository enforcement of spec ownership. Proof IDs depend on predicate order. A successful check alone cannot establish functional correctness.
 
 ### Module follow-up
-Review Draft semantics and introduce 0.2 module identities and visibility rules. Specify lookup across files, cycles and cross-module spec binding before implementing imports. Preserve all bank tests and add tests for hidden names, ambiguous imports and transitive permissions across boundaries.
+Review Draft semantics and introduce 0.3 module identities and visibility rules. Specify lookup across files, cycles and cross-module spec binding before implementing imports. Preserve all bank tests and add tests for hidden names, ambiguous imports and transitive permissions across boundaries.

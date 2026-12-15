@@ -3,10 +3,17 @@ use crate::{
     ir::{Program, Ty},
     tree::{Expr, Node, Op, Stmt},
 };
+use crate::{
+    decimal::Decimal,
+    domain::{Bound, Case, Kind},
+};
 use std::{collections::BTreeMap, io::Write, sync::Arc, thread};
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Value {
     Int(i64),
+    Decimal(Decimal),
+    Variant(String),
+    Outcome(std::result::Result<Arc<Value>, String>),
     Bool(bool),
     Str(String),
     Unit,
@@ -15,6 +22,10 @@ enum Value {
 impl std::fmt::Display for Value {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::Decimal(n) => write!(f, "{n}"),
+            Self::Variant(n) => f.write_str(n),
+            Self::Outcome(Ok(v)) => write!(f, "Accepted({v})"),
+            Self::Outcome(Err(n)) => write!(f, "Rejected({n})"),
             Self::Int(i) => write!(f, "{i}"),
             Self::Bool(b) => write!(f, "{b}"),
             Self::Str(s) => f.write_str(s),
@@ -47,6 +58,13 @@ fn binary(op: Op, l: Value, r: Value, s: Span) -> Result<Value> {
         (Eq, a, b) => Ok(Bool(a == b)),
         (Ne, a, b) => Ok(Bool(a != b)),
         (And | Or, Bool(_), Bool(b)) => Ok(Bool(b)),
+        (op, Decimal(a), Decimal(b)) => match op {
+            Lt => Ok(Bool(a < b)),
+            Le => Ok(Bool(a <= b)),
+            Gt => Ok(Bool(a > b)),
+            Ge => Ok(Bool(a >= b)),
+            _ => a.arithmetic(op, b, s).map(Decimal),
+        },
         (op, Int(a), Int(b)) => match op {
             Add => number(a.checked_add(b), s),
             Sub => number(a.checked_sub(b), s),
@@ -87,7 +105,12 @@ impl Machine<'_> {
                 .map_err(|e| error("R4004", "runtime", site, e.to_string()))?;
             return Ok(Value::Unit);
         }
-        let f = self.program.0.get(n).ok_or_else(|| invalid(site))?;
+        let f = self
+            .program
+            .0
+            .functions
+            .get(n)
+            .ok_or_else(|| invalid(site))?;
         let mut env: Env = f
             .sig
             .params
@@ -110,6 +133,26 @@ impl Machine<'_> {
         }
         for post in [false, true] {
             if post {
+                for (reason, condition) in &f.branches.rejects {
+                    if self.eval(condition, &env, d + 1)? == Value::Bool(true) {
+                        for pred in &f.branches.failure {
+                            if self.eval(pred, &env, d + 1)? != Value::Bool(true) {
+                                let mut err = error(
+                                    "R4104",
+                                    "runtime",
+                                    pred.span,
+                                    "Failure condition violated",
+                                );
+                                err.related = Some(condition.span);
+                                err.symbol = Some(n.into());
+                                err.details =
+                                    serde_json::json!({"evidence":"Violated","reason":reason.text});
+                                return Err(err);
+                            }
+                        }
+                        return Ok(Value::Outcome(Err(format!("{n}Error.{}", reason.text))));
+                    }
+                }
                 let v = self.block(&f.body, &mut env, d + 1)?.unwrap_or(Value::Unit);
                 env.insert("result".into(), v);
             }
@@ -127,7 +170,12 @@ impl Machine<'_> {
                 }
             }
         }
-        Ok(env.remove("result").unwrap_or(Value::Unit))
+        let result = env.remove("result").unwrap_or(Value::Unit);
+        if f.branches.rejects.is_empty() {
+            Ok(result)
+        } else {
+            Ok(Value::Outcome(Ok(Arc::new(result))))
+        }
     }
     fn block(&mut self, b: &[Stmt<Ty>], env: &mut Env, d: usize) -> Result<Option<Value>> {
         for s in b {
@@ -164,10 +212,27 @@ impl Machine<'_> {
         let s = e.span;
         guard(d, s)?;
         match &e.node {
+            Node::Decimal(n) => Ok(Value::Decimal(*n)),
+            Node::Variant(n) => Ok(Value::Variant(n.clone())),
+            Node::Wrap(arg) => {
+                let value = self.eval(arg, env, d + 1)?;
+                self.validate(e.ty, value, s)
+            }
             Node::Bool(b) => Ok(Value::Bool(*b)),
             Node::Int(i) => Ok(Value::Int(*i)),
             Node::Str(t) => Ok(Value::Str(t.clone())),
             Node::Field(base, key) => match self.eval(base, env, d + 1)? {
+                Value::Outcome(payload) => match (key.as_str(), payload) {
+                    ("accepted", p) => Ok(Value::Bool(p.is_ok())),
+                    ("value", Ok(v)) => Ok((*v).clone()),
+                    ("error", Err(name)) => Ok(Value::Variant(name)),
+                    _ => Err(error(
+                        "R4007",
+                        "runtime",
+                        s,
+                        "Inactive outcome field. Check accepted first",
+                    )),
+                },
                 Value::Entity(_, fields) => fields.get(key).cloned().ok_or_else(|| invalid(s)),
                 _ => Err(invalid(s)),
             },
@@ -181,7 +246,12 @@ impl Machine<'_> {
             }
             Node::Unary(op, x) => match (op, self.eval(x, env, d + 1)?) {
                 (Op::Not, Value::Bool(b)) => Ok(Value::Bool(!b)),
-                (Op::Sub, Value::Int(i)) => number(i.checked_neg(), s),
+                (Op::Sub, Value::Int(i)) => self.validate(e.ty, number(i.checked_neg(), s)?, s),
+                (Op::Sub, Value::Decimal(i)) => self.validate(
+                    e.ty,
+                    Value::Decimal(Decimal(0).arithmetic(Op::Sub, i, s)?),
+                    s,
+                ),
                 _ => Err(invalid(s)),
             },
             Node::Binary(op, l, r) => {
@@ -191,7 +261,8 @@ impl Machine<'_> {
                 {
                     return Ok(a);
                 }
-                binary(*op, a, self.eval(r, env, d + 1)?, s)
+                let result = binary(*op, a, self.eval(r, env, d + 1)?, s)?;
+                self.validate(e.ty, result, s)
             }
         }
     }
@@ -199,7 +270,7 @@ impl Machine<'_> {
 impl Program {
     /// Run a parameterless Unit main. Bound combined call, branch and expression depth.
     pub fn run(&self, out: &mut (impl Write + Send)) -> Result<()> {
-        let Some(main) = self.0.get("main") else {
+        let Some(main) = self.0.functions.get("main") else {
             return Err(error(
                 "R4000",
                 "runtime",
@@ -208,12 +279,15 @@ impl Program {
             ));
         };
         let span = main.sig.span;
-        if !main.sig.params.is_empty() || main.sig.output != Ty::Unit {
+        if !main.sig.params.is_empty()
+            || main.sig.output != Ty::Unit
+            || !main.branches.rejects.is_empty()
+        {
             return Err(error(
                 "R4000",
                 "runtime",
                 span,
-                "Expected fn main() -> Unit",
+                "Expected a non-rejecting fn main() -> Unit",
             ));
         }
         thread::scope(|scope| {
@@ -293,4 +367,118 @@ fn recursive_contract_is_bounded() {
             .code,
         "R4003"
     );
+}
+
+impl Machine<'_> {
+    fn validate(&self, ty: Ty, value: Value, site: Span) -> Result<Value> {
+        if let Some(Kind::Refined { checks, .. }) = self.program.0.domain.kind(ty) {
+            for check in checks {
+                let ok = match (&check.kind, &value) {
+                    (Bound::Minimum(m), Value::Int(i) | Value::Decimal(Decimal(i))) => i >= m,
+                    (Bound::Maximum(m), Value::Int(i) | Value::Decimal(Decimal(i))) => i <= m,
+                    (Bound::Precision(p), Value::Decimal(Decimal(i))) => i % 10i64.pow(6 - p) == 0,
+                    (Bound::Nonempty, Value::Str(t)) => !t.is_empty(),
+                    (Bound::Length(max), Value::Str(t)) => t.chars().count() <= *max,
+                    _ => return Err(invalid(site)),
+                };
+                if !ok {
+                    let mut e = error("R4105", "runtime", check.span, "Value constraint violated");
+                    e.related = Some(site);
+                    e.details = serde_json::json!({"evidence":"Violated"});
+                    return Err(e);
+                }
+            }
+        }
+        Ok(value)
+    }
+
+    fn case(&mut self, case: &Case<Ty>) -> Result<()> {
+        let mut env = Env::new();
+        let mut args = vec![];
+        for (name, expr) in &case.given {
+            let value = self.eval(expr, &env, 0)?;
+            env.insert(name.text.clone(), value.clone());
+            args.push(value)
+        }
+        let name = &case.operation.text;
+        let result = self.call(name, args, case.name.span, 0)?;
+        match (&case.rejection, result) {
+            (Some(reason), Value::Outcome(Err(actual)))
+                if actual == format!("{name}Error.{}", reason.text) => {}
+            (_, Value::Outcome(Err(actual))) => {
+                return Err(error(
+                    "T5001",
+                    "test",
+                    case.name.span,
+                    format!("Unexpected rejection {actual}"),
+                ));
+            }
+            (Some(reason), _) => {
+                return Err(error(
+                    "T5001",
+                    "test",
+                    reason.span,
+                    format!("Expected rejection {}", reason.text),
+                ));
+            }
+            (None, Value::Outcome(Ok(value))) => {
+                env.insert(case.alias.clone(), (*value).clone());
+            }
+            (None, value) => {
+                env.insert(case.alias.clone(), value);
+            }
+        }
+        for pred in &case.expected {
+            if self.eval(pred, &env, 0)? != Value::Bool(true) {
+                let mut failure = error("T5002", "test", pred.span, "Expectation failed");
+                failure.related = Some(case.name.span);
+                failure.details = serde_json::json!({"evidence":"Violated"});
+                return Err(failure);
+            }
+        }
+        Ok(())
+    }
+}
+impl Program {
+    /// Run declared cases without calling main. Collect every failure in source order.
+    pub fn test(&self, sources: &crate::Sources) -> Result<serde_json::Value> {
+        thread::scope(|scope| {
+            let worker = thread::Builder::new()
+                .stack_size(16 * 1024 * 1024)
+                .spawn_scoped(scope, || self.case_report(sources))
+                .map_err(|e| error("R4004", "test", Span::NONE, e.to_string()))?;
+            worker.join().map_err(|_| invalid(Span::NONE))
+        })
+    }
+
+    fn case_report(&self, sources: &crate::Sources) -> serde_json::Value {
+        let mut results = vec![];
+        let mut failed = 0;
+        for case in &self.0.cases {
+            let mut output = std::io::sink();
+            let failure = Machine {
+                program: self,
+                out: &mut output,
+            }
+            .case(case)
+            .err();
+            if failure.is_some() {
+                failed += 1;
+            }
+            results.push(serde_json::json!({
+                "operation": case.operation.text,
+                "case": case.name.text,
+                "location": sources.location(case.name.span),
+                "status": if failure.is_some() { "Failed" } else { "Tested" },
+                "staticUnchangedInputs": case.unchanged.iter().map(|t| &t.text).collect::<Vec<_>>(),
+                "diagnostic": failure.map(|e| e.json(sources))
+            }));
+        }
+        serde_json::json!({
+            "schemaVersion": 1,
+            "total": results.len(),
+            "failed": failed,
+            "cases": results
+        })
+    }
 }

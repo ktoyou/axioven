@@ -1,11 +1,12 @@
 # Engineering milestones (Draft sequencing)
 - 0.1 Specification-First Core. Bind separate contracts, check effects and interpret typed code.
-- 0.2 Language Foundations. Specify module identity, visibility, import cycles and cross-module binding first. Test ambiguous imports and private access. Then add structs, enums, exhaustive matching and generics with Option and Result as library cases. Gate on unchanged bank behavior and cross-module effect tests.
-- 0.3 Formal Verification. Generate verification conditions, evaluate Z3 behind a solver interface, replay counterexamples, explore refinements and loop invariants. Require agreement on checked arithmetic, truncation, recursion, termination, aliasing, mutable state and external assumptions.
-- 0.4 Architecture and Security. Enforce direct and transitive module policies, composition roots, flow restrictions, secrets, capabilities and state machines.
-- 0.5 Native Compilation. Specify memory, ABI and FFI separately before backend selection, IR stabilization, native and WebAssembly generation.
-- 0.6 Developer Experience. LSP, formatting, packages, docs, VS Code and debugging.
-- 0.7 Application Framework. Specify concurrency before async runtime and structured tasks. Build HTTP, middleware, DI, serialization, databases, transactions and OpenAPI as libraries.
-- 0.8 Distributed Systems. Libraries for Kafka, RabbitMQ, gRPC, WebSocket, inbox/outbox, idempotency, sagas, tracing and fault injection. State transport assumptions explicitly.
+- 0.2 Specification Language. Check declarative concepts, value constraints, nominal enums, recoverable operations and executable examples. Preserve the 0.1 bank and reject faulty transfer implementations.
+- 0.3 Language Foundations. Specify module identity, visibility, import cycles and cross-module binding first. Test ambiguous imports and private access. Then add structs, enums, exhaustive matching and generics with Option and Result as library cases. Gate on unchanged bank behavior and cross-module effect tests.
+- 0.4 Formal Verification. Generate verification conditions, evaluate Z3 behind a solver interface, replay counterexamples, explore refinements and loop invariants. Require agreement on checked arithmetic, truncation, recursion, termination, aliasing, mutable state and external assumptions.
+- 0.5 Architecture and Security. Enforce direct and transitive module policies, composition roots, flow restrictions, secrets, capabilities and state machines.
+- 0.6 Native Compilation. Specify memory, ABI and FFI separately before backend selection, IR stabilization, native and WebAssembly generation.
+- 0.7 Developer Experience. LSP, formatting, packages, docs, VS Code and debugging.
+- 0.8 Application Framework. Specify concurrency before async runtime and structured tasks. Build HTTP, middleware, DI, serialization, databases, transactions and OpenAPI as libraries.
+- 0.8.x Distributed Systems. Libraries for Kafka, RabbitMQ, gRPC, WebSocket, inbox/outbox, idempotency, sagas, tracing and fault injection. State transport assumptions explicitly.
 - 0.9 AI-Native Tooling. CLI and MCP for symbol context, constraints, semantic diffs, impact, proposals, audits, requirement links and machine-readable graphs.
 - 1.0 Stable Release. Require compatibility policy, stable specs and tools, security review, performance baselines, production criteria and public docs.

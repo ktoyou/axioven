@@ -1,0 +1,15 @@
+fn main() -> Unit effects [Console.Write] {
+    let a = Account(1, Currency.RUB, AccountStatus.Active, Money(100.00), Money(0.00), Money(100.00));
+    let b = Account(2, Currency.RUB, AccountStatus.Active, Money(0.10), Money(0.00), Money(100.00));
+
+    let paid = Transfer(a, b, Money(0.20));
+    if paid.accepted {
+        print(paid.value.sender.balance);
+        print(paid.value.receiver.balance);
+    }
+
+    let declined = Transfer(a, b, Money(150.00));
+    if !declined.accepted {
+        print(declined.error);
+    }
+}

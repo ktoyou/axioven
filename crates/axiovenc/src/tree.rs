@@ -33,6 +33,9 @@ pub struct Expr<T = ()> {
 #[derive(Debug, Clone)]
 pub enum Node<T> {
     Int(i64),
+    Decimal(crate::decimal::Decimal),
+    Variant(String),
+    Wrap(Box<Expr<T>>),
     Bool(bool),
     Str(String),
     Name(String),

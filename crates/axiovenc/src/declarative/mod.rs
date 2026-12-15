@@ -1,5 +1,7 @@
 //! Indentation-sensitive specification files. Keep token spans from the original source.
+mod extensions;
 mod predicate;
+use crate::domain::Extras;
 use crate::{
     Result, Span, error,
     lexer::{Token, TokenKind as K},
@@ -53,11 +55,8 @@ fn lines<'a>(text: &str, mut tokens: &'a [Token]) -> Result<Vec<Line<'a>>> {
             let prefix = text
                 .get(start..span.start)
                 .ok_or_else(|| invalid(span, "Invalid line boundary"))?;
-            if !matches!(prefix, "" | "    " | "        ") {
-                return Err(invalid(
-                    span,
-                    "Indent sections by four spaces and clauses by eight",
-                ));
+            if !matches!(prefix, "" | "    " | "        " | "            ") {
+                return Err(invalid(span, "Use four spaces per indentation level"));
             }
             out.push(Line {
                 level: prefix.len() / 4,
@@ -84,7 +83,10 @@ fn sections<'a>(mut lines: &'a [Line<'a>], allowed: &[&str]) -> Result<Sections<
                 format!("Unexpected section {}", name.text),
             ));
         }
-        let n = rest.iter().take_while(|line| line.level == 2).count();
+        let n = rest
+            .iter()
+            .take_while(|line| line.level == 2 || (key == "reject" && line.level == 3))
+            .count();
         let (body, next) = rest.split_at(n);
         if body.is_empty() {
             return Err(invalid(head.span, format!("Empty section {key}")));
@@ -122,7 +124,7 @@ fn permissions(lines: &[Line]) -> Result<Vec<Token>> {
         [first, ..] => Err(invalid(first.span, "Only one effect clause is supported")),
     }
 }
-pub fn parse(text: &str, tokens: Vec<Token>) -> Result<Vec<Decl>> {
+pub fn parse(text: &str, tokens: Vec<Token>, extras: &mut Extras) -> Result<Vec<Decl>> {
     let layout = lines(text, &tokens)?;
     let mut remaining = layout.as_slice();
     let mut out = vec![];
@@ -145,6 +147,10 @@ pub fn parse(text: &str, tokens: Vec<Token>) -> Result<Vec<Decl>> {
             body: vec![],
         };
         match word(kind) {
+            "enum" | "value" | "examples" => {
+                extensions::declaration(word(kind), name, body, extras)?;
+                continue;
+            }
             "spec" => {
                 let mut s = sections(
                     body,
@@ -152,6 +158,8 @@ pub fn parse(text: &str, tokens: Vec<Token>) -> Result<Vec<Decl>> {
                         "input",
                         "output",
                         "rules",
+                        "reject",
+                        "failure",
                         "success",
                         "guarantees",
                         "effects",
@@ -166,6 +174,8 @@ pub fn parse(text: &str, tokens: Vec<Token>) -> Result<Vec<Decl>> {
                     return Err(invalid(alias.span, "Output shadows an input"));
                 }
                 d.output = ty.clone();
+                extras.aliases.insert(name.text.clone(), alias.text.clone());
+                extensions::branches(&d, &mut s, extras)?;
                 d.effects = permissions(s.remove("effects").unwrap_or_default())?;
                 for key in ["rules", "success", "guarantees"] {
                     let post = key != "rules";
@@ -219,7 +229,7 @@ pub fn parse(text: &str, tokens: Vec<Token>) -> Result<Vec<Decl>> {
                 d.args
                     .extend(params(s.remove("input").unwrap_or_default())?);
                 d.output = token("Bool", name.span);
-                let ctx = Context::Concept(&d.args);
+                let ctx = Context::Concept;
                 let clauses = s
                     .remove("means")
                     .ok_or_else(|| invalid(head.span, "Missing means"))?;
