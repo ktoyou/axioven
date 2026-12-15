@@ -3,9 +3,25 @@
 
 A general-purpose, specification-first programming language designed for human-governed, AI-assisted software engineering.
 
-The owner defines the contract. Humans or agents supply implementations. The compiler checks signatures, types and effects. The interpreter checks predicates on executed calls. Formal proof remains unknown.
+The owner defines the contract. Humans or agents supply implementations. The compiler checks signatures, types and effects. The interpreter checks predicates on executed calls. An optional solver checks a subset of integer and boolean contracts.
 
-## Axioven 0.3.0-dev · Language Foundations
+## Axioven 0.4.0-dev · First verification experiment
+
+With a trusted `z3` executable on PATH, run the [withdrawal contract](examples/bank/specs/account.spec.axv) through the solver. From the repository root run
+
+```sh
+cargo build --workspace
+cd examples/bank
+../../target/debug/axioven verify --solver z3 --strict
+```
+
+The two postconditions hold for every signed 64-bit input pair satisfying both preconditions. The two preconditions hold at the example's explicit call with literal arguments. These are separate proof scopes. The report retains runtime checks and lists assumptions for each exit predicate.
+
+Changing the subtraction to addition in a scratch copy yields a replayed counterexample. For example, withdrawing 1 from 1 returns 2, violating the expected result of 0. The solver may choose other witnesses. The CLI fails on a reproduced violation. Unsupported obligations stay Unknown and fail strict mode. Plain `verify` does not use a solver.
+
+Read [the verification scope](specs/compiler/verification.md), [backend decision](docs/adr/0012.md) and [CLI reference](docs/reference/cli.md). With Z3 installed, run the additional integration tests from the repository root using `cargo test --workspace z3_ -- --ignored`.
+
+## 0.3 · Language Foundations
 
 The [modular bank](examples/foundations) separates [domain concepts and payment states](examples/foundations/specs/domain.spec.axv), the [transfer contract](examples/foundations/specs/transfer.spec.axv), [cases](examples/foundations/specs/scenarios.spec.axv), ledger, queue and application. The contract imports a project-defined concept.
 
@@ -94,7 +110,7 @@ cd examples/bank
 ../../target/debug/axioven verify --format json
 ```
 
-Expected stdout from run is `80`. Strict verification rejects the bank because its predicates lack proofs.
+Expected stdout from run is `80`. Without a solver, strict verification rejects the bank because its predicates lack proofs.
 See [grammar](specs/language/grammar.md), [status](.axioven/STATUS.md), [roadmap](ROADMAP.md) and [contribution guide](CONTRIBUTING.md).
 
 ## Start a project

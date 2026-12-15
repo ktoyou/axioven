@@ -23,3 +23,8 @@ Each step reads the corresponding requirement, implements its boundary, runs pos
 
 ## 0.4 First verification experiment
 Specify checked integer semantics and translation of straight-line preconditions and postconditions. Start with bank.withdraw. Compare a correct debit with an intentionally wrong credit. Replay any counterexample in the interpreter and preserve Unknown for unsupported operations and solver failures.
+
+1. Translate typed scalar expressions and guarded paths with explicit arithmetic safety.
+2. Check assumption feasibility, caller obligations and independent postconditions through an optional solver backend.
+3. Replay candidate models in the checked interpreter. Preserve Unknown on disagreement or incomplete support.
+4. Gate on real Z3, bank mutations, checked arithmetic and compatibility without a solver.

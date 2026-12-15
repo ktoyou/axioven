@@ -16,3 +16,6 @@ The [command reference](../../docs/reference/cli.md) defines Draft discovery, st
 
 ## 0.3 extension
 Explicit module headers determine symbol identity independently of file discovery. Evidence and case reports identify operations by qualified name. Strict verification includes lifecycle edges. See [Language Foundations](../language/foundations.md).
+
+## 0.4 proposed extension
+Plain verify retains the original no-execution behavior. The optional --solver z3 mode may evaluate one translated pure obligation to replay a candidate. It never invokes the application entry point or examples. See [COMP-VERIFY-001](../compiler/verification.md) for proof scope, failures and strict mode.

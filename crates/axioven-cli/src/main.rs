@@ -9,7 +9,7 @@ use std::{
     process::ExitCode,
 };
 
-const USAGE: &str = "axioven --version | new NAME | check [--format json] | run | test [--format json] | verify [--strict] [--format json]";
+const USAGE: &str = "axioven --version | new NAME | check [--format json] | run | test [--format json] | verify [--solver z3] [--strict] [--format json]";
 fn issue(message: impl ToString) -> Value {
     json!({"schemaVersion":1,"code":"E0001","phase":"project","severity":"error","message":message.to_string(),"location":null,"related":[],"details":{}})
 }
@@ -139,6 +139,7 @@ fn dispatch(args: &[String], json: bool) -> Result<bool, Value> {
         ("new", [name]) => create(name).map_err(issue)?,
         ("check" | "verify" | "run" | "test", _) => {
             let mut strict = false;
+            let mut z3 = false;
             let mut format = false;
             let mut it = rest.iter();
             while let Some(flag) = it.next() {
@@ -147,6 +148,11 @@ fn dispatch(args: &[String], json: bool) -> Result<bool, Value> {
                         if !format && cmd != "run" && it.next().is_some_and(|s| s == "json") =>
                     {
                         format = true
+                    }
+                    "--solver"
+                        if !z3 && cmd == "verify" && it.next().is_some_and(|s| s == "z3") =>
+                    {
+                        z3 = true
                     }
                     "--strict" if !strict && cmd == "verify" => strict = true,
                     _ => return Err(issue(USAGE)),
@@ -196,20 +202,31 @@ fn dispatch(args: &[String], json: bool) -> Result<bool, Value> {
                 }
                 .map_err(issue)?
             } else {
-                let mut report = p.verification(&sources);
+                let mut report = if z3 {
+                    p.verification_with_z3(&sources)
+                } else {
+                    p.verification(&sources)
+                };
+                let violation = report["formalVerification"] == "Violated";
                 let failed = strict && report["missingProofs"] != 0;
                 report["strict"] = json!(strict);
                 report["strictFailed"] = json!(failed);
                 if json {
                     writeln!(out, "{report}").map_err(issue)?
                 } else {
-                    writeln!(out,"StaticChecked — binding, types and effects\nFormal verification: Unknown (no solver)\nMissing proofs: {}",report["missingProofs"]).map_err(issue)?;
+                    writeln!(out,"StaticChecked — binding, types and effects\nFormal verification: {} ({})\nMissing proofs: {}",string(&report["formalVerification"]), if z3 {"z3"}else{"no solver"},report["missingProofs"]).map_err(issue)?;
+                    if let Some(reason) = report["solverError"].as_str() {
+                        writeln!(out, "Solver unavailable — {reason}").map_err(issue)?;
+                    }
                     if let Some(items) = report["requirements"].as_array() {
                         for r in items {
                             let evidence = if r["kind"] == "unchanged" {
-                                "StaticChecked for immutable inputs"
+                                "StaticChecked for immutable inputs".to_owned()
                             } else {
-                                "RuntimeEnforced on executed paths, proof Unknown"
+                                format!(
+                                    "RuntimeEnforced on executed paths, proof {}",
+                                    r["formalVerification"].as_str().unwrap_or("Unknown")
+                                )
                             };
                             writeln!(
                                 out,
@@ -219,7 +236,37 @@ fn dispatch(args: &[String], json: bool) -> Result<bool, Value> {
                                 string(&r["kind"]),
                                 string(&r["condition"])
                             )
-                            .map_err(issue)?
+                            .map_err(issue)?;
+                            if z3 && let Some(scope) = r["proofScope"].as_str() {
+                                writeln!(out, "  Scope — {scope}").map_err(issue)?;
+                            }
+                            if r["formalVerification"] == "Unknown" {
+                                writeln!(out, "  {}", string(&r["limitations"][0]))
+                                    .map_err(issue)?;
+                            }
+                            let witness = &r["counterexample"];
+                            if !witness.is_null() {
+                                writeln!(out, "  {}implementation", location(&r["implementation"]))
+                                    .map_err(issue)?;
+                                if !witness["call"].is_null() {
+                                    writeln!(out, "  {}call", location(&witness["call"]))
+                                        .map_err(issue)?;
+                                }
+                                writeln!(
+                                    out,
+                                    "  Replayed counterexample [{}] {}",
+                                    string(&witness["code"]),
+                                    witness["inputs"]
+                                )
+                                .map_err(issue)?;
+                                if !witness["result"].is_null() {
+                                    writeln!(out, "  result = {}", witness["result"])
+                                        .map_err(issue)?
+                                }
+                                if !witness["trap"].is_null() {
+                                    writeln!(out, "  {}", human(&witness["trap"])).map_err(issue)?
+                                }
+                            }
                         }
                     }
                     if failed {
@@ -227,7 +274,7 @@ fn dispatch(args: &[String], json: bool) -> Result<bool, Value> {
                             .map_err(issue)?
                     }
                 }
-                return Ok(!failed);
+                return Ok(!failed && !violation);
             }
         }
         _ => return Err(issue(USAGE)),

@@ -59,7 +59,7 @@ fn cli() {
     let p = Project::new("cli");
     assert_eq!(
         p.command(&["--version"], true).stdout,
-        b"axioven 0.3.0-dev\n"
+        b"axioven 0.4.0-dev\n"
     );
     p.command(&["new", "bank"], false);
     assert_eq!(p.command(&["run"], true).stdout, b"Hello, Axioven!\n");
@@ -277,4 +277,84 @@ fn modular_bank_evidence() {
     assert_eq!(req["symbol"], "bank.api.Transfer");
     assert_eq!(req["specification"]["file"], "specs/transfer.spec.axv");
     assert_eq!(req["implementation"]["file"], "src/ledger.axv");
+}
+
+#[test]
+fn solver_is_opt_in_and_fails_closed() {
+    let p = Project::new("solver-options");
+    p.bank();
+    for args in [
+        &["check", "--solver", "z3"][..],
+        &["verify", "--solver", "other"],
+        &["verify", "--solver"],
+        &["verify", "--solver", "z3", "--solver", "z3"],
+    ] {
+        p.command(args, false);
+    }
+    let result = Command::new(BIN)
+        .current_dir(p.0.join("bank"))
+        .env("PATH", p.0.join("missing"))
+        .args(["verify", "--solver", "z3", "--format", "json", "--strict"])
+        .output()
+        .unwrap();
+    assert_eq!(result.status.code(), Some(1));
+    let report: Value = serde_json::from_slice(&result.stdout).unwrap();
+    assert_eq!(report["solverAvailable"], false);
+    assert_eq!(report["missingProofs"], 4);
+    assert_eq!(report["formalVerification"], "Unknown");
+    assert_eq!(report["strictFailed"], true);
+}
+
+#[test]
+#[ignore = "requires z3 on PATH, run in the solver CI step"]
+fn z3_bank_and_mutations() {
+    let p = Project::new("z3-bank");
+    p.bank();
+    let strict = ["verify", "--solver", "z3", "--strict", "--format", "json"];
+    let normal = ["verify", "--solver", "z3", "--format", "json"];
+    let r = p.json(&strict, true);
+    assert_eq!(r["formalVerification"], "Proven");
+    assert_eq!(r["missingProofs"], 0);
+    assert_eq!(r["proven"], 4);
+    assert_eq!(
+        r["requirements"][3]["assumptions"],
+        serde_json::json!(["amount > 0", "balance >= amount"])
+    );
+    assert_eq!(
+        r["requirements"][2]["evidence"][1]["result"],
+        "RuntimeEnforced"
+    );
+    p.write(
+        "src/account.axv",
+        IMPL.replace("balance - amount", "balance + amount"),
+    );
+    let bad = p.json(&normal, false);
+    assert_eq!(bad["formalVerification"], "Violated");
+    assert_eq!(bad["strictFailed"], false);
+    let req = &bad["requirements"][3];
+    assert_eq!(req["implementation"]["file"], "src/account.axv");
+    assert_eq!(req["specification"]["file"], "specs/account.spec.axv");
+    let w = &req["counterexample"];
+    assert_eq!(w["code"], "R4102");
+    assert_eq!(w["replayed"], true);
+    let amount = w["inputs"]["amount"].as_i64().unwrap();
+    let balance = w["inputs"]["balance"].as_i64().unwrap();
+    assert!(amount > 0 && balance >= amount);
+    assert_eq!(w["result"], balance + amount);
+    assert_ne!(w["result"], balance - amount);
+    let msg = String::from_utf8(p.command(&["verify", "--solver", "z3"], false).stdout).unwrap();
+    assert!(msg.contains("Replayed counterexample") && msg.contains("result = "));
+    p.bank();
+    p.write("src/main.axv", MAIN.replace("100, 20", "100, 200"));
+    let r = p.json(&strict, false);
+    let w = &r["requirements"][1]["counterexample"];
+    assert_eq!(w["inputs"]["amount"], 200);
+    assert_eq!(w["call"]["file"], "src/main.axv");
+    assert_eq!(w["code"], "R4101");
+    assert_eq!(r["requirements"][3]["formalVerification"], "Proven");
+    p.write("src/main.axv", "fn main()->Unit{let a=1; withdraw(10,a);}");
+    let r = p.json(&strict, false);
+    assert_eq!(r["formalVerification"], "Unknown");
+    assert_eq!(r["missingProofs"], 2);
+    assert_eq!(r["proven"], 2);
 }

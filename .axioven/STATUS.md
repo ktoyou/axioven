@@ -1,4 +1,20 @@
-# Axioven 0.3.0-dev · Language Foundations
+# Axioven 0.4.0-dev · First verification experiment
+
+## Publication and local validation
+The remote main branch received [0.3 at 2b8345f](https://github.com/ktoyou/axioven/commit/2b8345f710b51155594cba52306bc3160d738721). [Core CI](https://github.com/ktoyou/axioven/actions/runs/49601576981) passed all steps on Linux. The following 0.4 results are local.
+
+Formatting, Clippy with warnings denied, workspace tests and build passed. The ordinary suite ran 48 tests. The full run with Z3 5.5.0 on PATH passed all 53 tests, including the five solver integration tests. CI now specifies an additional solver step. No 0.4 remote run yet.
+
+## Evidence
+The original bank passed verify --solver z3 --strict with four proofs. Two cover the exit predicates for every admitted input. Two cover preconditions at the explicit call with literal arguments. Without solver selection all four proofs remain missing.
+
+A scratch credit mutation returned 2 for balance 1 and amount 1. Independent CLI execution with that pair reproduced R4102. The solver also found overflow at the maximum balance plus 1. Invalid call arguments reproduced R4101. Tests include negative division, intermediate overflow, remainder overflow, short circuit, branch-local shadowing, empty input domains, malformed models and solver failure.
+
+## Boundaries and next work
+[COMP-VERIFY-001](../specs/compiler/verification.md) is a draft for owner review. Only the pure scalar fragment is translated. The result relies on the encoder and trusted solver. The three richer examples retain Unknown with 27, 25 and 13 missing proofs for transfer, payments and foundations respectively. Next, propagate symbolic caller arguments and path conditions. Refined values, loops, recursion, external state and general termination remain outside this experiment.
+
+## Historical 0.3 baseline
+
 
 ## Local validation
 All four contribution gates passed. The 45 Rust tests comprise 9 unit, 8 CLI, 9 declarative, 8 outcome and 11 foundations tests. The original bank printed 80. Transfer printed 800, 700 and 300. Payments passed nine cases and retained its previous output. The six-module foundations example passed both cases and printed 1, settled and insufficient funds on separate lines.

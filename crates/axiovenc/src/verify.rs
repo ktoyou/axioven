@@ -1,63 +1,134 @@
-use crate::{Program, Sources, Span, domain::Kind};
+use crate::{
+    Program, Sources, Span,
+    domain::Kind,
+    ir::Function,
+    proof::{Proofs, Verdict},
+};
 use serde_json::{Value, json};
 
+enum Obligation<'a> {
+    Contract(&'a Function, usize),
+    Other(&'a str),
+}
+
+#[derive(Default)]
+struct Counts {
+    missing: usize,
+    proven: usize,
+    violated: usize,
+}
 struct Report<'a> {
     sources: &'a Sources,
     requirements: Vec<Value>,
-    missing: usize,
+    proofs: Option<Proofs<'a>>,
+    counts: Counts,
 }
 impl Report<'_> {
     fn record(
         &mut self,
         name: &str,
         id: &str,
-        kind: &str,
+        obligation: Obligation<'_>,
         span: Span,
         implementation: Span,
         mechanism: &str,
     ) {
-        let structural = kind == "unchanged";
-        let mut evidence =
-            vec![json!({"mechanism":"type and purity checks","result":"StaticChecked"})];
-        let limitations = if structural {
-            evidence.push(json!({"mechanism":mechanism,"result":"StaticChecked"}));
-            vec!["Immutable arguments only. No external storage guarantee"]
-        } else {
-            self.missing += 1;
-            evidence.push(json!({"mechanism":mechanism,"result":"RuntimeEnforced"}));
-            evidence.push(json!({"mechanism":"formal proof","result":"Unknown"}));
-            vec!["Only executed paths are guarded", "No solver backend"]
+        let kind = match obligation {
+            Obligation::Contract(f, _) if f.constructor => "invariant",
+            Obligation::Contract(f, i) if f.contracts[i].0 => "ensures",
+            Obligation::Contract(..) => "requires",
+            Obligation::Other(kind) => kind,
         };
-        self.requirements.push(json!({
+        let mut row = json!({
             "requirementId":format!("{name}.{id}"),"symbol":name,"kind":kind,
             "condition":self.sources.snippet(span),
             "specification":self.sources.location(span),"implementation":self.sources.location(implementation),
-            "evidence":evidence,"limitations":limitations,
             "assumptions":["Execution uses the checked interpreter"]
-        }));
+        });
+        let mut evidence =
+            vec![json!({"mechanism":"type and purity checks","result":"StaticChecked"})];
+        if kind == "unchanged" {
+            evidence.push(json!({"mechanism":mechanism,"result":"StaticChecked"}));
+            row["limitations"] = json!(["Immutable arguments only. No external storage guarantee"]);
+        } else {
+            evidence.push(json!({"mechanism":mechanism,"result":"RuntimeEnforced"}));
+            if let Some(proofs) = &self.proofs {
+                let outcome = match obligation {
+                    Obligation::Contract(f, i) if !f.constructor => {
+                        if f.contracts[i].0 {
+                            row["assumptions"] = json!(
+                                f.contracts
+                                    .iter()
+                                    .filter(|(post, _)| !*post)
+                                    .map(|(_, e)| self.sources.snippet(e.span))
+                                    .collect::<Vec<_>>()
+                            );
+                            row["proofScope"] =
+                                json!("All admitted inputs, checked body and this exit predicate");
+                        } else {
+                            row["proofScope"] = json!(
+                                "All explicit literal calls in this project, excluding external callers"
+                            );
+                        }
+                        proofs.ready.and_then(|_| proofs.check(name, f, i))
+                    }
+                    _ => Err("Unsupported requirement kind"),
+                };
+                row["limitations"] =
+                    json!(["No external state or caller guarantees beyond the proof scope"]);
+                let status = match outcome {
+                    Ok(Verdict::Proven) => {
+                        self.counts.proven += 1;
+                        "Proven"
+                    }
+                    Ok(Verdict::Violated(witness)) => {
+                        self.counts.violated += 1;
+                        row["counterexample"] = witness;
+                        "Violated"
+                    }
+                    Err(reason) => {
+                        row["limitations"] = json!([reason]);
+                        "Unknown"
+                    }
+                };
+                if status != "Proven" {
+                    self.counts.missing += 1
+                }
+                row["formalVerification"] = json!(status);
+                evidence.push(json!({"mechanism":"SMT-LIB / Z3","result":status}));
+            } else {
+                self.counts.missing += 1;
+                evidence.push(json!({"mechanism":"formal proof","result":"Unknown"}));
+                row["limitations"] =
+                    json!(["Only executed paths are guarded", "No solver selected"]);
+            }
+        }
+        row["evidence"] = Value::Array(evidence);
+        self.requirements.push(row);
     }
 }
 impl Program {
     /// Report mechanisms without executing main or examples. Use the original source collection.
     pub fn verification(&self, sources: &Sources) -> Value {
+        self.report(sources, None)
+    }
+    /// Ask a trusted z3 executable on PATH to check the supported obligations.
+    pub fn verification_with_z3(&self, sources: &Sources) -> Value {
+        self.report(sources, Some(Proofs::z3(self, sources)))
+    }
+    fn report(&self, sources: &Sources, proofs: Option<Proofs<'_>>) -> Value {
         let mut report = Report {
             sources,
             requirements: vec![],
-            missing: 0,
+            proofs,
+            counts: Counts::default(),
         };
         for (name, f) in &self.0.functions {
-            for (index, (post, e)) in f.contracts.iter().enumerate() {
-                let kind = if f.constructor {
-                    "invariant"
-                } else if *post {
-                    "ensures"
-                } else {
-                    "requires"
-                };
+            for (index, (_, e)) in f.contracts.iter().enumerate() {
                 report.record(
                     name,
                     &(index + 1).to_string(),
-                    kind,
+                    Obligation::Contract(f, index),
                     e.span,
                     f.sig.span,
                     "interpreter guard",
@@ -67,7 +138,7 @@ impl Program {
                 report.record(
                     name,
                     &format!("reject.{}", index + 1),
-                    "reject",
+                    Obligation::Other("reject"),
                     e.span,
                     reason.span,
                     &format!("ordered rejection as {name}Error.{}", reason.text),
@@ -77,7 +148,7 @@ impl Program {
                 report.record(
                     name,
                     &format!("failure.{}", index + 1),
-                    "failure",
+                    Obligation::Other("failure"),
                     e.span,
                     f.sig.span,
                     "rejection guard",
@@ -87,7 +158,7 @@ impl Program {
                 report.record(
                     name,
                     &format!("unchanged.{}", input.text),
-                    "unchanged",
+                    Obligation::Other("unchanged"),
                     input.span,
                     f.sig.span,
                     "immutable inputs and skipped implementation",
@@ -100,7 +171,7 @@ impl Program {
                     report.record(
                         name,
                         &format!("edge.{from}.{to}"),
-                        "transition",
+                        Obligation::Other("transition"),
                         *site,
                         *site,
                         "validated state graph and runtime edge check",
@@ -112,7 +183,7 @@ impl Program {
                     report.record(
                         name,
                         &format!("constraint.{}", idx + 1),
-                        "constraint",
+                        Obligation::Other("constraint"),
                         c.span,
                         c.span,
                         "construction and arithmetic checks",
@@ -120,12 +191,34 @@ impl Program {
                 }
             }
         }
-        json!({
+        let Counts {
+            missing,
+            proven,
+            violated,
+        } = report.counts;
+        let mut result = json!({
             "schemaVersion": 1,"staticChecks": "StaticChecked",
             "checks": ["binding", "types", "effects"],
             "formalVerification": "Unknown","solverAvailable": false,
-            "missingProofs": report.missing,"requirements":report.requirements,
+            "missingProofs":missing,"requirements":report.requirements,
             "examplesDeclared":self.0.cases.len()
-        })
+        });
+        if let Some(proofs) = report.proofs {
+            result["solver"] = json!("z3");
+            result["solverAvailable"] = json!(proofs.ready.is_ok());
+            if let Err(reason) = proofs.ready {
+                result["solverError"] = json!(reason)
+            }
+            result["proven"] = json!(proven);
+            result["violated"] = json!(violated);
+            result["formalVerification"] = json!(if violated > 0 {
+                "Violated"
+            } else if proven > 0 && missing == 0 {
+                "Proven"
+            } else {
+                "Unknown"
+            });
+        }
+        result
     }
 }

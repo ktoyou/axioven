@@ -1,10 +1,10 @@
 use crate::{
-    Result, Sources, Span, error,
+    Result, Sources, error,
     ir::{Program, Ty},
     tree::{Expr, Node, Stmt},
 };
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
-type Calls<'a> = Vec<(&'a str, Span)>;
+type Calls<'a> = Vec<(&'a str, &'a Expr<Ty>)>;
 fn calls<'a>(e: &'a Expr<Ty>, out: &mut Calls<'a>) {
     match &e.node {
         Node::List(items) => {
@@ -20,7 +20,7 @@ fn calls<'a>(e: &'a Expr<Ty>, out: &mut Calls<'a>) {
         }
         Node::Transition(e, _) | Node::Tag(_, Some(e)) | Node::Ascribe(_, e) => calls(e, out),
         Node::Call(n, args) => {
-            out.push((n, e.span));
+            out.push((n, e));
             for a in args {
                 calls(a, out)
             }
@@ -49,6 +49,35 @@ fn block<'a>(body: &'a [Stmt<Ty>], out: &mut Calls<'a>) {
             }
         }
     }
+}
+/// Include every syntactic call, even in contracts and unselected branches.
+pub(crate) fn call_sites(program: &Program) -> BTreeMap<&str, Vec<&Expr<Ty>>> {
+    let mut sites = vec![];
+    for f in program.0.functions.values() {
+        block(&f.body, &mut sites);
+        for (_, e) in &f.contracts {
+            calls(e, &mut sites)
+        }
+        for (_, e) in &f.branches.rejects {
+            calls(e, &mut sites)
+        }
+        for e in &f.branches.failure {
+            calls(e, &mut sites)
+        }
+    }
+    for case in &program.0.cases {
+        for (_, e) in &case.given {
+            calls(e, &mut sites)
+        }
+        for e in &case.expected {
+            calls(e, &mut sites)
+        }
+    }
+    let mut by_name = BTreeMap::new();
+    for (name, call) in sites {
+        by_name.entry(name).or_insert_with(Vec::new).push(call);
+    }
+    by_name
 }
 /// Parse, bind, type check and enforce transitive permissions before execution.
 pub fn check(files: &Sources) -> Result<Program> {
@@ -141,13 +170,13 @@ pub fn check(files: &Sources) -> Result<Program> {
         {
             forbidden.extend(body)
         }
-        for (i, (target, span)) in forbidden.into_iter().enumerate() {
+        for (i, (target, call)) in forbidden.into_iter().enumerate() {
             if writes.contains(target) {
                 let contract = i < predicates;
                 let mut e = error(
                     "E3001",
                     "effect-analysis",
-                    span,
+                    call.span,
                     if contract {
                         "Contract must be pure"
                     } else {

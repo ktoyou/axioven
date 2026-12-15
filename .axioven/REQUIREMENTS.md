@@ -11,3 +11,4 @@
 - [LANG-SPEC-002](../specs/language/declarative.md) → declarative integration tests
 - [LANG-OUTCOME-003](../specs/language/outcomes.md) → outcomes and CLI tests
 - [LANG-FOUND-004](../specs/language/foundations.md) → foundations integration tests
+- [COMP-VERIFY-001](../specs/compiler/verification.md) → solver and CLI verification tests

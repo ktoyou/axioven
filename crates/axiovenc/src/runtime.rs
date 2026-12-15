@@ -583,3 +583,71 @@ impl Program {
         })
     }
 }
+
+impl Program {
+    // Replay one translated obligation. Earlier exit predicates must not mask
+    // this predicate. Only the pure scalar fragment can reach this entry point.
+    pub(crate) fn replay(
+        &self,
+        f: &crate::ir::Function,
+        index: usize,
+        args: &[crate::proof::Scalar],
+        sources: &crate::Sources,
+    ) -> Option<serde_json::Value> {
+        use crate::proof::Scalar;
+        use serde_json::json;
+        let (post, predicate) = f.contracts.get(index)?;
+        if args.len() != f.sig.params.len() {
+            return None;
+        }
+        let mut env = Env::new();
+        let mut inputs = serde_json::Map::new();
+        for ((name, ty), arg) in f.sig.params.iter().zip(args) {
+            let (value, raw) = match (ty, arg) {
+                (Ty::Int, Scalar::Int(n)) => (Value::Int(*n), json!(n)),
+                (Ty::Bool, Scalar::Bool(b)) => (Value::Bool(*b), json!(b)),
+                _ => return None,
+            };
+            env.insert(name.clone(), value);
+            inputs.insert(name.clone(), raw);
+        }
+        let mut sink = std::io::sink();
+        let mut machine = Machine {
+            program: self,
+            out: &mut sink,
+        };
+        if *post {
+            for (after, e) in &f.contracts {
+                if !after && machine.eval(e, &env, 1).ok()? != Value::Bool(true) {
+                    return None;
+                }
+            }
+        }
+        let mut witness = json!({"inputs":inputs,"replayed":true});
+        let mut evaluate = || -> Result<Value> {
+            if *post {
+                let result = machine
+                    .block(&f.body, &mut env, 1)?
+                    .ok_or_else(|| invalid(f.sig.span))?;
+                witness["result"] = match result {
+                    Value::Int(n) => json!(n),
+                    Value::Bool(b) => json!(b),
+                    _ => return Err(invalid(f.sig.span)),
+                };
+                env.insert("result".into(), result);
+            }
+            machine.eval(predicate, &env, 1)
+        };
+        match evaluate() {
+            Ok(Value::Bool(false)) => {
+                witness["code"] = json!(if *post { "R4102" } else { "R4101" })
+            }
+            Err(err) if matches!(err.code, "R4001" | "R4002") => {
+                witness["code"] = json!(err.code);
+                witness["trap"] = err.json(sources);
+            }
+            _ => return None,
+        }
+        Some(witness)
+    }
+}

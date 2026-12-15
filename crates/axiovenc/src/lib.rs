@@ -20,5 +20,6 @@ mod generics;
 mod lifecycle;
 mod matching;
 mod modules;
+mod proof;
 mod runtime;
 mod verify;
