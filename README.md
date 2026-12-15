@@ -5,7 +5,24 @@ A general-purpose, specification-first programming language designed for human-g
 
 The owner defines the contract. Humans or agents supply implementations. The compiler checks signatures, types and effects. The interpreter checks predicates on executed calls. An optional solver checks scalar contracts, numeric refinements, immutable records and calls on supported paths.
 
-## Axioven 0.4.0-dev · Verifying batches
+## Axioven 0.5.0-dev · Checking project architecture
+
+The [banking policy](examples/verified/specs/architecture.spec.axv) groups five modules into layers. Only the application can write to the console. It selects the ledger as the provider of both operations. The contracts depend on the domain alone.
+
+```text
+    layer Contracts
+        modules bank.api
+        dependencies Domain
+        effects none
+
+    composition root app
+        bind bank.api.Withdraw to bank.ledger
+        bind bank.api.Transfer to bank.ledger
+```
+
+Run the [verified transfer](#verifying-a-bank-transfer) and inspect `axioven check --format json`. The architecture object includes module assignments, direct edges, permissions and binding locations. The compiler checks every reachable module against the original layer's permissions. A forbidden dependency reports the full path and the rule that disallows it. See [architecture rules](specs/language/architecture.md). Projects can omit this policy.
+
+## Verifying batches
 
 The [batch contract](examples/batch/specs/batch.spec.axv) defines which amounts are payable and requires the exact length of the initial run of payable amounts. Money and Payable are defined in this project.
 

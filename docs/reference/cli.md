@@ -1,4 +1,4 @@
-# CLI 0.4 · Draft
+# CLI 0.5 · Draft
 Run from the directory containing axioven.toml. The file is a marker. Its values are currently ignored. Discovery sorts UTF-8 paths recursively within specs then src. Put only .spec.axv declarations in specs and ordinary .axv sources in src. Symlinks within these trees are rejected. Directories do not introduce namespaces.
 
 | Command | Behavior |
@@ -31,6 +31,10 @@ Exit 0 means the command succeeded. Exit 1 covers diagnostics, verified violatio
 | E2301–E2303 | Invalid or ambiguous module reference, private symbol, import cycle |
 | E2401–E2403 | Invalid type application or inference, invalid arm, incomplete match |
 | E2501 | Invalid lifecycle graph, state predicate or static transition |
+| E2601 | Malformed architecture, unknown name, missing or duplicate layer assignment |
+| E2602 | Forbidden dependency on a direct or transitive path |
+| E2603 | Effect permission exceeds the layer ceiling |
+| E2604 | Incorrect composition root, missing or stale provider binding |
 | E3001–E3002 | Forbidden effect, unknown or duplicate permission |
 | R4000–R4004 | Entry point, overflow, zero divisor, depth, I/O or worker startup |
 | R4006–R4007 | Inexact Decimal operation, inactive outcome payload |
@@ -46,6 +50,12 @@ Exit 0 means the command succeeded. Exit 1 covers diagnostics, verified violatio
 The check result StaticChecked covers binding, types and effects. RuntimeEnforced describes an installed guard. Tested records a passing example. Formal status defaults to Unknown. With Z3, Proven applies to the reported scope. Violated records a reproduced failure of the obligation, including arithmetic traps. Categories can coexist and have no numerical order. Predicate IDs use a symbol and one-based source ordinal. Reordering predicates changes these IDs.
 
 The condition field preserves the original predicate text in verification requirements and contract violation diagnostics. Constructor invariants point to their entity declaration as the generated implementation.
+
+## Architecture
+
+Include one [project policy](../../specs/language/architecture.md) in a standalone specification file to enable architecture checks. All four project commands enforce the policy before execution. With `--format json`, check and verify return the same optional `architecture` object. It identifies the source, layers, modules, effect ceilings, direct module edges, root and provider bindings. Dependencies are checked at every distance. The report lists each direct module pair once. An explicit import takes precedence in the edge list when a root binding reaches the same provider. All bindings retain their own source locations.
+
+An E2602 diagnostic includes `details.path` from the restricted module through the disallowed module, `sourceLayer`, `targetLayer`, `transitive` and the final `edgeKind`. The primary location identifies the final edge and the related location identifies the source layer rule. E2603 identifies the module, layer and whether the effect was inherited. Architecture evidence is StaticChecked and adds no solver obligations.
 
 
 The test command suppresses application console output and reports every case, including any diagnostic and its source location. In JSON, total and failed count cases. The cases array includes status, operation, case and staticUnchangedInputs. These input names are checked structurally under the immutable argument model. Test execution never changes the proof status reported by verify.

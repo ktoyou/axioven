@@ -1,4 +1,5 @@
 //! Resolve file-scoped imports and qualify the untyped trees before signature binding.
+pub(crate) mod architecture;
 use crate::{
     Result, Sources, Span,
     domain::Extras,
@@ -16,6 +17,7 @@ struct Header {
     public: BTreeMap<String, Span>,
 }
 struct File {
+    origin: Span,
     header: Header,
     decls: Vec<Decl>,
     extra: Extras,
@@ -23,7 +25,7 @@ struct File {
 fn issue(span: Span, msg: impl Into<String>) -> Box<crate::Diagnostic> {
     error("E2301", "modules", span, msg)
 }
-fn path(tokens: &[Token], site: Span) -> Result<String> {
+pub(crate) fn path(tokens: &[Token], site: Span) -> Result<String> {
     if tokens.len() % 2 != 1
         || !tokens.iter().enumerate().all(|(i, t)| {
             if i % 2 == 0 {
@@ -379,10 +381,29 @@ fn validate(files: &[File]) -> Result<()> {
     }
     Ok(())
 }
-pub fn collect(files: &Sources, all: &mut Extras) -> Result<Vec<Decl>> {
+pub fn collect(
+    files: &Sources,
+    all: &mut Extras,
+) -> Result<(Vec<Decl>, Option<architecture::Evidence>)> {
     let mut units = vec![];
+    let mut policy = None;
     for (id, path, text) in files.files() {
-        let (header, tokens) = header(text, crate::lexer::lex(id, text)?)?;
+        let tokens = crate::lexer::lex(id, text)?;
+        let Some(first) = tokens.first().filter(|t| t.kind != K::Eof) else {
+            continue;
+        };
+        let origin = first.span;
+        if first.kind == K::Id && first.text == "architecture" {
+            if !path.ends_with(".spec.axv") || policy.is_some() {
+                return Err(crate::declarative::architecture::invalid(
+                    origin,
+                    "Use one standalone architecture declaration in a .spec.axv file",
+                ));
+            }
+            policy = Some(crate::declarative::architecture::parse(text, &tokens)?);
+            continue;
+        }
+        let (header, tokens) = header(text, tokens)?;
         let mut extra = Extras::default();
         let is_spec = path.ends_with(".spec.axv");
         let decls = if is_spec && crate::declarative::recognizes(&tokens) {
@@ -401,6 +422,7 @@ pub fn collect(files: &Sources, all: &mut Extras) -> Result<Vec<Decl>> {
             }
         }
         units.push(File {
+            origin,
             header,
             decls,
             extra,
@@ -430,6 +452,7 @@ pub fn collect(files: &Sources, all: &mut Extras) -> Result<Vec<Decl>> {
         }
     }
     validate(&units)?;
+    let architecture = policy.map(|p| architecture::check(p, &units)).transpose()?;
     let mut out = vec![];
     let mut main = None;
     // Cases may precede their operation, so collect expression-local names first.
@@ -449,6 +472,7 @@ pub fn collect(files: &Sources, all: &mut Extras) -> Result<Vec<Decl>> {
         header: mut h,
         decls,
         extra,
+        ..
     } in units
     {
         let mut kinds: Vec<_> = extra.domain.kinds.into_iter().map(Some).collect();
@@ -522,5 +546,5 @@ pub fn collect(files: &Sources, all: &mut Extras) -> Result<Vec<Decl>> {
             out.push(d)
         }
     }
-    Ok(out)
+    Ok((out, architecture))
 }

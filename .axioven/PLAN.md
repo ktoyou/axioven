@@ -53,3 +53,9 @@ Specify checked integer semantics and translation of straight-line preconditions
 2. Model immutable lists and annotated loops, including earlier returns and guard failures. Verify every reached head and the decreasing number of remaining items. Replay concrete faults.
 3. Check a banking batch, negative mutations, unknown cases, local gates and remote CI.
 4. Require the exact number of consecutive payable amounts. Check a constant zero implementation, the wrong limit comparison and a trap behind a rejected item.
+
+## 0.5 Module architecture
+1. Reuse declarative layout and validate an optional, closed module policy before qualification.
+2. Check imports, composition bindings and permissions in both specification and implementation modules. Report deterministic dependency paths.
+3. Expose static evidence through check and verify. Apply the policy to the verified banking project and confirm that all 19 obligations remain independent.
+4. Exercise invalid graphs, effects, providers, project discovery and unchanged projects. Run workspace gates, both solvers and remote CI.

@@ -1,4 +1,12 @@
-# Axioven 0.4.0-dev · Exact prefix counts
+# Axioven 0.5.0-dev · Project architecture
+
+The [prefix count change](https://github.com/ktoyou/axioven/commit/b1fc67a033ab1452f69487e118ab40bdbb1f3b70) passed [Core CI](https://github.com/ktoyou/axioven/actions/runs/49624636483). The optional [module policy](../specs/language/architecture.md) checks layer membership, direct and transitive paths, effect ceilings and cross-module bindings. The [verified bank](../examples/verified/specs/architecture.spec.axv) checks five modules, eight distinct dependency edges and two provider bindings. Its two cases and 19 solver obligations still pass. Removing the Ledger dependency yields E2602 on app → bank.ledger. A mismatched provider yields E2604 before execution.
+
+Local formatting, Clippy, build and all 66 ordinary tests passed. All 100 tests passed on Z3 5.5.0 and 4.13.3. All eight projects passed check, produced their expected output and passed all 32 declared cases. The solver verdicts and proof counts from the previous stage are unchanged. Strict mode without a solver still reports Unknown on all eight projects.
+
+The graph covers the current project and its explicit imports. Package policies and dynamic providers are outside this model. Checking a layer permission does not establish confidentiality. Next, specify how protected values can be carried through generic data and keep them out of console output and evidence reports.
+
+## Historical exact prefix counts
 
 The [list comparison fix](https://github.com/ktoyou/axioven/commit/ba63c9a62df2a2371d090a43e6c6ab47d8ac9776) passed [Core CI](https://github.com/ktoyou/axioven/actions/runs/49623409868). The [batch contract](../examples/batch/specs/batch.spec.axv) now defines Payable and checks the exact prefix independently of the loop. It retains all earlier bounds. All ten obligations passed locally. A constant zero result previously passed strict mode while failing three cases. Both local Z3 versions now reproduce R4102 on amounts [0.01, 0.00] and limit 0.01. An exclusive upper limit also fails on a payment equal to the limit. Tests distinguish a reached arithmetic trap from one beyond the first rejected item.
 

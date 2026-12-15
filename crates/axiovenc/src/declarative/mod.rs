@@ -1,4 +1,5 @@
 //! Indentation-sensitive specification files. Keep token spans from the original source.
+pub(crate) mod architecture;
 mod extensions;
 mod predicate;
 use crate::domain::Extras;

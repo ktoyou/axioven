@@ -346,6 +346,10 @@ impl Program {
             "missingProofs":missing,"requirements":report.requirements,
             "examplesDeclared":self.0.cases.len()
         });
+        if let Some(policy) = self.architecture(sources) {
+            result["architecture"] = policy;
+            result["checks"] = json!(["binding", "types", "effects", "architecture"]);
+        }
         if let Some(proofs) = report.proofs {
             result["solver"] = json!("z3");
             result["solverAvailable"] = json!(proofs.ready.is_ok());

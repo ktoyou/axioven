@@ -1,0 +1,24 @@
+architecture Banking
+    layer Domain
+        modules bank.domain
+        dependencies none
+        effects none
+    layer Contracts
+        modules bank.api
+        dependencies Domain
+        effects none
+    layer Ledger
+        modules bank.ledger
+        dependencies Contracts, Domain
+        effects none
+    layer Tests
+        modules bank.tests
+        dependencies Contracts, Domain
+        effects none
+    layer Application
+        modules app
+        dependencies Contracts, Domain, Ledger
+        effects Console.Write
+    composition root app
+        bind bank.api.Withdraw to bank.ledger
+        bind bank.api.Transfer to bank.ledger

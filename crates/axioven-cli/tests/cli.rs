@@ -59,7 +59,7 @@ fn cli() {
     let p = Project::new("cli");
     assert_eq!(
         p.command(&["--version"], true).stdout,
-        b"axioven 0.4.0-dev\n"
+        b"axioven 0.5.0-dev\n"
     );
     p.command(&["new", "bank"], false);
     assert_eq!(p.command(&["run"], true).stdout, b"Hello, Axioven!\n");
@@ -446,11 +446,9 @@ fn z3_verified_withdrawal_and_credit_overflow() {
     }
 }
 
-#[test]
-#[ignore = "requires z3 on PATH"]
-fn z3_transfer_capacity_and_conservation_mutations() {
+fn verified_project(name: &str) -> (Project, PathBuf) {
     let source = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../examples/verified");
-    let p = Project::new("capacity-mutations");
+    let p = Project::new(name);
     for folder in ["src", "specs"] {
         for entry in fs::read_dir(source.join(folder)).unwrap() {
             let file = entry.unwrap().path();
@@ -460,10 +458,77 @@ fn z3_transfer_capacity_and_conservation_mutations() {
             );
         }
     }
+    (p, source)
+}
+
+#[test]
+fn architecture_evidence_and_diagnostics_across_commands() {
+    let (p, source) = verified_project("architecture");
+    let check = p.json(&["check", "--format", "json"], true);
+    let a = &check["architecture"];
+    assert_eq!(a["name"], "Banking");
+    assert_eq!(a["layers"].as_array().unwrap().len(), 5);
+    assert_eq!(a["edges"].as_array().unwrap().len(), 8);
+    assert_eq!(a["bindings"].as_array().unwrap().len(), 2);
+    let report = p.json(&["verify", "--format", "json"], true);
+    assert_eq!(&report["architecture"], a);
+    assert_eq!(report["formalVerification"], "Unknown");
+    assert_eq!(report["missingProofs"], 19);
+    for cmd in ["check", "verify"] {
+        assert!(
+            String::from_utf8(p.command(&[cmd], true).stdout)
+                .unwrap()
+                .contains("Architecture Banking passed")
+        );
+    }
+    let policy = "specs/architecture.spec.axv";
+    let rules = fs::read_to_string(source.join(policy)).unwrap();
+    p.write(
+        policy,
+        rules.replace("Contracts, Domain, Ledger", "Contracts, Domain"),
+    );
+    for cmd in ["check", "test", "verify"] {
+        let e = p.json(&[cmd, "--format", "json"], false);
+        assert_eq!(e["code"], "E2602");
+        assert_eq!(e["location"]["file"], policy);
+        assert_eq!(e["details"]["edgeKind"], "composition");
+        assert_eq!(
+            e["details"]["path"],
+            serde_json::json!(["app", "bank.ledger"])
+        );
+    }
+    let failed = p.command(&["run"], false);
+    assert!(failed.stdout.is_empty());
+    assert!(
+        String::from_utf8(failed.stderr)
+            .unwrap()
+            .contains("app -> bank.ledger")
+    );
+    p.write(
+        policy,
+        rules.replace(
+            "bank.api.Withdraw to bank.ledger",
+            "bank.api.Withdraw to app",
+        ),
+    );
+    let e = p.json(&["check", "--format", "json"], false);
+    assert_eq!(e["code"], "E2604");
+    assert_eq!(e["location"]["file"], "src/ledger.axv");
+    assert_eq!(e["related"][0]["file"], policy);
+}
+
+#[test]
+#[ignore = "requires z3 on PATH"]
+fn z3_transfer_capacity_and_conservation_mutations() {
+    let (p, source) = verified_project("capacity-mutations");
     let test = p.json(&["test", "--format", "json"], true);
     assert_eq!(test["total"], 2);
     assert_eq!(test["failed"], 0);
     let args = ["verify", "--solver", "z3", "--strict", "--format", "json"];
+    let good = p.json(&args, true);
+    assert_eq!(good["architecture"]["status"], "StaticChecked");
+    assert_eq!(good["proven"], 19);
+    assert_eq!(good["missingProofs"], 0);
     let client = fs::read_to_string(source.join("src/client.axv")).unwrap();
     p.write(
         "src/client.axv",

@@ -16,7 +16,8 @@ pub fn bind(files: &Sources) -> Result<TypedModule> {
         crate::Span::NONE.file,
         include_str!("prelude.axv"),
     )?)?;
-    for d in crate::modules::collect(files, &mut extra)? {
+    let (decls, architecture) = crate::modules::collect(files, &mut extra)?;
+    for d in decls {
         if d.role == Role::Sum {
             sums.push(d);
             continue;
@@ -179,6 +180,7 @@ pub fn bind(files: &Sources) -> Result<TypedModule> {
         );
     }
     Ok(TypedModule {
+        architecture,
         lists: types.generic.list_elements(),
         functions: out,
         domain: types.domain,

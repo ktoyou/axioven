@@ -191,11 +191,19 @@ fn dispatch(args: &[String], json: bool) -> Result<bool, Value> {
             } else if cmd == "run" {
                 p.run(&mut out).map_err(|e| e.json(&sources))?
             } else if cmd == "check" {
+                let architecture = p.architecture(&sources);
                 if json {
+                    let mut report =
+                        json!({"schemaVersion":1,"diagnostics":[],"status":"StaticChecked"});
+                    if let Some(policy) = architecture {
+                        report["architecture"] = policy;
+                    }
+                    writeln!(out, "{report}")
+                } else if let Some(policy) = architecture {
                     writeln!(
                         out,
-                        "{}",
-                        json!({"schemaVersion":1,"diagnostics":[],"status":"StaticChecked"})
+                        "Static checks passed\nArchitecture {} passed",
+                        string(&policy["name"])
                     )
                 } else {
                     writeln!(out, "Static checks passed")
@@ -215,6 +223,9 @@ fn dispatch(args: &[String], json: bool) -> Result<bool, Value> {
                     writeln!(out, "{report}").map_err(issue)?
                 } else {
                     writeln!(out,"StaticChecked — binding, types and effects\nFormal verification: {} ({})\nMissing proofs: {}",string(&report["formalVerification"]), if z3 {"z3"}else{"no solver"},report["missingProofs"]).map_err(issue)?;
+                    if let Some(name) = report["architecture"]["name"].as_str() {
+                        writeln!(out, "Architecture {name} passed").map_err(issue)?;
+                    }
                     if let Some(reason) = report["solverError"].as_str() {
                         writeln!(out, "Solver unavailable — {reason}").map_err(issue)?;
                     }

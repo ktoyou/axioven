@@ -18,3 +18,4 @@
 - [LANG-ITER-005](../specs/language/iteration.md) → loop cursor, pure head predicates and runtime enforcement
 - [COMP-VERIFY-005](../specs/compiler/verification.md) → list model, reached loop heads, decreasing rank and normal returns
 - [LANG-PREFIX-006](../specs/language/declarative.md) and [COMP-VERIFY-006](../specs/compiler/verification.md) → exact prefix semantics and implementation mutations
+- [LANG-ARCH-001](../specs/language/architecture.md) → closed layer membership, transitive imports, effect ceilings and root bindings
