@@ -219,11 +219,17 @@ impl Header {
     fn block(&self, stmts: &mut [Stmt], mut scope: BTreeSet<String>) {
         for stmt in stmts {
             match stmt {
-                Stmt::For(n, e, body) => {
-                    self.expr(e, &scope);
+                Stmt::For(loop_) => {
+                    self.expr(&mut loop_.list, &scope);
                     let mut inner = scope.clone();
-                    inner.insert(n.text.clone());
-                    self.block(body, inner)
+                    if let Some(cursor) = &loop_.cursor {
+                        inner.insert(cursor.text.clone());
+                    }
+                    for pred in &mut loop_.invariants {
+                        self.expr(pred, &inner);
+                    }
+                    inner.insert(loop_.item.text.clone());
+                    self.block(&mut loop_.body, inner)
                 }
                 Stmt::Let(n, e) => {
                     self.expr(e, &scope);

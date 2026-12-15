@@ -39,6 +39,7 @@ Exit 0 means the command succeeded. Exit 1 covers diagnostics, verified violatio
 | R4103 | Failed entity invariant during construction |
 | R4104–R4105 | Failure predicate or value constraint violated |
 | R4201 | Forbidden dynamic state transition |
+| R4301 | False loop invariant at a reached cursor position |
 | T5001–T5002 | Unexpected outcome or false expectation |
 
 ## Evidence

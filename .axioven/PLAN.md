@@ -47,3 +47,8 @@ Specify checked integer semantics and translation of straight-line preconditions
 2. Encode finite states, selected match arms and checked transitions. Inventory every production step independently.
 3. Check safety per site and reachability per declared edge. Replay the projected step and report the graph and implementation locations.
 4. Exercise a payment lifecycle, broken dispatch, dead sites, unused edges, solver fallback and all contribution gates.
+
+## 0.4 Checked iteration
+1. Add scoped cursors and pure invariant clauses. Check initial and final heads, early returns, nested loops, diagnostics and offline reports.
+2. Model immutable lists and annotated loops, including earlier returns and guard failures. Verify every reached head and the decreasing number of remaining items. Replay concrete faults.
+3. Check a banking batch, negative mutations, unknown cases, local gates and remote CI.

@@ -15,3 +15,4 @@
 - [COMP-VERIFY-002](../specs/compiler/verification.md) → symbolic callers, refinements and entity verification
 - [COMP-VERIFY-003](../specs/compiler/verification.md) → ordered guards, rejection witnesses and failure proofs
 - [COMP-VERIFY-004](../specs/compiler/verification.md) → lifecycle site safety, edge witnesses and state predicates
+- [LANG-ITER-005](../specs/language/iteration.md) → loop cursor, pure head predicates and runtime enforcement

@@ -249,10 +249,32 @@ impl Parser {
             let span = self.peek().span;
             if self.eat("for") {
                 let item = self.id()?;
+                let cursor = if self.peek().kind == K::Id && self.peek().text == "at" {
+                    self.pop();
+                    Some(self.id()?)
+                } else {
+                    None
+                };
                 self.need("in")?;
                 let list = self.expr()?;
+                let span = crate::Span {
+                    end: list.span.end,
+                    ..span
+                };
+                let mut invariants = vec![];
+                while self.peek().kind == K::Id && self.peek().text == "invariant" {
+                    self.pop();
+                    invariants.push(self.expr()?);
+                }
                 let body = self.block(depth + 1)?;
-                out.push(Stmt::For(item, list, body));
+                out.push(Stmt::For(Box::new(Iteration {
+                    item,
+                    cursor,
+                    list,
+                    invariants,
+                    body,
+                    span,
+                })));
                 continue;
             }
             if self.eat("if") {

@@ -1,4 +1,10 @@
-# Axioven 0.4.0-dev · Lifecycle transitions
+# Axioven 0.4.0-dev · Checked iteration
+
+The [lifecycle changes](https://github.com/ktoyou/axioven/commit/6a8b43ad3e6d8bc7d75eb274293224caaf5485f4) passed [Core CI](https://github.com/ktoyou/axioven/actions/runs/49613323800). The [iteration extension](../specs/language/iteration.md) adds an optional zero-based cursor and pure invariant clauses. The interpreter checks the empty, initial and final heads. R4301 reports the snapshot length, position and both source locations. Nested shadowing, early return, arithmetic traps and forbidden effects have regression tests.
+
+Local formatting, Clippy, build and the 55 default tests passed. All 80 tests passed with Z3 5.5.0. Invariants currently have runtime evidence only. Next, encode arbitrary loop heads, previous iterations and the decreasing rank. See [ADR 0016](../docs/adr/0016.md).
+
+## Historical lifecycle transitions
 
 ## Local evidence
 Formatting, workspace Clippy with warnings denied, tests and build passed. The ordinary suite ran 53 tests. All 78 passed with Z3 5.5.0, including 25 solver tests. All seven projects passed check and produced the expected output. All 27 declared cases passed. Without solver selection each strict report stayed Unknown with exit 1. No remote CI result is claimed for 0.4.

@@ -234,14 +234,27 @@ impl Machine<'_> {
     fn block(&mut self, b: &[Stmt<Ty>], env: &mut Env, d: usize) -> Result<Option<Value>> {
         for s in b {
             match s {
-                Stmt::For(n, e, body) => {
-                    let Value::List(items) = self.eval(e, env, d + 1)? else {
-                        return Err(invalid(e.span));
+                Stmt::For(loop_) => {
+                    let Value::List(items) = self.eval(&loop_.list, env, d + 1)? else {
+                        return Err(invalid(loop_.list.span));
                     };
-                    for item in items.iter() {
+                    for index in 0..=items.len() {
                         let mut inner = env.clone();
-                        inner.insert(n.text.clone(), item.clone());
-                        if let Some(value) = self.block(body, &mut inner, d + 1)? {
+                        if let Some(cursor) = &loop_.cursor {
+                            inner.insert(cursor.text.clone(), Value::Int(index as i64));
+                        }
+                        for pred in &loop_.invariants {
+                            if self.eval(pred, &inner, d + 1)? != Value::Bool(true) {
+                                let mut err =
+                                    error("R4301", "runtime", pred.span, "Loop invariant violated");
+                                err.related = Some(loop_.span);
+                                err.details = serde_json::json!({"evidence":"Violated","index":index,"length":items.len()});
+                                return Err(err);
+                            }
+                        }
+                        let Some(item) = items.get(index) else { break };
+                        inner.insert(loop_.item.text.clone(), item.clone());
+                        if let Some(value) = self.block(&loop_.body, &mut inner, d + 1)? {
                             return Ok(Some(value));
                         }
                     }

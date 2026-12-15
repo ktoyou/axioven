@@ -546,13 +546,44 @@ impl<'a> Checker<'a> {
         let mut out = vec![];
         for s in b {
             out.push(match s {
-                Stmt::For(n, e, body) => {
-                    let e = self.expr(e)?;
-                    let item = self.element(e.ty, e.span)?;
-                    self.scopes.push(Scope::from([(n.text.clone(), item)]));
+                Stmt::For(loop_) => {
+                    let Iteration {
+                        item,
+                        cursor,
+                        list,
+                        invariants,
+                        body,
+                        span,
+                    } = *loop_;
+                    let list = self.expr(list)?;
+                    let element = self.element(list.ty, list.span)?;
+                    self.scopes.push(Scope::new());
+                    if let Some(index) = &cursor {
+                        if index.text == item.text {
+                            return Err(error(
+                                "E2002",
+                                "resolution",
+                                index.span,
+                                "Loop cursor duplicates the item",
+                            ));
+                        }
+                        self.bind_local(index.text.clone(), Ty::Int);
+                    }
+                    let invariants = invariants
+                        .into_iter()
+                        .map(|pred| self.predicate(false, pred))
+                        .collect::<Result<Vec<_>>>()?;
+                    self.bind_local(item.text.clone(), element);
                     let (body, _) = self.block(body)?;
                     self.scopes.pop();
-                    Stmt::For(n, e, body)
+                    Stmt::For(Box::new(Iteration {
+                        item,
+                        cursor,
+                        list,
+                        invariants,
+                        body,
+                        span,
+                    }))
                 }
                 Stmt::Let(n, e) => {
                     let e = self.expr(e)?;

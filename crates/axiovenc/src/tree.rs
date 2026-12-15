@@ -25,8 +25,17 @@ pub enum Stmt<T = ()> {
     Let(Token, Expr<T>),
     Return(Span, Option<Expr<T>>),
     Eval(Expr<T>),
-    For(Token, Expr<T>, Vec<Stmt<T>>),
+    For(Box<Iteration<T>>),
     If(Expr<T>, Vec<Stmt<T>>, Vec<Stmt<T>>),
+}
+#[derive(Debug)]
+pub struct Iteration<T> {
+    pub item: Token,
+    pub cursor: Option<Token>,
+    pub list: Expr<T>,
+    pub invariants: Vec<Expr<T>>,
+    pub body: Vec<Stmt<T>>,
+    pub span: Span,
 }
 #[derive(Debug, Clone)]
 pub struct Expr<T = ()> {

@@ -1,7 +1,7 @@
 use crate::{
     Result, Sources, error,
     ir::{Program, Ty},
-    tree::{Expr, Node, Stmt},
+    tree::{Expr, Iteration, Node, Stmt},
 };
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 type Calls<'a> = Vec<(&'a str, &'a Expr<Ty>)>;
@@ -41,15 +41,33 @@ fn visit_block<'a>(body: &'a [Stmt<Ty>], out: &mut impl FnMut(&'a Expr<Ty>)) {
         match s {
             Stmt::Let(_, e) | Stmt::Eval(e) | Stmt::Return(_, Some(e)) => visit(e, out),
             Stmt::Return(_, None) => (),
-            Stmt::For(_, e, b) => {
-                visit(e, out);
-                visit_block(b, out)
+            Stmt::For(loop_) => {
+                visit(&loop_.list, out);
+                for pred in &loop_.invariants {
+                    visit(pred, out);
+                }
+                visit_block(&loop_.body, out)
             }
             Stmt::If(c, a, b) => {
                 visit(c, out);
                 visit_block(a, out);
                 visit_block(b, out)
             }
+        }
+    }
+}
+pub(crate) fn loops<'a>(body: &'a [Stmt<Ty>], out: &mut impl FnMut(&'a Iteration<Ty>)) {
+    for stmt in body {
+        match stmt {
+            Stmt::For(loop_) => {
+                out(loop_);
+                loops(&loop_.body, out);
+            }
+            Stmt::If(_, yes, no) => {
+                loops(yes, out);
+                loops(no, out);
+            }
+            _ => (),
         }
     }
 }
@@ -169,6 +187,11 @@ pub fn check(files: &Sources) -> Result<Program> {
         for e in &f.branches.failure {
             calls(e, &mut forbidden)
         }
+        loops(&f.body, &mut |loop_| {
+            for pred in &loop_.invariants {
+                calls(pred, &mut forbidden);
+            }
+        });
         let predicates = forbidden.len();
         if !f.sig.console
             && let Some(body) = edges.get(name)

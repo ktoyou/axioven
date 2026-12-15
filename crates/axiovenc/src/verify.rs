@@ -204,6 +204,20 @@ impl Program {
             counts: Counts::default(),
         };
         for (name, f) in &self.0.functions {
+            let mut ordinal = 0;
+            crate::effects::loops(&f.body, &mut |loop_| {
+                ordinal += 1;
+                for (i, pred) in loop_.invariants.iter().enumerate() {
+                    report.record(
+                        name,
+                        &format!("loop.{ordinal}.invariant.{}", i + 1),
+                        Obligation::Other("loopInvariant"),
+                        pred.span,
+                        loop_.span,
+                        "interpreter loop head check",
+                    );
+                }
+            });
             for (index, (_, e)) in f.contracts.iter().enumerate() {
                 report.record(
                     name,
