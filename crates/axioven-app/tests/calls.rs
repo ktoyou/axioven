@@ -215,3 +215,33 @@ fn independent_calls_share_only_checked_code() {
         }
     });
 }
+
+#[test]
+fn public_layout_expansion_is_bounded_even_for_shared_subrecords() {
+    for (depth, branching, allowed) in [
+        (32, false, true),
+        (33, false, false),
+        (8, true, true),
+        (10, true, false),
+    ] {
+        let mut ty = String::from("Int");
+        let mut body = String::new();
+        for n in 0..depth {
+            let other = if branching {
+                format!(",other:{ty}")
+            } else {
+                String::new()
+            };
+            body.push_str(&format!("struct D{n} {{ item:{ty}{other} }}\n"));
+            ty = format!("D{n}");
+        }
+        let spec = format!("spec fn checkLayout(x:{ty})->Int{{}}");
+        body.push_str(&format!("implement checkLayout(x:{ty})->Int{{return 1;}}"));
+        let p = program(&spec, &body);
+        let got = p.operation("checkLayout");
+        assert_eq!(got.is_ok(), allowed, "depth {depth} branching {branching}");
+        if !allowed {
+            assert_eq!(got.unwrap_err().json(&Sources::default())["code"], "E6301");
+        }
+    }
+}

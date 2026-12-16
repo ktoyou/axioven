@@ -10,4 +10,5 @@ axiovenc = { path = "../axiovenc" }
 rusqlite = { version = "0.44", features = ["bundled"] }
 
 [dev-dependencies]
+axioven-http = { path = "../axioven-http" }
 serde_json.workspace = true

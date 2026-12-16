@@ -10,8 +10,15 @@ use std::{
 
 fn main() -> Result<ExitCode, &'static str> {
     let args: Vec<_> = std::env::args().skip(1).collect();
+    if let [cmd, path, address] = args.as_slice()
+        && cmd == "serve"
+    {
+        let db = Database::open(path).map_err(|_| "Database unavailable")?;
+        axioven_http::run_local(address, common::bank(db)?).map_err(|_| "Cannot serve ledger")?;
+        return Ok(ExitCode::SUCCESS);
+    }
     let [cmd, path] = args.as_slice() else {
-        return Err("Usage: ledger init|transfer DATABASE");
+        return Err("Usage: ledger init|transfer DATABASE or ledger serve DATABASE IP:PORT");
     };
     if !matches!(cmd.as_str(), "init" | "transfer") {
         return Err("Expected init or transfer");

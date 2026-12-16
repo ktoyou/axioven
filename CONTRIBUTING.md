@@ -6,6 +6,8 @@ cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 cargo build --workspace
+cargo build --locked -p axioven-sqlite --example ledger
+node --test tools/application.test.mjs
 node --test tools/editor.test.mjs tools/debug.test.mjs
 npm ci --prefix editors/vscode --ignore-scripts
 node --check editors/vscode/extension.cjs
@@ -16,6 +18,8 @@ done
 ```
 
 Unix integration tests compile and run independent C11 clients with cc and pthreads. The optional target and solver checks in CI require Node with WASI Preview 1 support and Z3 on PATH.
+
+Application tests need temporary loopback sockets. The Rust suite exercises framing, shutdown, timeouts, admission limits and storage rollback. The Node suite runs the CLI and the ledger as separate processes and restarts the server against a temporary SQLite file. For optimized builds, build both targets with `--release` and run `AXIOVEN_PROFILE=release node --test tools/application.test.mjs`.
 
 ```sh
 rustup target add wasm32-wasip1

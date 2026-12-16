@@ -1,4 +1,4 @@
-# Axioven 0.1 architecture · Draft
+# Axioven architecture · Draft
 
 The CLI owns project discovery and command policy. The compiler library accepts UTF-8 sources in caller order. Keep the same Sources collection alive for diagnostic and evidence rendering.
 
@@ -77,3 +77,9 @@ Module collection records the publicly selectable specifications before qualific
 ## Developer tools
 
 The CLI loads [local packages](../adr/0026.md) and submits source text with ownership metadata to the compiler. [Editor snapshots](../adr/0024.md) overlay open documents without changing disk files. The [formatter](../adr/0025.md) checks both snapshots before publishing edits. A [public index](../adr/0027.md) connects documentation and document symbols to qualified declarations. The [debug adapter](../adr/0028.md) blocks a live interpreter at selected source sites. The [VS Code client](../adr/0029.md) uses the same executable for both protocols. Opening a document only starts the language service.
+
+## Application framework
+
+The checked interpreter exposes [bounded immutable data and selected operations](../adr/0030.md). The axioven-app library rejects duplicate JSON fields and composes [explicit routes and middleware](../adr/0031.md). The axioven-sqlite library injects a [transactional store](../adr/0032.md) at the host boundary. The axioven-http library owns the [listener, async executor and shutdown protocol](../adr/0033.md). An HTTP worker may invoke the application with or without storage. The compiler depends on none of these libraries.
+
+The command-line composition root hosts selected pure operations. The ledger example supplies a separate composition root with a database capability. Both use the same domain contract machinery, public error model and OpenAPI generator. See the [application guide](../reference/application.md).

@@ -11,6 +11,10 @@ jobs:
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
       - run: cargo build --workspace
+      - name: Run application hosts against temporary loopback ports and a disposable ledger
+        run: |
+          cargo build --locked -p axioven-sqlite --example ledger
+          node --test tools/application.test.mjs
       - run: node --test tools/editor.test.mjs tools/debug.test.mjs
       - name: Validate the VS Code package and activation policy
         run: |

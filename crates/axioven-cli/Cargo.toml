@@ -9,6 +9,7 @@ name = "axioven"
 path = "src/main.rs"
 
 [dependencies]
+axioven-http = { path = "../axioven-http" }
 axioven-app = { path = "../axioven-app" }
 axiovenc = { path = "../axiovenc" }
 serde_json.workspace = true

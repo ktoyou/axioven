@@ -63,3 +63,50 @@ The [composition root](../../crates/axioven-sqlite/examples/common/mod.rs) selec
 Use `Database::memory()` for an isolated SQLite store or `Database::open(path)` for a file. Inside `Database::transaction`, use the callback's borrowed Records view for get, insert and replace. Propagate every error and return Accepted only on success. Never re-enter the same connection in the callback. Calls on one connection serialize. Independent connections wait for a write reservation for up to two seconds. Keep handlers short. See the [failure and concurrency tests](../../crates/axioven-sqlite/tests/storage.rs).
 
 The host trusts the database, schema, filesystem and injected resources. This educational ledger has no authentication or account ownership checks. Use disposable data only.
+
+## HTTP and async execution
+
+Start the immutable service in the verified project.
+
+```sh
+cd examples/verified
+../../target/debug/axioven serve 127.0.0.1:8080 bank.api.Withdraw bank.api.Transfer
+```
+
+In a second terminal, inspect the document and call a contract.
+
+```sh
+curl -sS http://127.0.0.1:8080/openapi.json
+curl -sS -H 'Content-Type: application/json' --data '{"account":{"id":1,"balance":"10.50","reserve":"0.50"},"amount":"10.00"}' http://127.0.0.1:8080/bank.api.Withdraw
+```
+
+The account returned has a balance and reserve of 0.50. To serve the persistent example, first initialize the file as described in [Persistent transfers](#persistent-transfers). Run this command from the repository root.
+
+```sh
+target/debug/examples/ledger serve target/demo.sqlite 127.0.0.1:8081
+```
+
+In a second terminal, send just the two account IDs and the amount.
+
+```sh
+curl -sS -H 'Content-Type: application/json' --data '{"sender":1,"receiver":2,"amount":"0.01"}' http://127.0.0.1:8081/transfers
+```
+
+Both commands accept a numeric loopback address. Port 0 selects a free port and the server prints the actual address to stderr. Anyone with local access can call these unauthenticated endpoints. Use trusted demo data. Do not expose them through a public proxy.
+
+| HTTP status | Outcome |
+| --- | --- |
+| 200 | Accepted, or the document on GET /openapi.json |
+| 400, 413, 415 | Malformed request, body above 65536 bytes, or unsupported media type |
+| 403, 404, 405 | Middleware refusal, missing path or record, or wrong method |
+| 408 | Body read timed out |
+| 409 | Rejected with the selected business reason |
+| 422 | InvalidInput |
+| 500 | Fault with a runtime code |
+| 503 | Handler capacity exhausted or storage unavailable |
+
+The host uses Tokio for asynchronous I/O. It serves one HTTP/1 request per connection. The defaults are 64 connections, eight blocking handlers, 64 headers, a 16 KiB HTTP parser buffer and five seconds per header, body or response I/O phase. The connection cap delays further accepts. Invalid framing and expired headers may close a connection before a JSON response is possible.
+
+Ctrl-C closes the listener and incomplete reads. Started operations can still commit. Their connection owners wait for them before returning. A client disconnect cannot cancel or undo a started transfer. Check the persisted state before deciding how to recover from a lost response. Shutdown assumes terminating handlers. Embedded hosts pass a shutdown future to `Server::serve` and await the server task. See the [socket tests](../../crates/axioven-http/tests/server.rs) and [process tests](../../tools/application.test.mjs).
+
+Concurrency lives in the Rust host. Axioven operations execute synchronously with independent frames. The solver covers only its supported domain obligations. Network delivery, SQLite durability and correct host configuration remain external assumptions.

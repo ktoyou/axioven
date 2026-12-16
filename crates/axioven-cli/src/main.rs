@@ -18,7 +18,7 @@ use std::{
     process::ExitCode,
 };
 
-const USAGE: &str = "axioven --version | invoke NAME | openapi NAME... | lsp | debug | doc [--format json] | package (list | add DIR | remove NAME) [--format json] | fmt [--check] [--format json] | new NAME | check [--format json] | build [--target native|wasm] [--output FILE] [--format json] | build --target c-lib --export NAME --output DIR [--format json] | run [--engine ir] | test [--format json] | verify [--solver z3] [--strict] [--format json]";
+const USAGE: &str = "axioven --version | invoke NAME | openapi NAME... | serve IP:PORT NAME... | lsp | debug | doc [--format json] | package (list | add DIR | remove NAME) [--format json] | fmt [--check] [--format json] | new NAME | check [--format json] | build [--target native|wasm] [--output FILE] [--format json] | build --target c-lib --export NAME --output DIR [--format json] | run [--engine ir] | test [--format json] | verify [--solver z3] [--strict] [--format json]";
 fn issue(message: impl ToString) -> Value {
     json!({"schemaVersion":1,"code":"E0001","phase":"project","severity":"error","message":message.to_string(),"location":null,"related":[],"details":{}})
 }
@@ -111,6 +111,9 @@ fn dispatch(args: &[String], json: bool) -> Result<bool, Value> {
         return Err(issue(USAGE));
     };
     match (cmd.as_str(), rest) {
+        ("serve", [addr, names @ ..]) => {
+            axioven_http::run_local(addr, application(names)?).map_err(issue)?
+        }
         ("openapi", names) => {
             writeln!(out, "{}", application(names)?.openapi()).map_err(issue)?;
         }

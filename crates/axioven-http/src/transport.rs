@@ -1,0 +1,169 @@
+use crate::State;
+use axioven_app::{BODY_LIMIT, Reply};
+use http_body_util::{BodyExt, Full, LengthLimitError, Limited};
+use hyper::{
+    Method, Request, Response,
+    body::{Body, Bytes, Incoming},
+    header,
+    server::conn::http1,
+    service::service_fn,
+};
+use hyper_util::rt::{TokioIo, TokioTimer};
+use std::{convert::Infallible, sync::Arc};
+use tokio::{
+    net::TcpStream,
+    sync::{mpsc, oneshot, watch},
+    time::timeout,
+};
+
+type Output = Response<Full<Bytes>>;
+
+fn json(status: u16, body: Bytes) -> Output {
+    Response::builder()
+        .status(status)
+        .header(header::CONTENT_TYPE, "application/json")
+        .header(header::CACHE_CONTROL, "no-store")
+        .body(Full::new(body))
+        .expect("fixed headers")
+}
+fn response(reply: Reply) -> Output {
+    json(reply.status(), reply.json().to_string().into())
+}
+fn method(allow: &'static str) -> Output {
+    let mut out = response(Reply::MethodNotAllowed);
+    out.headers_mut()
+        .insert(header::ALLOW, header::HeaderValue::from_static(allow));
+    out
+}
+
+fn json_media(req: &Request<Incoming>) -> bool {
+    let headers = req.headers();
+    let mut types = headers.get_all(header::CONTENT_TYPE).iter();
+    let Some(value) = types.next().and_then(|v| v.to_str().ok()) else {
+        return false;
+    };
+    if types.next().is_some() || headers.contains_key(header::CONTENT_ENCODING) {
+        return false;
+    }
+    let mut pieces = value.split(';').map(str::trim);
+    if !pieces
+        .next()
+        .is_some_and(|s| s.eq_ignore_ascii_case("application/json"))
+    {
+        return false;
+    }
+    match pieces.next() {
+        None => true,
+        Some(param) => {
+            pieces.next().is_none()
+                && param.split_once('=').is_some_and(|(key, value)| {
+                    key.trim().eq_ignore_ascii_case("charset")
+                        && ["utf-8", "\"utf-8\""]
+                            .iter()
+                            .any(|s| value.trim().eq_ignore_ascii_case(s))
+                })
+        }
+    }
+}
+
+struct Job {
+    path: String,
+    bytes: Bytes,
+    answer: oneshot::Sender<Output>,
+}
+
+async fn route(req: Request<Incoming>, state: &State, tx: mpsc::Sender<Job>) -> Output {
+    let path = req.uri().path();
+    if path == "/openapi.json" {
+        return if req.method() == Method::GET {
+            json(200, state.document.clone())
+        } else {
+            method("GET")
+        };
+    }
+    if !state.app.contains(path) {
+        return response(Reply::NotFound);
+    }
+    if req.method() != Method::POST {
+        return method("POST");
+    }
+    if !json_media(&req) {
+        return response(Reply::UnsupportedMediaType);
+    }
+    if req.body().size_hint().lower() > BODY_LIMIT as u64 {
+        return response(Reply::TooLarge);
+    }
+    let path = path.to_owned();
+    let body = Limited::new(req.into_body(), BODY_LIMIT);
+    let bytes = match timeout(state.timeout, body.collect()).await {
+        Err(_) => return response(Reply::Timeout),
+        Ok(Err(e)) if e.is::<LengthLimitError>() => return response(Reply::TooLarge),
+        Ok(Err(_)) => return response(Reply::Malformed),
+        Ok(Ok(data)) => data.to_bytes(),
+    };
+    let (answer, rx) = oneshot::channel();
+    if tx
+        .send(Job {
+            path,
+            bytes,
+            answer,
+        })
+        .await
+        .is_err()
+    {
+        return response(Reply::Unavailable);
+    }
+    rx.await.unwrap_or_else(|_| response(Reply::Unavailable))
+}
+
+pub(super) async fn connection(
+    stream: TcpStream,
+    state: Arc<State>,
+    mut stop: watch::Receiver<bool>,
+) {
+    // One HTTP/1 request. Keep the worker outside the service future so a
+    // disconnect, timeout or shutdown cannot drop the only join handle.
+    let (tx, mut jobs) = mpsc::channel(1);
+    let service = service_fn(|req| {
+        let tx = tx.clone();
+        let state = &state;
+        async move { Ok::<_, Infallible>(route(req, state, tx).await) }
+    });
+    let mut builder = http1::Builder::new();
+    builder
+        .keep_alive(false)
+        .half_close(true)
+        .max_headers(64)
+        .max_buf_size(16384)
+        .timer(TokioTimer::new())
+        .header_read_timeout(state.timeout);
+    let conn = builder.serve_connection(TokioIo::new(stream), service);
+    tokio::pin!(conn);
+    let job = tokio::select! {
+        biased;
+        _ = stop.changed() => return,
+        _ = timeout(state.timeout * 3, &mut conn) => return,
+        Some(job) = jobs.recv() => job,
+    };
+    let Job {
+        path,
+        bytes,
+        answer,
+    } = job;
+    let output = if let Ok(permit) = state.workers.clone().try_acquire_owned() {
+        let shared = state.clone();
+        tokio::task::spawn_blocking(move || {
+            let _permit = permit;
+            if *stop.borrow() {
+                return response(Reply::Unavailable);
+            }
+            response(shared.app.dispatch(&path, &bytes))
+        })
+        .await
+        .unwrap_or_else(|_| response(Reply::Fault("R4099")))
+    } else {
+        response(Reply::Unavailable)
+    };
+    let _ = answer.send(output);
+    let _ = timeout(state.timeout, conn).await;
+}

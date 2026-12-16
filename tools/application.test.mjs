@@ -1,0 +1,163 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { createInterface } from "node:readline";
+
+const profile = process.env.AXIOVEN_PROFILE === "release" ? "release" : "debug";
+const cli = resolve("target", profile, "axioven");
+const ledger = resolve("target", profile, "examples", "ledger");
+const listen = "127.0.0.1:0";
+
+async function serve(bin, args, cwd, run) {
+  const child = spawn(bin, args, { cwd, stdio: ["ignore", "ignore", "pipe"] });
+  const done = once(child, "exit");
+  const lines = createInterface({ input: child.stderr });
+  const guard = setTimeout(() => child.kill("SIGKILL"), 20000);
+  try {
+    const { value } = await lines[Symbol.asyncIterator]().next();
+    assert.match(value ?? "", /^Listening on http:\/\/127\.0\.0\.1:\d+$/);
+    const origin = value.slice("Listening on ".length);
+    await run(async (path, body) => {
+      const response = await fetch(origin + path, {
+        signal: AbortSignal.timeout(5000),
+        ...(body === undefined
+          ? {}
+          : {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify(body),
+            }),
+      });
+      return [response.status, await response.json()];
+    });
+  } finally {
+    if (child.exitCode === null) child.kill("SIGINT");
+    const result = await done;
+    clearTimeout(guard);
+    lines.close();
+    assert.deepEqual(result, [0, null], "server must drain on SIGINT");
+  }
+}
+
+test("CLI checks every route before binding the socket", () => {
+  for (const args of [
+    [listen],
+    [listen, "withdraw", "main"],
+    ["0.0.0.0:0", "withdraw"],
+    [listen, "withdraw", "withdraw"],
+  ]) {
+    const out = spawnSync(cli, ["serve", ...args], {
+      cwd: "examples/bank",
+      encoding: "utf8",
+      timeout: 5000,
+    });
+    assert.equal(out.status, 1);
+    assert.doesNotMatch(out.stderr, /Listening/);
+    assert.match(out.stderr, /error\[/);
+  }
+});
+
+test("served OpenAPI equals the CLI document and dispatches only selected operations", async () => {
+  const cwd = "examples/verified";
+  const names = ["bank.api.Transfer", "bank.api.Withdraw"];
+  const expected = JSON.parse(
+    execFileSync(cli, ["openapi", ...names], { cwd }),
+  );
+  await serve(cli, ["serve", listen, ...names], cwd, async (request) => {
+    assert.deepEqual(await request("/openapi.json"), [200, expected]);
+    const sender = { id: 1, balance: "10.50", reserve: "0.50" };
+    const receiver = { id: 2, balance: "20", reserve: "0.00" };
+    const amount = "10.00";
+    const updated = { ...sender, balance: "0.50" };
+    assert.deepEqual(
+      await request("/bank.api.Withdraw", { account: sender, amount }),
+      [200, { status: "Accepted", result: updated }],
+    );
+    assert.deepEqual(
+      await request("/bank.api.Transfer", {
+        sender,
+        receiver,
+        amount,
+        receiverLimit: "30",
+      }),
+      [
+        200,
+        {
+          status: "Accepted",
+          result: {
+            sender: updated,
+            receiver: { ...receiver, balance: "30.00" },
+          },
+        },
+      ],
+    );
+    assert.deepEqual(await request("/main", {}), [404, { status: "NotFound" }]);
+    assert.deepEqual(
+      await request("/bank.api.Withdraw", { account: sender, amount: "10.01" }),
+      [422, { status: "InvalidInput" }],
+    );
+  });
+});
+
+test("two simultaneous HTTP transfers share one ledger and survive restart", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "axioven-http-"));
+  const file = join(dir, "test.sqlite");
+  const send = (request, amount) =>
+    request("/transfers", { sender: 1, receiver: 2, amount });
+  try {
+    assert.equal(
+      JSON.parse(execFileSync(ledger, ["init", file])).status,
+      "Accepted",
+    );
+    await serve(ledger, ["serve", file, listen], dir, async (request) => {
+      const [code, doc] = await request("/openapi.json");
+      assert.equal(code, 200);
+      const schema =
+        doc.paths["/transfers"].post.requestBody.content["application/json"]
+          .schema;
+      assert.deepEqual(schema.required, ["amount", "receiver", "sender"]);
+      assert.equal(schema.properties.receiver.type, "integer");
+      const results = await Promise.all([
+        send(request, "80.01"),
+        send(request, "80.01"),
+      ]);
+      results.sort(([a], [b]) => a - b);
+      assert.deepEqual(results[0], [
+        200,
+        {
+          status: "Accepted",
+          result: {
+            sender: { id: 1, balance: "19.99" },
+            receiver: { id: 2, balance: "90.01" },
+          },
+        },
+      ]);
+      assert.deepEqual(results[1], [
+        409,
+        { status: "Rejected", reason: "TransferError.InsufficientFunds" },
+      ]);
+      assert.deepEqual(
+        await request("/transfers", {
+          sender: 1,
+          receiver: 2,
+          amount: "1",
+          limit: "999",
+        }),
+        [422, { status: "InvalidInput" }],
+      );
+    });
+    await serve(ledger, ["serve", file, listen], dir, async (request) => {
+      assert.equal((await send(request, "20"))[0], 409);
+      const [code, reply] = await send(request, "19.99");
+      assert.equal(code, 200);
+      assert.equal(reply.result.sender.balance, "0.00");
+      assert.equal(reply.result.receiver.balance, "110.00");
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

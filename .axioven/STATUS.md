@@ -1,4 +1,12 @@
-# Axioven 0.8.0-dev · Transactional storage
+# Axioven 0.8.0-dev · Application framework
+
+[Transactional storage](https://github.com/ktoyou/axioven/actions/runs/49767779775) passed Core CI. The asynchronous host serves explicitly selected operations and OpenAPI on loopback. Five real socket tests cover routing and middleware, fixed and chunked limits, stalled reads, separate connection and handler caps, and shutdown. An admitted worker completed exactly once after disconnect. An incomplete request was closed. Both the debug and optimized process suites observed one 200 and one 409 for competing transfers, restarted the HTTP server and transferred the remaining 19.99.
+
+Formatting, Clippy, workspace and release builds passed. Local suites passed 138 ordinary Rust tests and all 175 tests on each of Z3 5.5.0 and 4.13.3, plus 18 Node tests. All ten projects passed static checking, expected execution and formatting. All 33 declared cases passed. The release CLI retained six proven projects, two unknowns and two existing credit overflow violations. Native and WASI execution still prints 80 for bank and packages. Both targets still reject the other eight with E6001.
+
+See the [application guide](../docs/reference/application.md) for running both hosts. Concurrency lives in the Rust host. No public listener, authentication or delivery guarantee is provided. The solver checks supported obligations inside the domain program. Storage, transport and host configuration remain trusted boundaries. Next, specify duplicate handling and the commit-to-response failure window before introducing message transport.
+
+## Historical Transactional storage
 
 [Route composition](https://github.com/ktoyou/axioven/actions/runs/49766650988) passed Core CI. A separately injected SQLite database now loads immutable records by id and saves a checked receipt in one immediate transaction. The example uses Transfer from rejections. A trigger failed the second write after the debit. A deferred constraint failed at commit. Both experiments preserved both initial balances. A competing pair of 80.01 transfers through separate connections produced one accepted receipt and one refusal. A separate process reopened the demo database between transfers and a final SQLite integrity check passed.
 

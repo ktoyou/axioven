@@ -37,3 +37,5 @@
 - [TOOL-ROUTE-009](../specs/tooling/routes.md) → explicit mounts, constructor injection, middleware and OpenAPI generation
 
 - [RUNTIME-STORE-007](../specs/runtime/storage.md) → injected record storage, immediate transactions, projections, rollback and competing writes
+
+- [RUNTIME-HTTP-008](../specs/runtime/http.md) → bounded asynchronous serving, exact HTTP outcomes, lifecycle and persistent loopback transfers

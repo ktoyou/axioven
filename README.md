@@ -15,6 +15,8 @@ cd examples/bank
 echo '{"balance":100,"amount":20}' | ../../target/debug/axioven invoke withdraw
 ```
 
+From the bank directory, run `../../target/debug/axioven serve 127.0.0.1:8080 withdraw`. POST the same JSON to `/withdraw` or read `/openapi.json`. Ctrl-C drains started work. The CLI serves immutable requests. The [SQLite ledger](docs/reference/application.md#persistent-transfers) demonstrates atomic updates, host-supplied values and concurrent HTTP requests against persistent accounts. Both servers are local development tools without authentication.
+
 ## Editor tools
 
 The [VS Code extension](editors/vscode/README.md) connects diagnostics, formatting, public symbols and debugging to a single local CLI. Install the matching CLI and use a trusted project folder. Open the bank example and set a breakpoint on the second postcondition of withdraw. The Locals view shows the checked inputs and result before the application prints 80.

@@ -103,7 +103,7 @@ Expose live interpreter stops for executable statements and contract clauses. Ve
 ### VS Code and final audit
 Connect the language client and debug adapter in a trusted local editor. Exercise an isolated VS Code host and package a VSIX. Recheck all ten projects, both solvers, both standalone build targets, all protocol tests, local links and remote CI.
 
-## 0.8 Application Framework · next iteration
+## 0.8 Application Framework
 1. Define the boundary between pure request handling and host capabilities. Specify external failure, resource lifetime, cancellation, child-task completion and permitted effects before adding asynchronous runtime code.
 2. Start with a library for checked serialization of immutable request and response data. Separate malformed input, rejected business operations and runtime faults. Exercise overflow, exact decimals and protected fields.
 3. Build an in-memory bank handler against the existing contracts. Require deterministic tests with no network or database. Keep transport dependencies outside the domain package.
@@ -117,3 +117,11 @@ Expose explicit named mounts with constructor-injected resources. Test one-use m
 
 ### Transactional storage
 Implement a separate SQLite library and an adapter that projects record IDs, loads current state and persists accepted outputs. Exercise rollback during a two-record write, storage contention, exact balances and reopening the file.
+
+### Asynchronous HTTP
+Host the existing application on an explicit loopback socket. Bound connection admission, blocking jobs, bodies and timeouts. Exercise middleware, the same OpenAPI routes, faults and transactional storage on real sockets. Test cancellation before work and draining after dispatch, then rerun the workspace, examples and remote CI.
+
+## 0.8.x Distributed Systems · next iteration
+1. Specify duplicate delivery, conflicting retries and the uncertain interval between commit and response. Scope an idempotency key to an operation and caller. Define retention and replay rules before adding transport integrations.
+2. Model a transactional outbox with the existing local ledger. Exercise a crash before commit, a lost reply after commit and duplicate publication against an in-process test transport. State the storage and delivery assumptions.
+3. Add broker adapters and workflow coordination only after replay and fault tests pass. Keep transport effects outside pure domain contracts.
