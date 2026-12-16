@@ -1,9 +1,10 @@
-# CLI 0.7 · Draft
+# CLI 0.8 · Draft
 Run from the directory containing axioven.toml. The manifest declares a package name and optional local dependencies. An empty marker remains valid for a standalone project. Discovery sorts UTF-8 paths recursively within specs then src. Put only .spec.axv declarations in specs and ordinary .axv sources in src. Symlinks within these trees are rejected. Directories do not introduce namespaces.
 
 | Command | Behavior |
 | --- | --- |
 | axioven --version | Print the package version |
+| axioven invoke NAME | Call a selected pure specification with a single JSON request on stdin |
 | axioven new NAME | Create a fresh directory, marker, specs and runnable main. Use ASCII letters, digits, hyphens and underscores |
 | axioven check | Analyze a library or executable without running it |
 | axioven doc | Generate the checked public reference in Markdown or JSON |
@@ -190,3 +191,6 @@ An exact prefix guarantee appears as an ordinary ensures row. In the batch examp
 ## What a successful check assumes
 
 Proofs apply to the obligations emitted from the loaded project. Integer arithmetic uses checked signed 64-bit intermediates. Integer division truncates toward zero, including for negative operands. Decimal values use signed millionths and require exact results. The solver treats records and lists as immutable values. Two equal inputs may have identical contents without introducing an observable shared location. There is no model of mutable aliases, concurrent changes, external callers, database transactions or network failures. General recursive termination and resource exhaustion remain outside the proof. Runtime checks and example results remain separate evidence.
+
+## Application calls
+Use `axioven invoke NAME` with a single JSON request on stdin. The command always emits a JSON application response for a bound operation. See the [application guide](application.md) for field types, exit codes, rejection handling and setup failures.

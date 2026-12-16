@@ -1,4 +1,10 @@
-# Axioven 0.7.0-dev · Developer Experience
+# Axioven 0.8.0-dev · Checked application calls
+
+The [editor integration](https://github.com/ktoyou/axioven/actions/runs/49667772818) passed Core CI. The new application library calls checked public operations in memory. The CLI invoked withdraw in bank, bank.api.Transfer in verified and Transfer in rejections. An accepted transfer moved 0.25 between immutable account values. Ordered refusals, malformed JSON, input invariants, nested preconditions, protected fields, postcondition failures, overflow and concurrent invocation isolation have regression tests.
+
+Formatting, Clippy, build, 120 ordinary Rust tests and all 157 tests with each of Z3 5.5.0 and 4.13.3 passed. All 15 Node tests and all ten project formatting checks passed. There is no external state in this call path. The [host model](../specs/runtime/application.md) constrains the following route, storage and async work.
+
+## Historical Developer Experience
 
 The [source debugger](https://github.com/ktoyou/axioven/actions/runs/49646194058) passed Core CI. The VS Code extension now connects both protocols to one user-selected CLI in a trusted local workspace. In isolated VS Code 1.143.1 profiles, both the development extension and the packaged VSIX with the release CLI found withdraw, reported and cleared E1001 in an unsaved document, applied formatting and stopped at line 6 of the specification. Locals showed result 80 before continuing printed 80. The VSIX contains the client and its dependencies. The CLI is installed separately.
 

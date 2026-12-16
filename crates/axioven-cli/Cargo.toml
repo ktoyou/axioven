@@ -9,6 +9,7 @@ name = "axioven"
 path = "src/main.rs"
 
 [dependencies]
+axioven-app = { path = "../axioven-app" }
 axiovenc = { path = "../axiovenc" }
 serde_json.workspace = true
 toml_edit = "0.25.21"

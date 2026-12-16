@@ -18,7 +18,7 @@ use std::{
     process::ExitCode,
 };
 
-const USAGE: &str = "axioven --version | lsp | debug | doc [--format json] | package (list | add DIR | remove NAME) [--format json] | fmt [--check] [--format json] | new NAME | check [--format json] | build [--target native|wasm] [--output FILE] [--format json] | build --target c-lib --export NAME --output DIR [--format json] | run [--engine ir] | test [--format json] | verify [--solver z3] [--strict] [--format json]";
+const USAGE: &str = "axioven --version | invoke NAME | lsp | debug | doc [--format json] | package (list | add DIR | remove NAME) [--format json] | fmt [--check] [--format json] | new NAME | check [--format json] | build [--target native|wasm] [--output FILE] [--format json] | build --target c-lib --export NAME --output DIR [--format json] | run [--engine ir] | test [--format json] | verify [--solver z3] [--strict] [--format json]";
 fn issue(message: impl ToString) -> Value {
     json!({"schemaVersion":1,"code":"E0001","phase":"project","severity":"error","message":message.to_string(),"location":null,"related":[],"details":{}})
 }
@@ -97,6 +97,20 @@ fn dispatch(args: &[String], json: bool) -> Result<bool, Value> {
         return Err(issue(USAGE));
     };
     match (cmd.as_str(), rest) {
+        ("invoke", [name]) => {
+            use std::{io::Read, sync::Arc};
+            let sources = load()?;
+            let program = Arc::new(check(&sources).map_err(|e| e.json(&sources))?);
+            let op = program.operation(name).map_err(|e| e.json(&sources))?;
+            let mut input = vec![];
+            io::stdin()
+                .take(axioven_app::BODY_LIMIT as u64 + 1)
+                .read_to_end(&mut input)
+                .map_err(issue)?;
+            let reply = axioven_app::invoke(&op, &input);
+            writeln!(out, "{}", reply.json()).map_err(issue)?;
+            return Ok(reply.completed());
+        }
         ("debug", []) => debug::serve().map_err(issue)?,
         ("lsp", []) => return editor::serve().map_err(issue),
         ("package", _) => return packages::command(rest, &mut out),

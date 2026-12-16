@@ -1,0 +1,10 @@
+[package]
+name = "axioven-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+axiovenc = { path = "../axiovenc" }
+serde = "1"
+serde_json.workspace = true

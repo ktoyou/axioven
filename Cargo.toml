@@ -1,9 +1,9 @@
 [workspace]
-members = ["crates/axiovenc", "crates/axioven-cli"]
+members = ["crates/axiovenc", "crates/axioven-cli", "crates/axioven-app"]
 resolver = "3"
 
 [workspace.package]
-version = "0.7.0-dev"
+version = "0.8.0-dev"
 edition = "2024"
 license = "MIT"
 

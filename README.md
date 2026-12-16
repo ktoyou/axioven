@@ -5,7 +5,17 @@ A general-purpose, specification-first programming language designed for human-g
 
 The owner defines the contract. Humans or agents supply implementations. The compiler checks signatures, types and effects. The interpreter checks predicates on executed calls. An optional solver checks scalar contracts, numeric refinements, immutable records and calls on supported paths.
 
-## Axioven 0.7.0-dev · Editor tools
+## Axioven 0.8.0-dev · Application framework
+
+Invoke a public pure contract with JSON. The interpreter checks the input, constructors, preconditions, rejection guards and result. See the [application guide](docs/reference/application.md) for a bank transfer with exact decimals.
+
+```sh
+cargo build --workspace
+cd examples/bank
+echo '{"balance":100,"amount":20}' | ../../target/debug/axioven invoke withdraw
+```
+
+## Editor tools
 
 The [VS Code extension](editors/vscode/README.md) connects diagnostics, formatting, public symbols and debugging to a single local CLI. Install the matching CLI and use a trusted project folder. Open the bank example and set a breakpoint on the second postcondition of withdraw. The Locals view shows the checked inputs and result before the application prints 80.
 

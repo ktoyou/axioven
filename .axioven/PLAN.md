@@ -108,3 +108,6 @@ Connect the language client and debug adapter in a trusted local editor. Exercis
 2. Start with a library for checked serialization of immutable request and response data. Separate malformed input, rejected business operations and runtime faults. Exercise overflow, exact decimals and protected fields.
 3. Build an in-memory bank handler against the existing contracts. Require deterministic tests with no network or database. Keep transport dependencies outside the domain package.
 4. Evaluate a host HTTP adapter only after the pure handler and its capability rules pass. Record which properties rely on external systems and keep verification evidence scoped to the checked program.
+
+### Checked application calls
+Bind public pure specifications to the interpreter and derive bounded value layouts. Round-trip exact JSON using a separate library. Run the existing bank, verified and rejection contracts through the CLI and the library. Then add routes, typed dependencies, middleware and OpenAPI, transactional storage, and a bounded asynchronous HTTP host with controlled shutdown.

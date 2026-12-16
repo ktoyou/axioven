@@ -30,4 +30,5 @@ mod modules;
 mod proof;
 mod runtime;
 pub use runtime::debug::{DebugFrame, Debugger};
+pub use runtime::host::{Data, InvocationError, Operation, Shape};
 mod verify;

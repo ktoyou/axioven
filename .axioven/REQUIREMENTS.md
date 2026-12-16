@@ -31,3 +31,5 @@
 - [TOOL-DOC-005](../specs/tooling/documentation.md) → public declaration index, reference output, source navigation and redaction
 - [TOOL-DEBUG-006](../specs/tooling/debug.md) → live interpreter stops, client stepping, redacted scopes, output and first faults
 - [TOOL-CODE-007](../specs/tooling/vscode.md) → local extension activation, language features, debug launch and VSIX packaging
+
+- [RUNTIME-APP-006](../specs/runtime/application.md) and [TOOL-APP-008](../specs/tooling/application.md) → public pure operation binding, isolated execution, exact serialization and the host lifetime contract

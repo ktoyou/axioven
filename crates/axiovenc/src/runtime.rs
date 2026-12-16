@@ -1,4 +1,5 @@
 pub(crate) mod debug;
+pub(crate) mod host;
 use crate::{
     Result, Span, error,
     ir::{Program, Ty},
