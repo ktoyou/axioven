@@ -19,3 +19,10 @@ CREATE TABLE IF NOT EXISTS axioven_spans (
     name TEXT NOT NULL, outcome TEXT NOT NULL, start_us INTEGER NOT NULL, elapsed_us INTEGER NOT NULL,
     PRIMARY KEY (trace_id,span_id)
 ) STRICT;
+
+CREATE TABLE IF NOT EXISTS axioven_sagas (
+    workflow TEXT NOT NULL, instance TEXT NOT NULL, plan TEXT NOT NULL, input TEXT NOT NULL,
+    mode TEXT NOT NULL CHECK (mode IN ('run','undo','completed','compensated','blocked')),
+    step INTEGER NOT NULL, pending TEXT, traceparent TEXT NOT NULL,
+    PRIMARY KEY (workflow,instance)
+) STRICT;

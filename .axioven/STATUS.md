@@ -1,4 +1,10 @@
-# Axioven 0.8.1-dev · Broker integrations
+# Axioven 0.8.1-dev · Saga coordination
+
+[Broker CI](https://github.com/ktoyou/axioven/actions/runs/49773584660) passed all core checks and both live service tests. The workflow tests recovered a coordinator from disk, rejected a stale result and changed plan, rolled back provisional writes, replayed transient failures and compensated successful actions in reverse order. A refused refund blocked further compensation until explicit retry. The [checkout example](../crates/axioven-sqlite/examples/checkout.rs) ran to Compensated with both charge and reservation inactive.
+
+Formatting, Clippy, workspace build, 153 ordinary Rust tests, 20 Node tests and all ten project format checks passed locally. Each action owns a local commit. The protocol relies on durable delivery, stable groups and trusted participants. Next, expose the same checked operations and replay decisions over gRPC and WebSocket.
+
+## Historical Broker integrations
 
 [Inbox and outbox](https://github.com/ktoyou/axioven/actions/runs/49772327651) passed Core CI. The Kafka protocol test initially exposed a premature empty pull during assignment. The client now continues polling within its deadline. With a local librdkafka cluster the handler rolled back, received the same record again, committed once, suppressed a second publication and processed the next id. RabbitMQ uses a durable queue, confirmations and manual acknowledgements. The [live suite](../crates/axioven-brokers/tests/brokers.rs) runs on dedicated CI containers.
 

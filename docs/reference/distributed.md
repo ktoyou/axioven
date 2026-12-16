@@ -45,3 +45,17 @@ Each command handles one event. Repeat to drain a backlog. Idle means no eligibl
 Kafka publishes using the partition key and waits for all in-sync replicas. The worker starts one group session per pull, disables automatic offset management and commits after the inbox transaction. Rebalancing and group startup can take several seconds. The bounded pull may need another attempt. RabbitMQ uses mandatory persistent publication, waits for a positive confirmation with no return, and explicitly acknowledges after commit. A failed handler requests requeue. A poisoned message may need operator intervention. Give each independent RabbitMQ subscriber its own queue and binding. A shared queue distributes work between its readers.
 
 The [adapter tests](../../crates/axioven-brokers/tests/brokers.rs) exercise a failed consumer, recovery, duplicate publication and a subsequent different event. Applications must supply bounded local callbacks and await the worker before closing its broker. See [the adapter decision](../adr/0036.md).
+
+## Compensate a checkout
+
+Run `cargo run --locked -p axioven-sqlite --example checkout`. The [example](../../crates/axioven-sqlite/examples/checkout.rs) passes commands and results between two independent in-memory stores. The final step refuses the order. The coordinator asks for a refund and then releases the reservation. The example checks that both records are inactive.
+
+```text
+inventory.reserve -> Running(1)
+payments.charge -> Running(2)
+orders.complete -> Compensating(1)
+payments.refund -> Compensating(0)
+inventory.release -> Compensated
+```
+
+For recovery use file-backed databases. Configure a versioned workflow name and stable consumer groups. Call `start` with the same instance and input after a lost response. Call `work` in the participant's consume callback and `advance` in the coordinator's result callback. Return their errors to the inbox so failed work can be retried. A refused undo leaves the instance Blocked. Repair the underlying issue and call `retry_compensation` once. The [recovery tests](../../crates/axioven-sqlite/tests/sagas.rs) reopen the coordinator and exercise redelivery. A compensation commits a new business action. Earlier commits can be visible until then. Consult the [workflow contract](../../specs/runtime/sagas.md) before adding external side effects.

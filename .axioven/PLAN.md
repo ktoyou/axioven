@@ -134,3 +134,6 @@ Add atomic event intent, claim fencing, retry and redrive. Exercise process deat
 
 ### Broker integrations
 Bind the fault-tested outbox and inbox to Kafka and RabbitMQ. Exercise real broker containers on CI with rollback, redelivery, durable duplicate suppression and trace propagation.
+
+### Persisted workflows
+Bind command and result events to independent local transactions. Save the pending command id and plan. Exercise recovery, duplicate and out-of-order results, reverse-order compensation, blocked compensation and explicit retry after repair.

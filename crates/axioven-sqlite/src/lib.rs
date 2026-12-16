@@ -4,6 +4,7 @@
 mod events;
 mod relay;
 mod replay;
+pub mod saga;
 pub use events::{Consumption, Event};
 pub use relay::{Claim, Confirmation, Fault, TestLink};
 mod stored;

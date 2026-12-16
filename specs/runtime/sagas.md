@@ -1,0 +1,9 @@
+# RUNTIME-SAGA-013 · Persisted workflow coordination · 0.8.x · Draft
+
+A named, versioned workflow defines an ordered nonempty sequence of forward and compensating topics. A stable instance id and immutable record input identify a run. Repeating start with identical input and plan returns the saved state. A changed input or definition conflicts. Persist the plan, input, cursor, mode and expected command id alongside the outgoing command in a single transaction. The state survives coordinator restart.
+
+The worker processes a command inside the inbox transaction. A successful local action and its result event commit together. A business refusal rolls back changes attempted by that action while durably emitting a negative result. A transient failure commits neither marker, effect nor result. Validate the workflow definition, step, topic, direction and instance. The coordinator accepts a result only for the outstanding command on the configured result topic. Inbox deduplication handles redelivery. Reject a stale or unrelated result without advancing.
+
+Move forward on success. A refused forward step compensates earlier completed steps in reverse order. A failure at the first step terminates without an undo. A refused compensation blocks the workflow at that step until an explicit retry. Retry creates a fresh command only for the failed compensation. Persist terminal success and completed compensation with no further commands. External side effects outside each participant's database require their own idempotency contract.
+
+Test success, failure at each boundary, transient rollback and redelivery, action refusal after a provisional write, reverse compensation, duplicate and reordered results, blocked compensation and restart across separate coordinator and worker databases. Use the same inbox and outbox as the broker adapters. This protocol coordinates independent local commits and does not provide distributed rollback.
