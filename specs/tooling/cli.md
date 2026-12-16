@@ -40,3 +40,7 @@ The [local package manager](packages.md) reads package names and dependency path
 The doc command emits [checked reference documentation](documentation.md). Use --format json for machine-readable declarations.
 
 The debug command hosts the [debug adapter](debug.md) over stdio. Launch requests select a saved project. Output and faults use adapter events.
+
+## 0.8 and 0.8.x proposed extensions
+
+Use invoke with one checked operation and a JSON request on stdin. The openapi command derives the document for a list of explicitly selected operations. Serve the same operation list with serve, grpc or ws followed by a numeric loopback address and the operation names. Resolve all names before opening a listener. The CLI exposes immutable calls. The ledger example supplies persistent state. See [application calls](application.md), [route binding](routes.md), [HTTP](../runtime/http.md) and [RPC hosts](../runtime/rpc.md).

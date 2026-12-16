@@ -49,3 +49,5 @@
 - [RUNTIME-SAGA-013](../specs/runtime/sagas.md) → persistent workflow cursor, transactional workers, compensation and recovery
 
 - [RUNTIME-RPC-014](../specs/runtime/rpc.md) → bounded local gRPC and WebSocket calls, trace context, transport-independent replay and draining workers
+
+The [distributed systems guide](../docs/reference/distributed.md) connects RUNTIME-IDEM-009 through RUNTIME-RPC-014. The [process suite](../tools/application.test.mjs), [delivery tests](../crates/axioven-sqlite/tests/delivery.rs), [broker tests](../crates/axioven-brokers/tests/brokers.rs), [workflow tests](../crates/axioven-sqlite/tests/sagas.rs) and [RPC tests](../crates/axioven-rpc/tests/hosts.rs) exercise these host contracts. Solver evidence remains scoped to supported pure operations.

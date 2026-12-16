@@ -83,3 +83,11 @@ The CLI loads [local packages](../adr/0026.md) and submits source text with owne
 The checked interpreter exposes [bounded immutable data and selected operations](../adr/0030.md). The axioven-app library rejects duplicate JSON fields and composes [explicit routes and middleware](../adr/0031.md). The axioven-sqlite library injects a [transactional store](../adr/0032.md) at the host boundary. The axioven-http library owns the [listener, async executor and shutdown protocol](../adr/0033.md). An HTTP worker may invoke the application with or without storage. The compiler depends on none of these libraries.
 
 The command-line composition root hosts selected pure operations. The ledger example supplies a separate composition root with a database capability. Both use the same domain contract machinery, public error model and OpenAPI generator. See the [application guide](../reference/application.md).
+
+## Distributed systems
+
+A client addresses an explicitly mounted operation through HTTP or the [gRPC and WebSocket library](../adr/0038.md). The host supplies the service version and principal. Keyed operations look up a [durable decision](../adr/0034.md) in the same SQLite write transaction that owns the account changes. One accepted decision can append an [outbox event](../adr/0035.md). Replaying the key reads the original decision.
+
+A worker leases an event, releases the database lock and sends it through a [broker adapter](../adr/0036.md). Each retry keeps the original event id and trace context. The subscriber commits its inbox marker, local writes and any follow-up events before acknowledging the delivery. Local transaction boundaries are also the recovery boundaries. A broker acknowledgement can be lost. A stale sender can publish again. Deduplication depends on retaining the inbox under a stable group.
+
+The [saga coordinator](../adr/0037.md) matches the pending command id before issuing the next step. Participants can refuse an action or a compensation. Compensation is a separate visible transaction and may require operator repair. The compiler verifies supported properties of the pure operation. Deployment identity, broker delivery, storage durability and the effects of each host callback remain external assumptions.

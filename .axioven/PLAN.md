@@ -140,3 +140,12 @@ Bind command and result events to independent local transactions. Save the pendi
 
 ### Checked RPC hosts
 Serve the existing application routes over unary gRPC and ordered WebSocket messages. Share one worker admission and shutdown policy. Publish a proto file and WebSocket examples. Exercise strict input, disconnects, saturation and retries against the same SQLite ledger through distinct transports.
+
+### Distributed systems acceptance
+Run the release ledger, a client, a relay and an independent audit store. Force a second delivery of the original event. Check the stored receipt, trace ancestry and duplicate outcome. Confirm the real broker jobs in CI. Repeat the compiler, solver, package, native, WASI and application suites.
+
+## 0.9 AI-Native Tooling · next
+1. Specify a read-only, versioned project graph. Reuse qualified declarations, source locations and requirement identities. Define how unresolved references and unavailable evidence appear.
+2. Build symbol context, constraint and impact queries against the same snapshot. Check a contract change against an implementation-only edit and unrelated modules. Keep checks free of project execution.
+3. Specify semantic differences and reviewable proposals before any write path. Preserve the owner's control of specifications. Map evidence and gaps to requirement ids in a machine-readable audit.
+4. Expose the tested read-only operations through MCP after the CLI contract stabilizes. Test request isolation, path boundaries, redaction and protocol failures.

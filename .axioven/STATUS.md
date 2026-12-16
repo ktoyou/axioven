@@ -1,4 +1,14 @@
-# Axioven 0.8.1-dev · gRPC and WebSocket
+# Axioven 0.8.1-dev · Distributed systems
+
+All five implementation pushes passed CI. The [RPC run](https://github.com/ktoyou/axioven/actions/runs/49776402608) passed the core suite and live Kafka and RabbitMQ checks. The [distributed guide](../docs/reference/distributed.md) covers keyed retries, transactional inbox and outbox delivery, fault injection, trace correlation, broker relays, workflow compensation, gRPC and WebSocket.
+
+The optimized ledger accepted a gRPC transfer. Separate relay processes sent its receipt through a local librdkafka protocol cluster and applied it in another SQLite file. Republishing the same event from a copy of the pre-publication database produced Duplicate. The audit file contained one receipt. The original trace linked the transfer, enqueue, publish and both consume attempts. Independent grpc-js and ws clients reproduced the single debit and key conflict on the optimized hosts.
+
+Formatting, Clippy, workspace and release builds passed locally. The ordinary suite passed 158 Rust tests. All 195 passed with Z3 5.5.0 and again with 4.13.3. All 22 Node tests passed. The seven host process tests also passed against optimized binaries. All ten projects passed static checks, expected runs and formatting. All 33 declared cases passed. Documentation queries matched 133 requirement references across 50 declarations. Native and WASI runs printed 80 for bank and packages. Both targets reported E6001 for the other eight projects.
+
+Strict solver results remain six proven projects, two unknowns (protected and transfer) and two with known violations (payments and foundations). Transport tests provide runtime evidence. Hosts are local and unauthenticated. Delivery can repeat. Recovery requires durable local storage and stable identities. No distributed atomicity or exactly-once delivery is claimed. The [next plan](PLAN.md) starts 0.9 with a read-only project graph.
+
+## Historical gRPC and WebSocket
 
 [Saga CI](https://github.com/ktoyou/axioven/actions/runs/49774871257) passed both jobs. The CLI and ledger now accept unary gRPC and ordered WebSocket requests. Real socket tests exercised oversized and duplicate fields, origin rejection, trace headers, idle clients, overload and interrupted handlers. The CLI process suite retried one transfer through gRPC, WebSocket and HTTP after separate restarts and transferred the remaining 19.99.
 

@@ -7,7 +7,17 @@ The owner defines the contract. Humans or agents supply implementations. The com
 
 ## Axioven 0.8.1-dev · Distributed systems
 
-The SQLite ledger accepts an optional Idempotency-Key on HTTP transfers. [Retry a transfer](docs/reference/distributed.md#retry-a-transfer) after losing a response without repeating a committed debit.
+The [distributed systems guide](docs/reference/distributed.md) walks through a transfer from request to receipt. Start the SQLite ledger on HTTP, gRPC or WebSocket. [Retry through another transport](docs/reference/distributed.md#retry-through-another-transport) after losing a reply. The original account changes, keyed decision and outgoing event share one local commit.
+
+Relay that event through [Kafka or RabbitMQ](docs/reference/distributed.md#kafka-and-rabbitmq) and trace it into a second database. Consumers suppress duplicate effects within one inbox transaction. A lost acknowledgement can cause another delivery. The demo hosts are local and unauthenticated.
+
+Try a [checkout that compensates a failed order](docs/reference/distributed.md#compensate-a-checkout) without starting a broker.
+
+```sh
+cargo run --locked -p axioven-sqlite --example checkout
+```
+
+The order fails after inventory reservation and payment. The coordinator requests a refund, then releases the reservation. The example verifies both records after compensation. The [fault tests](crates/axioven-sqlite/tests/delivery.rs) also exercise process death, duplicate events and lost confirmations.
 
 ## Application framework
 
