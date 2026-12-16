@@ -16,7 +16,7 @@ jobs:
           cargo build --locked -p axioven-sqlite --example ledger -p axioven-rpc --example rpc_call
           cargo run --locked -p axioven-sqlite --example checkout
           node --test tools/application.test.mjs
-      - run: node --test tools/editor.test.mjs tools/debug.test.mjs
+      - run: node --test tools/editor.test.mjs tools/debug.test.mjs tools/mcp.test.mjs
       - name: Validate the VS Code package and activation policy
         run: |
           npm ci --prefix editors/vscode --ignore-scripts --no-audit --no-fund

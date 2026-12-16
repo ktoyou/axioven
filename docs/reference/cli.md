@@ -9,6 +9,7 @@ Run from the directory containing axioven.toml. The manifest declares a package 
 | axioven agent constraints --symbol NAME | Collect requirements, concepts, types, permissions and policy |
 | axioven agent impact --symbol NAME | Find possible dependents, paths, requirements and tests |
 | axioven agent diagnostics | Report the static check and structured recovery guidance |
+| axioven mcp | Start a [read-only MCP server](agent.md#connect-an-mcp-client) over stdio in this project |
 | axioven audit [--tests] [--solver z3] [--strict] | Link [requirements and evidence](agent.md#audit-a-requirement) to static dependencies and observed checks |
 | axioven spec diff [--against DIR or --stdin] | [Compare checked revisions](agent.md#review-a-change) against local HEAD, another project or an in-memory candidate |
 | axioven spec propose [--against DIR or --stdin] [--reason TEXT] | Prepare a JSON report for the owner without applying changes |

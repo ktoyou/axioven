@@ -57,3 +57,5 @@ The [distributed systems guide](../docs/reference/distributed.md) connects RUNTI
 - [TOOL-AUDIT-011](../specs/tooling/audit.md) → traceable requirements, observed checks, strict evidence and test failures
 
 - [TOOL-DIFF-012](../specs/tooling/changes.md) → semantic comparison, impact across revisions, immutable candidate overlays and proposals for owner review
+
+- [TOOL-MCP-013](../specs/tooling/mcp.md) → single-project MCP stdio service, CLI parity, request isolation and bounded, read-only candidate review

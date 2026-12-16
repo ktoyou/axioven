@@ -1,4 +1,10 @@
-# Axioven 0.9.0-dev · Checked revision comparison
+# Axioven 0.9.0-dev · Read-only MCP server
+
+[Revision comparison CI](https://github.com/ktoyou/axioven/actions/runs/49782288384) passed both jobs. The [stdio server](../docs/reference/agent.md#connect-an-mcp-client) exposes nine tools for the current project. Eight subprocess tests cover discovery, initialization, offline CLI parity, malformed and oversized frames, path limits, protected data, candidate isolation and live reload after errors. Both examples in the guide ran successfully. An independent TypeScript MCP SDK 1.32.2 client connected, listed all nine tools, read 19 requirements for bank.api.Transfer, recovered from E6401 and observed strict Unknown.
+
+Formatting, Clippy, workspace and example builds, 173 ordinary Rust tests, 30 Node tests and all ten project format checks passed locally. The server cannot run applications, tests or a solver. Only legacy connection state persists. Next, perform optimized cross-project acceptance and rerun both solver versions.
+
+## Historical Checked revision comparison
 
 The [audit run](https://github.com/ktoyou/axioven/actions/runs/49780379985) passed both jobs. Local HEAD and the working trees of all ten examples produced the same digest and no semantic changes. Seven [comparison tests](../crates/axioven-cli/tests/changes.rs) cover proposals, guard order, protected literals, policy and fixture changes, both impact sets, malformed candidates and a nested Git working tree with staged, unstaged and untracked files. Index entries and working contents were preserved.
 

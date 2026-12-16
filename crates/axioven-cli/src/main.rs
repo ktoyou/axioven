@@ -8,6 +8,7 @@ mod debug;
 mod docs;
 mod editor;
 mod format;
+mod mcp;
 mod packages;
 mod project;
 mod publish;
@@ -21,7 +22,7 @@ use std::{
     process::ExitCode,
 };
 
-const USAGE: &str = "axioven --version | agent graph | agent context [--symbol NAME] | agent constraints --symbol NAME | agent impact --symbol NAME | agent diagnostics | spec diff|propose [--against DIR|--stdin] [--reason TEXT] | audit [--tests] [--solver z3] [--strict] | invoke NAME | openapi NAME... | serve IP:PORT NAME... | grpc IP:PORT NAME... | ws IP:PORT NAME... | lsp | debug | doc [--format json] | package (list | add DIR | remove NAME) [--format json] | fmt [--check] [--format json] | new NAME | check [--format json] | build [--target native|wasm] [--output FILE] [--format json] | build --target c-lib --export NAME --output DIR [--format json] | run [--engine ir] | test [--format json] | verify [--solver z3] [--strict] [--format json]";
+const USAGE: &str = "axioven --version | mcp | agent graph | agent context [--symbol NAME] | agent constraints --symbol NAME | agent impact --symbol NAME | agent diagnostics | spec diff|propose [--against DIR|--stdin] [--reason TEXT] | audit [--tests] [--solver z3] [--strict] | invoke NAME | openapi NAME... | serve IP:PORT NAME... | grpc IP:PORT NAME... | ws IP:PORT NAME... | lsp | debug | doc [--format json] | package (list | add DIR | remove NAME) [--format json] | fmt [--check] [--format json] | new NAME | check [--format json] | build [--target native|wasm] [--output FILE] [--format json] | build --target c-lib --export NAME --output DIR [--format json] | run [--engine ir] | test [--format json] | verify [--solver z3] [--strict] [--format json]";
 fn issue(message: impl ToString) -> Value {
     json!({"schemaVersion":1,"code":"E0001","phase":"project","severity":"error","message":message.to_string(),"location":null,"related":[],"details":{}})
 }
@@ -108,12 +109,20 @@ fn application(names: &[String]) -> Result<axioven_app::Application, Value> {
     Ok(app)
 }
 
+fn strict_verification(report: &mut Value, strict: bool) -> bool {
+    let failed = strict && report["missingProofs"] != 0;
+    report["strict"] = json!(strict);
+    report["strictFailed"] = json!(failed);
+    failed
+}
+
 fn dispatch(args: &[String], json: bool) -> Result<bool, Value> {
     let mut out = io::stdout();
     let Some((cmd, rest)) = args.split_first() else {
         return Err(issue(USAGE));
     };
     match (cmd.as_str(), rest) {
+        ("mcp", []) => return mcp::serve().map(|()| true).map_err(issue),
         ("spec", _) => return changes::command(rest, &mut out).map_err(agent::diagnostic),
         ("audit", _) => return audit::command(rest, &mut out).map_err(agent::diagnostic),
         ("agent", _) => return agent::command(rest, &mut out).map_err(agent::diagnostic),
@@ -267,9 +276,7 @@ fn dispatch(args: &[String], json: bool) -> Result<bool, Value> {
                     p.verification(&sources)
                 };
                 let violation = report["formalVerification"] == "Violated";
-                let failed = strict && report["missingProofs"] != 0;
-                report["strict"] = json!(strict);
-                report["strictFailed"] = json!(failed);
+                let failed = strict_verification(&mut report, strict);
                 if json {
                     writeln!(out, "{report}").map_err(issue)?
                 } else {

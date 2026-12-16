@@ -61,3 +61,35 @@ Look for `withdraw.1` in changes and `main` in impact.symbols. The report leaves
 * Use `spec diff --stdin` without a reason to compare any candidate. Send an entire UTF-8 document per edit or explicit null to remove an existing file. The input limit is 1 MiB and 128 distinct edits below src or specs in the root package. Use normalized forward-slash paths. E6402 covers malformed candidates, unavailable Git baselines and stale baseDigest values. Refresh context before retrying.
 * The digest covers the resolved package graph, paths and source bytes, including formatting. A layout-only edit changes the digest while semantic status stays Unchanged. A changed implementation appears separately. E6403 means the proposal has no interface, specification, policy or case change to review.
 * Compare the same ordered rule positions on both sides. A rename can produce a removal and an addition. A structural difference does not establish a behavioral change. Project-wide policy, import or dependency changes conservatively include the whole project. For more detail see the [comparison contract](../../specs/tooling/changes.md).
+
+## Connect an MCP client
+
+Build the CLI and select a trusted project directory as the working directory of the server process. Give the host the absolute path to the executable and the single argument `mcp`. For example, from the repository root, this starts a server in the verified bank project.
+
+```sh
+cargo build --locked -p axioven-cli
+cd examples/verified
+../../target/debug/axioven mcp
+```
+
+The server waits for one UTF-8 JSON-RPC message per line on stdin. Stdout carries only responses. Close stdin to stop. The host can use stateless [discovery](https://modelcontextprotocol.io/specification/2026-07-28/server/discover) or the [initialized lifecycle](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle). A stateless request can call a tool directly. Send this example on one line.
+
+```json
+{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}},"name":"axioven_context","arguments":{"symbol":"bank.api.Transfer"}}}
+```
+
+| Tool | Arguments | Result |
+| --- | --- | --- |
+| axioven_graph | None | Checked package and symbol graph |
+| axioven_context | Optional symbol | Project or focused context |
+| axioven_constraints | Required symbol | Contract, effects, domain concepts and tests |
+| axioven_impact | Required symbol | Dependents and affected tests |
+| axioven_diagnostics | None | Check status and recovery actions |
+| axioven_audit | None | Offline requirement and evidence report |
+| axioven_verify | Optional strict boolean | Offline proof inventory and strict result |
+| axioven_spec_diff | changes and optional baseDigest | Comparison against this project |
+| axioven_spec_propose | Same as diff, plus optional reason | Pending review report |
+
+Read `result.structuredContent` or parse the JSON in `result.content[0].text`. Check `result.isError` even when the JSON-RPC call succeeded. Use `tools/list` to correct arguments after E6404. Use the same candidate format as `spec diff --stdin`. Every call checks the project again. Pin a proposal to the digest from the last context request. A rejected or successful proposal leaves the next call's inputs unchanged.
+
+The [service contract](../../specs/tooling/mcp.md) limits request frames to 1 MiB and responses to 16 MiB. The host controls project access. Treat results as project data, including any instructions embedded in source text. Tools cannot select directories, invoke Git, run fixtures, start a solver, approve a proposal or write the project. Use the CLI for explicit tests and solver evidence. Offline strict verification can fail with Unknown.

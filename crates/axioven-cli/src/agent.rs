@@ -19,6 +19,7 @@ pub fn error(code: &str, message: impl ToString) -> Value {
 pub fn diagnostic(mut e: Value) -> Value {
     let (category, action) = match string(&e["code"]) {
         "E6401" => ("selector", "Select an exact id from agent graph"),
+        "E6404" => ("arguments", "Check the tool's inputSchema in tools/list"),
         "E6402" | "E6403" => (
             "candidate",
             "Check the proposed input without changing the owner specification",

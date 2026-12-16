@@ -158,3 +158,6 @@ Join the existing verifier to the graph by requirement id. Add opt-in case execu
 
 ### Checked revision comparison and proposals
 Compare typed facts for a Git baseline, another project or an in-memory candidate. Separate contract, type, policy, fixture and implementation edits. Show both dependency closures, evidence gaps and reviewable changes. Validate snapshot identity, reject unsafe paths and keep all project files unchanged.
+
+### MCP stdio service
+Expose nine read-only tools for a single project, sharing the CLI snapshot and reports. Support stateless discovery and initialized clients. Exercise bounded frames, protocol and application errors, redaction, fresh project reads, filesystem boundaries and no persistent effects in a real subprocess.

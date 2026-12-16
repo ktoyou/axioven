@@ -9,7 +9,7 @@ cargo build --workspace
 cargo build --locked -p axioven-sqlite --example ledger -p axioven-rpc --example rpc_call
 cargo run --locked -p axioven-sqlite --example checkout
 node --test tools/application.test.mjs
-node --test tools/editor.test.mjs tools/debug.test.mjs
+node --test tools/editor.test.mjs tools/debug.test.mjs tools/mcp.test.mjs
 npm ci --prefix editors/vscode --ignore-scripts
 node --check editors/vscode/extension.cjs
 node --test tools/vscode.test.mjs
