@@ -77,7 +77,7 @@ fn name(doc: &DocumentMut, root: bool) -> io::Result<String> {
 }
 
 struct Resolver<'a> {
-    root: &'a Path,
+    manifest: &'a dyn Fn(&Path) -> io::Result<String>,
     graph: Graph,
     names: BTreeSet<String>,
     active: BTreeSet<PathBuf>,
@@ -114,7 +114,7 @@ impl Resolver<'_> {
                     .as_str()
                     .ok_or_else(|| invalid("Dependency must be a local path string"))?;
                 let child = relative(&path, raw)?;
-                let manifest = parse(&read(self.root, &child)?)?;
+                let manifest = parse(&(self.manifest)(&child)?)?;
                 self.visit(child, Some(key), manifest)?;
                 direct.insert(key.into());
             }
@@ -126,12 +126,20 @@ impl Resolver<'_> {
     }
 }
 pub fn resolve(root: &Path, raw: Option<&str>) -> io::Result<Graph> {
-    let doc = match raw {
-        Some(text) => parse(text)?,
-        None => parse(&read(root, Path::new(""))?)?,
-    };
+    resolve_with(&|path| {
+        if path.as_os_str().is_empty()
+            && let Some(text) = raw
+        {
+            return Ok(text.to_owned());
+        }
+        read(root, path)
+    })
+}
+
+pub fn resolve_with(manifest: &dyn Fn(&Path) -> io::Result<String>) -> io::Result<Graph> {
+    let doc = parse(&manifest(Path::new(""))?)?;
     let mut resolver = Resolver {
-        root,
+        manifest,
         graph: Graph::new(),
         names: BTreeSet::new(),
         active: BTreeSet::new(),

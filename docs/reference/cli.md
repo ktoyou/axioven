@@ -10,6 +10,8 @@ Run from the directory containing axioven.toml. The manifest declares a package 
 | axioven agent impact --symbol NAME | Find possible dependents, paths, requirements and tests |
 | axioven agent diagnostics | Report the static check and structured recovery guidance |
 | axioven audit [--tests] [--solver z3] [--strict] | Link [requirements and evidence](agent.md#audit-a-requirement) to static dependencies and observed checks |
+| axioven spec diff [--against DIR or --stdin] | [Compare checked revisions](agent.md#review-a-change) against local HEAD, another project or an in-memory candidate |
+| axioven spec propose [--against DIR or --stdin] [--reason TEXT] | Prepare a JSON report for the owner without applying changes |
 | axioven invoke NAME | Call a selected pure specification with a single JSON request on stdin |
 | axioven openapi NAME... | Generate OpenAPI 3.1.0 JSON for exactly the selected public operations |
 | axioven serve IP:PORT NAME... | Serve selected POST routes and GET /openapi.json on a local socket until Ctrl-C |

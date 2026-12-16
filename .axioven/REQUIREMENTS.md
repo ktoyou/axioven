@@ -55,3 +55,5 @@ The [distributed systems guide](../docs/reference/distributed.md) connects RUNTI
 - [TOOL-AGENT-010](../specs/tooling/agent.md) → typed graph, scoped context, constraints, impact and structured diagnostics
 
 - [TOOL-AUDIT-011](../specs/tooling/audit.md) → traceable requirements, observed checks, strict evidence and test failures
+
+- [TOOL-DIFF-012](../specs/tooling/changes.md) → semantic comparison, impact across revisions, immutable candidate overlays and proposals for owner review

@@ -155,3 +155,6 @@ Retain physical modules, imports, private signatures and type references at bind
 
 ### Requirement audit
 Join the existing verifier to the graph by requirement id. Add opt-in case execution with actual check-site observations. Separate related, observed, failed and unproved rows. Check solver parity, branch selection, no tests, invalid requests and a deliberately violated implementation.
+
+### Checked revision comparison and proposals
+Compare typed facts for a Git baseline, another project or an in-memory candidate. Separate contract, type, policy, fixture and implementation edits. Show both dependency closures, evidence gaps and reviewable changes. Validate snapshot identity, reject unsafe paths and keep all project files unchanged.

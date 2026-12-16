@@ -1,4 +1,10 @@
-# Axioven 0.9.0-dev · Requirement audit
+# Axioven 0.9.0-dev · Checked revision comparison
+
+The [audit run](https://github.com/ktoyou/axioven/actions/runs/49780379985) passed both jobs. Local HEAD and the working trees of all ten examples produced the same digest and no semantic changes. Seven [comparison tests](../crates/axioven-cli/tests/changes.rs) cover proposals, guard order, protected literals, policy and fixture changes, both impact sets, malformed candidates and a nested Git working tree with staged, unstaged and untracked files. Index entries and working contents were preserved.
+
+Formatting, Clippy, workspace and example builds, 173 ordinary Rust tests, 22 Node tests and all ten project format checks passed locally. A proposal is a pending report. Comparisons do not certify behavioral equivalence or reuse proofs. Next, expose the read-only subset over MCP stdio.
+
+## Historical Requirement audit
 
 [Agent query CI](https://github.com/ktoyou/axioven/actions/runs/49779437723) passed both jobs. The [audit command](../docs/reference/agent.md#audit-a-requirement) joins verifier rows to the checked graph. With explicit test execution, the interpreter recorded six visits by distinct cases to the first transfer rejection guard, five to the second and two to the fifth. One case reached the success checks. Input setup and expectations contributed no observations. A failed expectation returned a located diagnostic without its fixture expression.
 

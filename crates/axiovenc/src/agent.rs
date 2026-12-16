@@ -1,4 +1,5 @@
 //! Project evidence derived from the same qualification and type check as execution.
+mod compare;
 use crate::{
     Program, Sources, Span,
     documentation::Entry,

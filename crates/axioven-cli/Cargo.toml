@@ -14,4 +14,6 @@ axioven-rpc = { path = "../axioven-rpc" }
 axioven-app = { path = "../axioven-app" }
 axiovenc = { path = "../axiovenc" }
 serde_json.workspace = true
+serde = { version = "1", features = ["derive"] }
+sha2 = "0.11"
 toml_edit = "0.25.21"

@@ -60,6 +60,7 @@ pub struct Snapshot {
     pub sources: Sources,
     pub program: Program,
     pub graph: Value,
+    pub packages: packages::Graph,
 }
 impl Snapshot {
     pub fn load(root: &Path) -> Result<Self, Value> {
@@ -71,16 +72,18 @@ impl Snapshot {
                     issue(e)
                 }
             })?;
-        Self::checked(sources, packages::describe(&packages))
+        Self::checked(sources, packages)
     }
-    pub fn checked(sources: Sources, packages: Value) -> Result<Self, Value> {
+    pub fn checked(sources: Sources, packages: packages::Graph) -> Result<Self, Value> {
         let program = check(&sources).map_err(|e| e.json(&sources))?;
         let mut graph = program.project_graph(&sources);
-        graph["packages"] = packages;
+        graph["packages"] = packages::describe(&packages);
+        graph["digest"] = json!(crate::changes::digest(&sources, &graph["packages"]));
         Ok(Self {
             sources,
             program,
             graph,
+            packages,
         })
     }
 }
@@ -173,7 +176,7 @@ pub fn impact(graph: &Value, root: &str) -> Value {
     }
     let tests = related_tests(graph, &affected);
     modules.extend(tests.iter().filter_map(|t| t["module"].as_str()));
-    json!({"schemaVersion":1,"status":"StaticChecked","symbol":root,"dependents":dependents,
+    json!({"schemaVersion":1,"status":"StaticChecked","digest":graph["digest"],"symbol":root,"dependents":dependents,
         "modules":modules,"requirements":requirements,"tests":tests,
         "scope":"Conservative static references within this project"})
 }
@@ -208,7 +211,7 @@ pub fn query(graph: &Value, kind: &str, selector: Option<&str>) -> Response {
                 .iter()
                 .filter(|t| names.contains(string(&t["operation"])))
                 .collect::<Vec<_>>();
-            let mut output = json!({"schemaVersion":1,"status":"StaticChecked","symbol":symbol,
+            let mut output = json!({"schemaVersion":1,"status":"StaticChecked","digest":graph["digest"],"symbol":symbol,
                 "dependencies":dependencies,"requirements":requirements,"tests":tests,
                 "architecture":graph["architecture"],"protectedValues":graph["protectedValues"],
                 "allowedEffects":symbol["effects"]});

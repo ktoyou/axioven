@@ -36,3 +36,28 @@ Run `axioven audit` from a project. With no flags the command performs static ch
 * `axioven audit --tests --solver z3 --strict` requests both kinds of evidence. A failed test or an explicitly requested empty suite exits with code 1. Completed means the requested checks finished without a failing gate. Inspect formalVerification separately.
 
 In the rejections project all six tests reference Transfer. The first rejection guard runs in all six. Five reach the second guard and two reach the fifth. Only LastCentFits reaches the success postconditions. A visited guard may evaluate to false. The [audit contract](../../specs/tooling/audit.md) explains structural checks and remaining gaps.
+
+## Review a change
+
+From the project directory, `axioven spec diff` reads local Git HEAD and compares it with all current project sources, including untracked files. Use `axioven spec diff --against ../baseline` for a separate, trusted checkout. Both sides must pass static checks. A failure includes the revision that failed. Neither mode checks out files, stages work, runs program code or starts a solver.
+
+To review a hypothetical change, pipe a JSON object to `axioven spec propose --stdin`. For example, from the bank project with Python 3 and axioven on PATH, this proposes allowing a zero withdrawal.
+
+```sh
+python3 - <<'PY' | axioven spec propose --stdin
+import json, pathlib, subprocess
+path = pathlib.Path("specs/account.spec.axv")
+digest = json.loads(subprocess.check_output(["axioven", "agent", "context"]))["digest"]
+print(json.dumps({
+    "baseDigest": digest,
+    "reason": "Should zero be allowed?",
+    "changes": [{"path": str(path), "text": path.read_text().replace("amount > 0", "amount >= 0")}]
+}))
+PY
+```
+
+Look for `withdraw.1` in changes and `main` in impact.symbols. The report leaves the file untouched. A proposal remains PendingOwnerReview. A reason is optional. It appears verbatim, so keep secrets out of it. Review both revisions and run fresh tests and proofs before accepting changes.
+
+* Use `spec diff --stdin` without a reason to compare any candidate. Send an entire UTF-8 document per edit or explicit null to remove an existing file. The input limit is 1 MiB and 128 distinct edits below src or specs in the root package. Use normalized forward-slash paths. E6402 covers malformed candidates, unavailable Git baselines and stale baseDigest values. Refresh context before retrying.
+* The digest covers the resolved package graph, paths and source bytes, including formatting. A layout-only edit changes the digest while semantic status stays Unchanged. A changed implementation appears separately. E6403 means the proposal has no interface, specification, policy or case change to review.
+* Compare the same ordered rule positions on both sides. A rename can produce a removal and an addition. A structural difference does not establish a behavioral change. Project-wide policy, import or dependency changes conservatively include the whole project. For more detail see the [comparison contract](../../specs/tooling/changes.md).
