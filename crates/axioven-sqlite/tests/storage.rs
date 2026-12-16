@@ -240,3 +240,101 @@ fn deferred_commit_failure_rolls_back_both_updates_and_no_receipt_escapes() {
     assert_eq!(app.dispatch("/transfers", MONEY).status(), 200);
     balances(&db, "19.99", "90.01");
 }
+
+#[test]
+fn same_key_races_and_replays_even_after_restart_and_later_mutations() {
+    let file = File::new("replay");
+    let db = Database::open(&file.0).unwrap();
+    assert!(seed(&db).completed());
+    let gate = Arc::new(Barrier::new(2));
+    let calls = [1, 2].map(|_| {
+        let gate = gate.clone();
+        let app = bank(Database::open(&file.0).unwrap()).unwrap();
+        thread::spawn(move || {
+            gate.wait();
+            app.dispatch_with(
+                "/transfers",
+                MONEY,
+                &axioven_app::Metadata::keyed("transfer_9").unwrap(),
+            )
+        })
+    });
+    let [first, replay] = calls.map(|t| t.join().unwrap());
+    assert_eq!(first.status(), 200);
+    assert_eq!(first, replay);
+    balances(&db, "19.99", "90.01");
+    drop(db);
+    let db = Database::open(&file.0).unwrap();
+    let app = bank(db.clone()).unwrap();
+    let keyed = |key, body: &[u8]| {
+        app.dispatch_with(
+            "/transfers",
+            body,
+            &axioven_app::Metadata::keyed(key).unwrap(),
+        )
+    };
+    let denied = keyed("denied", MONEY);
+    assert_eq!(
+        denied,
+        Reply::Rejected("TransferError.InsufficientFunds".into())
+    );
+    assert_eq!(
+        app.dispatch(
+            "/transfers",
+            br#"{"sender":2,"receiver":1,"amount":"80.01"}"#
+        )
+        .status(),
+        200
+    );
+    assert_eq!(keyed("denied", MONEY), denied);
+    assert_eq!(
+        keyed(
+            "transfer_9",
+            br#"{ "amount":"80.01", "receiver":2,"sender":1}"#
+        ),
+        first
+    );
+    assert_eq!(
+        keyed("transfer_9", br#"{"sender":1,"receiver":2,"amount":"1"}"#),
+        Reply::KeyConflict
+    );
+    balances(&db, "100.00", "10.00");
+}
+
+#[test]
+fn scope_is_injected_and_failed_decision_insert_rolls_back_both_writes() {
+    let file = File::new("scopes");
+    let db = Database::open(&file.0).unwrap();
+    assert!(seed(&db).completed());
+    let admin = Connection::open(&file.0).unwrap();
+    let handler = || {
+        Stored::new(
+            transfer().unwrap(),
+            db.clone(),
+            &[("sender", "accounts"), ("receiver", "accounts")],
+            &[("limit", Data::Text("1000".into()))],
+        )
+        .unwrap()
+    };
+    let call = |scope, caller, amount: &str| {
+        let op = handler().with_replay(scope, caller).unwrap();
+        let input = decode(
+            json!({"sender":1,"receiver":2,"amount":amount})
+                .to_string()
+                .as_bytes(),
+        )
+        .unwrap();
+        op.handle_with(input, &axioven_app::Metadata::keyed("re-used").unwrap())
+    };
+    assert!(handler().with_replay("", "alice").is_err());
+    assert_eq!(call("v1", "alice", "-1"), Reply::InvalidInput);
+    admin.execute_batch("CREATE TRIGGER broken BEFORE INSERT ON axioven_decisions BEGIN SELECT RAISE(ABORT,'internal'); END;").unwrap();
+    assert_eq!(call("v1", "alice", "10"), Reply::Unavailable);
+    balances(&db, "100.00", "10.00");
+    admin.execute_batch("DROP TRIGGER broken").unwrap();
+    for (service, caller) in [("v1", "alice"), ("v1", "bob"), ("v2", "alice")] {
+        assert_eq!(call(service, caller, "1").status(), 200);
+        assert_eq!(call(service, caller, "1.00"), Reply::KeyConflict);
+    }
+    balances(&db, "97.00", "13.00");
+}

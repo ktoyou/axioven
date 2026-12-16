@@ -1,4 +1,10 @@
-# Axioven 0.8.0-dev · Application framework
+# Axioven 0.8.1-dev · Durable request replay
+
+The [0.8 host](https://github.com/ktoyou/axioven/actions/runs/49769696000) passed Core CI. The ledger records a checked receipt or rejection under a service, caller, operation and key in the account transaction. Concurrent requests through two SQLite connections received the same receipt. Reopening the file and changing both balances preserved the original decisions. A failed decision insert rolled back both account updates. The HTTP process suite discarded a response, restarted the server and recovered it by key. Unkeyed calls retain their original semantics.
+
+Formatting, Clippy, workspace build, 141 ordinary Rust tests, 19 Node tests and all ten project format checks passed. Scope and retention rely on trusted host configuration and storage. Next, bind accepted receipts to transactional events and inject faults at delivery boundaries.
+
+## Historical Application framework
 
 [Transactional storage](https://github.com/ktoyou/axioven/actions/runs/49767779775) passed Core CI. The asynchronous host serves explicitly selected operations and OpenAPI on loopback. Five real socket tests cover routing and middleware, fixed and chunked limits, stalled reads, separate connection and handler caps, and shutdown. An admitted worker completed exactly once after disconnect. An incomplete request was closed. Both the debug and optimized process suites observed one 200 and one 409 for competing transfers, restarted the HTTP server and transferred the remaining 19.99.
 

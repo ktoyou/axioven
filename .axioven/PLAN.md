@@ -121,7 +121,10 @@ Implement a separate SQLite library and an adapter that projects record IDs, loa
 ### Asynchronous HTTP
 Host the existing application on an explicit loopback socket. Bound connection admission, blocking jobs, bodies and timeouts. Exercise middleware, the same OpenAPI routes, faults and transactional storage on real sockets. Test cancellation before work and draining after dispatch, then rerun the workspace, examples and remote CI.
 
-## 0.8.x Distributed Systems · next iteration
+## 0.8.x Distributed Systems
 1. Specify duplicate delivery, conflicting retries and the uncertain interval between commit and response. Scope an idempotency key to an operation and caller. Define retention and replay rules before adding transport integrations.
 2. Model a transactional outbox with the existing local ledger. Exercise a crash before commit, a lost reply after commit and duplicate publication against an in-process test transport. State the storage and delivery assumptions.
 3. Add broker adapters and workflow coordination only after replay and fault tests pass. Keep transport effects outside pure domain contracts.
+
+### Durable request replay
+Scope keys to a configured principal, service version and operation. Persist a decision with the mutation, surface conflict separately from rejection, and verify races, rollback and lost replies. Follow with transactional event delivery and fault injection, persisted compensation, real Kafka and RabbitMQ integrations, gRPC, WebSocket and cross-process trace correlation.

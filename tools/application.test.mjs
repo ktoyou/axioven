@@ -21,19 +21,19 @@ async function serve(bin, args, cwd, run) {
     const { value } = await lines[Symbol.asyncIterator]().next();
     assert.match(value ?? "", /^Listening on http:\/\/127\.0\.0\.1:\d+$/);
     const origin = value.slice("Listening on ".length);
-    await run(async (path, body) => {
+    await run(async (path, body, headers = {}) => {
       const response = await fetch(origin + path, {
         signal: AbortSignal.timeout(5000),
         ...(body === undefined
           ? {}
           : {
               method: "POST",
-              headers: { "content-type": "application/json" },
+              headers: { "content-type": "application/json", ...headers },
               body: JSON.stringify(body),
             }),
       });
       return [response.status, await response.json()];
-    });
+    }, origin);
   } finally {
     if (child.exitCode === null) child.kill("SIGINT");
     const result = await done;
@@ -156,6 +156,59 @@ test("two simultaneous HTTP transfers share one ledger and survive restart", asy
       assert.equal(code, 200);
       assert.equal(reply.result.sender.balance, "0.00");
       assert.equal(reply.result.receiver.balance, "110.00");
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("discarded HTTP receipt replays across restart and conflicts do not debit", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "axioven-replay-"));
+  const file = join(dir, "test.sqlite");
+  const body = { sender: 1, receiver: 2, amount: "80.01" };
+  const key = { "Idempotency-Key": "send-1" };
+  try {
+    execFileSync(ledger, ["init", file]);
+    await serve(
+      ledger,
+      ["serve", file, listen],
+      dir,
+      async (request, origin) => {
+        const [, doc] = await request("/openapi.json");
+        assert.equal(
+          doc.paths["/transfers"].post.parameters[0].name,
+          "Idempotency-Key",
+        );
+        for (const invalid of ["", "x y", "x".repeat(129), "one,two"]) {
+          assert.equal(
+            (
+              await request("/transfers", body, { "Idempotency-Key": invalid })
+            )[0],
+            400,
+          );
+        }
+        const result = await fetch(origin + "/transfers", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...key },
+          body: JSON.stringify(body),
+        });
+        assert.equal(result.status, 200);
+        await result.body.cancel();
+      },
+    );
+    await serve(ledger, ["serve", file, listen], dir, async (request) => {
+      const [code, replay] = await request("/transfers", body, key);
+      assert.equal(code, 200);
+      assert.equal(replay.result.sender.balance, "19.99");
+      assert.deepEqual(
+        await request("/transfers", { ...body, amount: "0.01" }, key),
+        [409, { status: "KeyConflict" }],
+      );
+      assert.equal(
+        (await request("/transfers", { ...body, amount: "19.99" }))[1].result
+          .sender.balance,
+        "0.00",
+      );
     });
   } finally {
     rmSync(dir, { recursive: true, force: true });

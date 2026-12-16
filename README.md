@@ -5,7 +5,11 @@ A general-purpose, specification-first programming language designed for human-g
 
 The owner defines the contract. Humans or agents supply implementations. The compiler checks signatures, types and effects. The interpreter checks predicates on executed calls. An optional solver checks scalar contracts, numeric refinements, immutable records and calls on supported paths.
 
-## Axioven 0.8.0-dev · Application framework
+## Axioven 0.8.1-dev · Distributed systems
+
+The SQLite ledger accepts an optional Idempotency-Key on HTTP transfers. [Retry a transfer](docs/reference/distributed.md#retry-a-transfer) after losing a response without repeating a committed debit.
+
+## Application framework
 
 Invoke a public pure contract with JSON. The interpreter checks the input, constructors, preconditions, rejection guards and result. See the [application guide](docs/reference/application.md) for a bank transfer with exact decimals.
 

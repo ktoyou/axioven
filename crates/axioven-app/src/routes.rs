@@ -8,6 +8,30 @@ use std::{
     },
 };
 
+#[derive(Clone, Default)]
+pub struct Metadata {
+    key: Option<String>,
+}
+
+impl Metadata {
+    pub fn keyed(key: &str) -> Result<Self, Reply> {
+        if !(1..=128).contains(&key.len())
+            || !key
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'))
+        {
+            return Err(Reply::Malformed);
+        }
+        Ok(Self {
+            key: Some(key.to_owned()),
+        })
+    }
+
+    pub fn key(&self) -> Option<&str> {
+        self.key.as_deref()
+    }
+}
+
 /// Dependencies belong in the adapter's constructor. No global service lookup.
 pub trait Handler: Send + Sync {
     fn operation(&self) -> &Operation;
@@ -15,6 +39,15 @@ pub trait Handler: Send + Sync {
         self.operation().input().clone()
     }
     fn handle(&self, request: Data) -> Reply;
+    fn supports_replay(&self) -> bool {
+        false
+    }
+    fn handle_with(&self, request: Data, meta: &Metadata) -> Reply {
+        if meta.key().is_some() {
+            return Reply::InvalidInput;
+        }
+        self.handle(request)
+    }
 }
 
 impl Handler for Operation {
@@ -40,6 +73,7 @@ pub struct Next<'a> {
     info: RouteInfo<'a>,
     layers: &'a [Box<dyn Middleware>],
     handler: &'a dyn Handler,
+    meta: &'a Metadata,
     request: Data,
 }
 
@@ -62,7 +96,7 @@ impl Next<'_> {
                 },
             )
         } else {
-            self.handler.handle(self.request)
+            self.handler.handle_with(self.request, self.meta)
         }
     }
 }
@@ -125,9 +159,15 @@ impl Application {
     }
 
     pub fn dispatch(&self, path: &str, bytes: &[u8]) -> Reply {
+        self.dispatch_with(path, bytes, &Metadata::default())
+    }
+    pub fn dispatch_with(&self, path: &str, bytes: &[u8], meta: &Metadata) -> Reply {
         let Some(handler) = self.routes.get(path) else {
             return Reply::NotFound;
         };
+        if meta.key().is_some() && !handler.supports_replay() {
+            return Reply::InvalidInput;
+        }
         let request = match decode(bytes) {
             Ok(data) => data,
             Err(reply) => return reply,
@@ -138,6 +178,7 @@ impl Application {
         };
         Next {
             info,
+            meta,
             layers: &self.layers,
             handler: handler.as_ref(),
             request,

@@ -39,3 +39,5 @@
 - [RUNTIME-STORE-007](../specs/runtime/storage.md) → injected record storage, immediate transactions, projections, rollback and competing writes
 
 - [RUNTIME-HTTP-008](../specs/runtime/http.md) → bounded asynchronous serving, exact HTTP outcomes, lifecycle and persistent loopback transfers
+
+- [RUNTIME-IDEM-009](../specs/runtime/idempotency.md) → atomic replay, caller scope, HTTP key handling and conflict detection

@@ -347,3 +347,17 @@ async fn connection_cap_applies_backpressure_until_the_owner_finishes() {
     assert_eq!(completed.load(Ordering::SeqCst), 1);
     server.shutdown().await;
 }
+
+#[tokio::test]
+async fn reject_ambiguous_or_unsupported_replay_keys() {
+    let server = Running::start(application(), Limits::default()).await;
+    for (header, code) in [
+        ("Idempotency-Key: a\r\nidempotency-key: b", 400),
+        ("Idempotency-Key: a", 422),
+    ] {
+        let req = post("/div", r#"{"x":1}"#)
+            .replace("Host: localhost", &format!("Host: localhost\r\n{header}"));
+        server.raw(&req, code).await;
+    }
+    server.shutdown().await;
+}

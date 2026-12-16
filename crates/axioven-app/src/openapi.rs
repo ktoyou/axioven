@@ -69,8 +69,20 @@ fn post(handler: &dyn Handler) -> Value {
             response(label["status"].as_str().unwrap(), extra),
         );
     }
-    json!({"operationId":op.name(),"requestBody":{"required":true,"content":content(schema(&handler.input()))},
-        "responses":responses})
+    let mut post = json!({"operationId":op.name(),"requestBody":{"required":true,"content":content(schema(&handler.input()))}});
+    if handler.supports_replay() {
+        post["parameters"] = json!([{"name":"Idempotency-Key","in":"header","required":false,
+            "schema":{"type":"string","pattern":"^[a-zA-Z0-9._-]{1,128}$"}}]);
+        let mut conflict = response("KeyConflict", None);
+        if let Some(rejection) = responses.remove("409") {
+            let schema = &mut conflict["content"]["application/json"]["schema"];
+            *schema = json!({"oneOf":[schema,rejection["content"]["application/json"]["schema"]]});
+            conflict["description"] = json!("Rejected or conflicting key");
+        }
+        responses.insert("409".into(), conflict);
+    }
+    post["responses"] = Value::Object(responses);
+    post
 }
 
 impl Application {

@@ -1,5 +1,6 @@
+use super::replay::{Decision, Scope};
 use super::{Database, Records, Storage};
-use axioven_app::{Handler, Reply};
+use axioven_app::{Handler, Metadata, Reply, encode};
 use axiovenc::{Data, Operation, Shape};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -10,6 +11,7 @@ pub struct Stored {
     records: Vec<(String, String)>,
     constants: BTreeMap<String, Data>,
     input: Shape,
+    scope: Option<Scope>,
 }
 
 fn matches_shape(data: &Data, shape: &Shape) -> bool {
@@ -76,7 +78,23 @@ impl Stored {
             records,
             constants: fixed,
             input: Shape::Record(fields),
+            scope: None,
         })
+    }
+
+    /// Identity must be supplied by the trusted host, independent of request data.
+    pub fn with_replay(mut self, service: &str, caller: &str) -> Result<Self, &'static str> {
+        if [service, caller]
+            .iter()
+            .any(|id| id.trim().is_empty() || id.len() > 128)
+        {
+            return Err("Invalid replay scope");
+        }
+        self.scope = Some(Scope {
+            service: service.into(),
+            caller: caller.into(),
+        });
+        Ok(self)
     }
 
     fn execute(&self, store: &Records<'_>, mut args: BTreeMap<String, Data>) -> Storage<Data> {
@@ -120,16 +138,48 @@ impl Handler for Stored {
         self.input.clone()
     }
     fn handle(&self, request: Data) -> Reply {
-        if !matches_shape(&request, &self.input) {
-            return Reply::InvalidInput;
-        }
-        let Data::Record(args) = request else {
-            return Reply::InvalidInput;
+        self.handle_with(request, &Metadata::default())
+    }
+
+    fn supports_replay(&self) -> bool {
+        self.scope.is_some()
+    }
+
+    fn handle_with(&self, request: Data, meta: &Metadata) -> Reply {
+        let decision = match (meta.key(), self.scope.as_ref()) {
+            (Some(key), Some(scope)) => Some(Decision {
+                scope,
+                operation: self.operation.name(),
+                key,
+                request: encode(&request).to_string(),
+            }),
+            (Some(_), None) => return Reply::InvalidInput,
+            _ => None,
         };
         self.db
-            .transaction(|store| match self.execute(store, args) {
-                Ok(receipt) => Reply::Accepted(receipt),
-                Err(reply) => reply,
+            .immediate(|tx| {
+                if let Some(d) = &decision
+                    && let Some(reply) = d.lookup(tx)?
+                {
+                    return Ok(reply);
+                }
+                if !matches_shape(&request, &self.input) {
+                    return Err(Reply::InvalidInput);
+                }
+                let Data::Record(args) = request else {
+                    return Err(Reply::InvalidInput);
+                };
+                let reply = match self.execute(tx, args) {
+                    Ok(data) => Reply::Accepted(data),
+                    // The checked operation decides before the first record replacement.
+                    Err(reply @ Reply::Rejected(_)) if decision.is_some() => reply,
+                    Err(reply) => return Err(reply),
+                };
+                if let Some(d) = decision {
+                    d.save(tx, &reply)?;
+                }
+                Ok(reply)
             })
+            .unwrap_or_else(|e| e)
     }
 }

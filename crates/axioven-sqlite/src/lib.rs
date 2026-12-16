@@ -1,6 +1,7 @@
 //! Transactional store for immutable application records.
 #![forbid(unsafe_code)]
 
+mod replay;
 mod stored;
 use axioven_app::{BODY_LIMIT, Reply, decode, encode};
 use axiovenc::Data;
@@ -37,7 +38,13 @@ impl Database {
             CREATE TABLE IF NOT EXISTS axioven_records (
             collection TEXT NOT NULL, id INTEGER NOT NULL, body TEXT NOT NULL,
             PRIMARY KEY (collection, id)
-        ) STRICT",
+        ) STRICT;
+            CREATE TABLE IF NOT EXISTS axioven_decisions (
+                service TEXT NOT NULL, caller TEXT NOT NULL, operation TEXT NOT NULL, key TEXT NOT NULL,
+                request TEXT NOT NULL, receipt TEXT, reason TEXT,
+                CHECK ((receipt IS NULL) != (reason IS NULL)),
+                PRIMARY KEY (service,caller,operation,key)
+            ) STRICT",
         )
         .map_err(|_| Reply::Unavailable)?;
         Ok(Self(Arc::new(Mutex::new(db))))
@@ -51,22 +58,30 @@ impl Database {
     /// The callback must use the borrowed view, never re-enter this connection.
     /// Only an accepted decision authorizes commit.
     pub fn transaction(&self, work: impl FnOnce(&Records<'_>) -> Reply) -> Reply {
-        let Ok(mut db) = self.0.lock() else {
-            return Reply::Unavailable;
-        };
-        let Ok(tx) = db.transaction_with_behavior(TransactionBehavior::Immediate) else {
-            return Reply::Unavailable;
-        };
-        let reply = work(&Records(&tx));
-        let finished = if matches!(reply, Reply::Accepted(_)) {
+        self.immediate(|tx| {
+            let reply = work(tx);
+            if matches!(reply, Reply::Accepted(_)) {
+                Ok(reply)
+            } else {
+                Err(reply)
+            }
+        })
+        .unwrap_or_else(|e| e)
+    }
+
+    fn immediate<T>(&self, work: impl FnOnce(&Records<'_>) -> Storage<T>) -> Storage<T> {
+        let mut db = self.0.lock().map_err(|_| Reply::Unavailable)?;
+        let tx = db
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(|_| Reply::Unavailable)?;
+        let outcome = work(&Records(&tx));
+        if outcome.is_ok() {
             tx.commit()
         } else {
             tx.rollback()
-        };
-        match finished {
-            Ok(()) => reply,
-            Err(_) => Reply::Unavailable,
         }
+        .map_err(|_| Reply::Unavailable)?;
+        outcome
     }
 }
 

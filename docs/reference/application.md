@@ -1,4 +1,4 @@
-# Application framework · 0.8.0-dev
+# Application framework · 0.8.1-dev
 
 ## Call a contract
 
@@ -56,7 +56,7 @@ target/debug/examples/ledger init target/demo.sqlite
 echo '{"sender":1,"receiver":2,"amount":"80.01"}' | target/debug/examples/ledger transfer target/demo.sqlite
 ```
 
-Initialization inserts accounts 1 and 2 with 100.00 and 10.00 in one transaction. Repeating initialization fails without overwriting existing records. The transfer returns balances 19.99 and 90.01. Sending the same request again now fails with TransferError.InsufficientFunds. Each successful command commits exactly its own transaction. The service has no request deduplication.
+Initialization inserts accounts 1 and 2 with 100.00 and 10.00 in one transaction. Repeating initialization fails without overwriting existing records. The transfer returns balances 19.99 and 90.01. Sending the same request again now fails with TransferError.InsufficientFunds. Each successful command commits exactly its own transaction. The HTTP host also supports [keyed replay](distributed.md#retry-a-transfer).
 
 The [composition root](../../crates/axioven-sqlite/examples/common/mod.rs) selects the accounts collection, binds both input records by integer id and supplies a fixed receiver limit of 1000.00. The caller cannot supply balances or the limit. The store loads both records under a write reservation, checks their constructors and invokes the original operation. A matching receipt authorizes updates to the original keys. Rejection, failed validation, changed identity or a database error prevents a success response. Missing rows produce NotFound. A storage failure produces Unavailable.
 
@@ -107,6 +107,6 @@ Both commands accept a numeric loopback address. Port 0 selects a free port and 
 
 The host uses Tokio for asynchronous I/O. It serves one HTTP/1 request per connection. The defaults are 64 connections, eight blocking handlers, 64 headers, a 16 KiB HTTP parser buffer and five seconds per header, body or response I/O phase. The connection cap delays further accepts. Invalid framing and expired headers may close a connection before a JSON response is possible.
 
-Ctrl-C closes the listener and incomplete reads. Started operations can still commit. Their connection owners wait for them before returning. A client disconnect cannot cancel or undo a started transfer. Check the persisted state before deciding how to recover from a lost response. Shutdown assumes terminating handlers. Embedded hosts pass a shutdown future to `Server::serve` and await the server task. See the [socket tests](../../crates/axioven-http/tests/server.rs) and [process tests](../../tools/application.test.mjs).
+Ctrl-C closes the listener and incomplete reads. Started operations can still commit. Their connection owners wait for them before returning. A client disconnect cannot cancel or undo a started transfer. Retry a keyed transfer with its original inputs and key. For unkeyed transfers, check the persisted state before retrying. Shutdown assumes terminating handlers. Embedded hosts pass a shutdown future to `Server::serve` and await the server task. See the [socket tests](../../crates/axioven-http/tests/server.rs) and [process tests](../../tools/application.test.mjs).
 
 Concurrency lives in the Rust host. Axioven operations execute synchronously with independent frames. The solver covers only its supported domain obligations. Network delivery, SQLite durability and correct host configuration remain external assumptions.

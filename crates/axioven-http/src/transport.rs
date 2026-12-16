@@ -1,5 +1,5 @@
 use crate::State;
-use axioven_app::{BODY_LIMIT, Reply};
+use axioven_app::{BODY_LIMIT, Metadata, Reply};
 use http_body_util::{BodyExt, Full, LengthLimitError, Limited};
 use hyper::{
     Method, Request, Response,
@@ -68,6 +68,7 @@ fn json_media(req: &Request<Incoming>) -> bool {
 
 struct Job {
     path: String,
+    meta: Metadata,
     bytes: Bytes,
     answer: oneshot::Sender<Output>,
 }
@@ -90,6 +91,19 @@ async fn route(req: Request<Incoming>, state: &State, tx: mpsc::Sender<Job>) -> 
     if !json_media(&req) {
         return response(Reply::UnsupportedMediaType);
     }
+    let mut keys = req.headers().get_all("idempotency-key").iter();
+    let meta = match keys.next() {
+        None => Metadata::default(),
+        Some(header) => {
+            let Some(meta) = header.to_str().ok().and_then(|s| Metadata::keyed(s).ok()) else {
+                return response(Reply::Malformed);
+            };
+            if keys.next().is_some() {
+                return response(Reply::Malformed);
+            }
+            meta
+        }
+    };
     if req.body().size_hint().lower() > BODY_LIMIT as u64 {
         return response(Reply::TooLarge);
     }
@@ -105,6 +119,7 @@ async fn route(req: Request<Incoming>, state: &State, tx: mpsc::Sender<Job>) -> 
     if tx
         .send(Job {
             path,
+            meta,
             bytes,
             answer,
         })
@@ -147,6 +162,7 @@ pub(super) async fn connection(
     };
     let Job {
         path,
+        meta,
         bytes,
         answer,
     } = job;
@@ -157,7 +173,7 @@ pub(super) async fn connection(
             if *stop.borrow() {
                 return response(Reply::Unavailable);
             }
-            response(shared.app.dispatch(&path, &bytes))
+            response(shared.app.dispatch_with(&path, &bytes, &meta))
         })
         .await
         .unwrap_or_else(|_| response(Reply::Fault("R4099")))

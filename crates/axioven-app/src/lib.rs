@@ -3,7 +3,7 @@
 mod openapi;
 mod routes;
 use axiovenc::{Data, InvocationError, Operation};
-pub use routes::{Application, Handler, Middleware, Next, RequestCount, RouteInfo};
+pub use routes::{Application, Handler, Metadata, Middleware, Next, RequestCount, RouteInfo};
 use serde::de::{self, Deserialize, Deserializer, MapAccess, Visitor};
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, fmt};
@@ -14,6 +14,7 @@ pub const BODY_LIMIT: usize = 64 * 1024;
 pub enum Reply {
     Accepted(Data),
     Rejected(String),
+    KeyConflict,
     Malformed,
     TooLarge,
     InvalidInput,
@@ -47,7 +48,7 @@ impl Reply {
             Self::NotFound => 404,
             Self::MethodNotAllowed => 405,
             Self::Timeout => 408,
-            Self::Rejected(_) => 409,
+            Self::Rejected(_) | Self::KeyConflict => 409,
             Self::TooLarge => 413,
             Self::UnsupportedMediaType => 415,
             Self::InvalidInput => 422,
@@ -64,6 +65,7 @@ impl Reply {
         match self {
             Self::Accepted(data) => json!({"status":"Accepted","result": encode(data)}),
             Self::Rejected(reason) => json!({"status":"Rejected","reason":reason}),
+            Self::KeyConflict => json!({"status":"KeyConflict"}),
             Self::Malformed => json!({"status":"Malformed"}),
             Self::TooLarge => json!({"status":"TooLarge"}),
             Self::InvalidInput => json!({"status":"InvalidInput"}),
