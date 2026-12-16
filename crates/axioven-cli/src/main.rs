@@ -1,6 +1,7 @@
 //! Project discovery, command dispatch and diagnostic presentation.
 #![forbid(unsafe_code)]
 mod agent;
+mod audit;
 mod build;
 mod debug;
 mod docs;
@@ -19,7 +20,7 @@ use std::{
     process::ExitCode,
 };
 
-const USAGE: &str = "axioven --version | agent graph | agent context [--symbol NAME] | agent constraints --symbol NAME | agent impact --symbol NAME | agent diagnostics | invoke NAME | openapi NAME... | serve IP:PORT NAME... | grpc IP:PORT NAME... | ws IP:PORT NAME... | lsp | debug | doc [--format json] | package (list | add DIR | remove NAME) [--format json] | fmt [--check] [--format json] | new NAME | check [--format json] | build [--target native|wasm] [--output FILE] [--format json] | build --target c-lib --export NAME --output DIR [--format json] | run [--engine ir] | test [--format json] | verify [--solver z3] [--strict] [--format json]";
+const USAGE: &str = "axioven --version | agent graph | agent context [--symbol NAME] | agent constraints --symbol NAME | agent impact --symbol NAME | agent diagnostics | audit [--tests] [--solver z3] [--strict] | invoke NAME | openapi NAME... | serve IP:PORT NAME... | grpc IP:PORT NAME... | ws IP:PORT NAME... | lsp | debug | doc [--format json] | package (list | add DIR | remove NAME) [--format json] | fmt [--check] [--format json] | new NAME | check [--format json] | build [--target native|wasm] [--output FILE] [--format json] | build --target c-lib --export NAME --output DIR [--format json] | run [--engine ir] | test [--format json] | verify [--solver z3] [--strict] [--format json]";
 fn issue(message: impl ToString) -> Value {
     json!({"schemaVersion":1,"code":"E0001","phase":"project","severity":"error","message":message.to_string(),"location":null,"related":[],"details":{}})
 }
@@ -112,6 +113,7 @@ fn dispatch(args: &[String], json: bool) -> Result<bool, Value> {
         return Err(issue(USAGE));
     };
     match (cmd.as_str(), rest) {
+        ("audit", _) => return audit::command(rest, &mut out).map_err(agent::diagnostic),
         ("agent", _) => return agent::command(rest, &mut out).map_err(agent::diagnostic),
         ("serve", [addr, names @ ..]) => {
             axioven_http::run_local(addr, application(names)?).map_err(issue)?
@@ -422,7 +424,9 @@ fn main() -> ExitCode {
         let _ = writeln!(io::stderr(), "Arguments must be UTF-8");
         return ExitCode::FAILURE;
     };
-    let json = args.first().is_some_and(|s| s == "agent")
+    let json = args
+        .first()
+        .is_some_and(|s| matches!(s.as_str(), "agent" | "audit"))
         || args.windows(2).any(|w| w == ["--format", "json"]);
     match dispatch(&args, json) {
         Ok(true) => ExitCode::SUCCESS,

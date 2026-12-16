@@ -1,4 +1,10 @@
-# Axioven 0.9.0-dev · Project graph and agent queries
+# Axioven 0.9.0-dev · Requirement audit
+
+[Agent query CI](https://github.com/ktoyou/axioven/actions/runs/49779437723) passed both jobs. The [audit command](../docs/reference/agent.md#audit-a-requirement) joins verifier rows to the checked graph. With explicit test execution, the interpreter recorded six visits by distinct cases to the first transfer rejection guard, five to the second and two to the fifth. One case reached the success checks. Input setup and expectations contributed no observations. A failed expectation returned a located diagnostic without its fixture expression.
+
+Formatting, Clippy, workspace build, 166 ordinary Rust tests, 22 Node tests and all ten project format checks passed locally. The focused Z3 audit test matched verification reports for five projects, including a replayed violation. Observations establish reachability only. Next, compare checked revisions and generate proposals for owner review without writing specifications.
+
+## Historical Project graph and agent queries
 
 The [0.8.1 run](https://github.com/ktoyou/axioven/actions/runs/49777162557) passed both jobs. The [agent commands](../docs/reference/agent.md) now expose the checked package, module, symbol and requirement graph. The Transfer query identifies bank.api and its bank.ledger implementation. A reverse traversal from Withdraw finds Transfer, both regression cases and indirect callers. Ambiguous names, recursion and invalid projects have explicit tests.
 

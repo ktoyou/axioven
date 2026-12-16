@@ -8,14 +8,14 @@ pub struct Package {
     pub root: bool,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct SourceId(usize);
 impl SourceId {
     pub(crate) fn number(self) -> usize {
         self.0.saturating_add(1)
     }
 }
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Span {
     pub file: SourceId,
     pub start: usize,

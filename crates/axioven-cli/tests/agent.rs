@@ -262,3 +262,168 @@ fn invalid_project_returns_actionable_diagnostic_without_partial_graph() {
         assert_eq!(run(&dir.0, &args, false)["code"], "E0001");
     }
 }
+
+fn requirement<'a>(report: &'a Value, id: &str) -> &'a Value {
+    report["requirements"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["requirementId"] == id)
+        .unwrap()
+}
+
+#[test]
+fn audit_records_actual_guard_reachability_and_keeps_offline_gaps() {
+    let root = example("rejections");
+    let offline = run(&root, &["audit"], true);
+    assert_eq!(offline["tests"]["executed"], false);
+    assert_eq!(offline["gaps"]["unobserved"], Value::Null);
+    assert_eq!(offline["tests"]["cases"][0]["status"], "Declared");
+    assert_eq!(offline["gaps"]["unproved"].as_array().unwrap().len(), 15);
+    let r = run(
+        &root,
+        &["audit", "--tests", "--strict", "--format", "json"],
+        false,
+    );
+    assert_eq!(r["strictFailed"], true);
+    assert_eq!(r["tests"]["failed"], 0);
+    for i in 1..=5 {
+        let row = requirement(&r, &format!("Transfer.reject.{i}"));
+        assert_eq!(row["relatedTests"].as_array().unwrap().len(), 6);
+        assert_eq!(row["observedBy"].as_array().unwrap().len(), 7 - i);
+        assert_eq!(row["boundImplementation"]["file"], "src/transfer.axv");
+        assert_eq!(row["formalVerification"], "Unknown");
+    }
+    assert_eq!(
+        r["tests"]["cases"][0]["observedRequirements"],
+        json!(["Transfer.reject.1", "Transfer.failure.1"])
+    );
+    assert_eq!(
+        requirement(&r, "Transfer.1")["observedBy"],
+        json!(["Transfer::LastCentFits"])
+    );
+    assert_eq!(
+        requirement(&r, "Transfer.unchanged.sender")["observedBy"],
+        json!([])
+    );
+    let normal = run(&root, &["test", "--format", "json"], true);
+    assert!(normal["cases"][0].get("observed").is_none());
+    assert_eq!(normal["cases"][0]["status"], "Tested");
+}
+
+#[test]
+fn audit_distinguishes_setup_from_operation_and_links_transitive_checks() {
+    let r = run(&example("batch"), &["audit", "--tests"], true);
+    assert_eq!(
+        requirement(&r, "bank.batch.Money.constraint.1")["observedBy"],
+        json!([])
+    );
+    assert_eq!(
+        requirement(&r, "bank.batch.ReadyCount.loop.1.invariant.1")["observedBy"]
+            .as_array()
+            .unwrap()
+            .len(),
+        5
+    );
+    let report = run(&example("lifecycle"), &["audit", "--tests"], true);
+    assert_eq!(
+        requirement(&report, "bank.payments.Payment.edge.Submitted.Approved")["observedBy"],
+        json!(["bank.payments.Approve::ApproveSubmission"])
+    );
+    let report = run(&example("verified"), &["audit", "--tests"], true);
+    assert_eq!(
+        requirement(&report, "bank.api.Withdraw.1")["observedBy"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    assert!(
+        !run(&example("protected"), &["audit", "--tests"], true)
+            .to_string()
+            .contains("fixture-only")
+    );
+    let empty = run(&example("bank"), &["audit", "--tests"], false);
+    assert_eq!(empty["tests"]["total"], 0);
+    assert_eq!(
+        empty["gaps"]["withoutRelatedCase"]
+            .as_array()
+            .unwrap()
+            .len(),
+        4
+    );
+}
+
+#[test]
+fn failed_expectations_are_visible_without_leaking_fixture_text() {
+    let dir = Project::new("failed");
+    dir.put("specs/count.spec.axv","spec Count\n    input\n        n: Int\n    output\n        count: Int\n    guarantees\n        count = n\n");
+    dir.put("src/count.axv", "implement Count(n:Int)->Int{return n;}");
+    dir.put("specs/case.spec.axv","examples Count\n    case Wrong\n        given\n            n = 1\n        expect\n            count = 889911\n");
+    let r = run(&dir.0, &["audit", "--tests"], false);
+    assert_eq!(r["tests"]["failed"], 1, "{r}");
+    assert_eq!(r["tests"]["cases"][0]["diagnostic"]["code"], "T5002");
+    assert_eq!(
+        r["tests"]["cases"][0]["observedRequirements"],
+        json!(["Count.1"])
+    );
+    assert!(!r.to_string().contains("889911"));
+    for flags in [
+        vec!["audit", "--tests", "--tests"],
+        vec!["audit", "--solver", "unknown"],
+        vec!["audit", "--strict", "--strict"],
+    ] {
+        assert_eq!(run(&dir.0, &flags, false)["code"], "E0001");
+    }
+}
+
+#[test]
+#[ignore = "requires Z3 on PATH"]
+fn z3_audit_preserves_verdicts_scope_and_counterexamples() {
+    for name in ["bank", "batch", "lifecycle", "payments", "verified"] {
+        let root = example(name);
+        let ok = name != "payments";
+        let verification = run(
+            &root,
+            &["verify", "--solver", "z3", "--strict", "--format", "json"],
+            ok,
+        );
+        let mut args = vec!["audit", "--strict", "--solver", "z3"];
+        if name != "bank" {
+            args.push("--tests");
+        }
+        let result = run(&root, &args, ok);
+        for key in [
+            "formalVerification",
+            "proven",
+            "violated",
+            "missingProofs",
+            "strictFailed",
+        ] {
+            assert_eq!(verification[key], result[key]);
+        }
+        assert_eq!(
+            result["requirements"].as_array().unwrap().len(),
+            verification["requirements"].as_array().unwrap().len()
+        );
+        for v in verification["requirements"].as_array().unwrap() {
+            let item = requirement(&result, v["requirementId"].as_str().unwrap());
+            for field in [
+                "condition",
+                "proofScope",
+                "assumptions",
+                "evidence",
+                "implementation",
+                "specification",
+            ] {
+                assert_eq!(item[field], v[field]);
+            }
+            if v["formalVerification"] == "Violated" {
+                assert_eq!(item["counterexample"]["replayed"], true);
+            }
+            if v["kind"] == "transitionSite" {
+                assert!(!item["observedBy"].as_array().unwrap().is_empty());
+            }
+        }
+    }
+}

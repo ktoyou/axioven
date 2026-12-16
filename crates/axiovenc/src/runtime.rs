@@ -131,7 +131,9 @@ fn binary(op: Op, l: Value, r: Value, s: Span) -> Result<Value> {
         _ => Err(invalid(s)),
     }
 }
+type Observed = std::cell::RefCell<std::collections::BTreeSet<Span>>;
 struct Machine<'a> {
+    observed: Option<&'a Observed>,
     debug: Option<debug::Trace<'a>>,
     program: &'a Program,
     out: &'a mut dyn Write,
@@ -143,6 +145,11 @@ fn guard(depth: usize, s: Span) -> Result<()> {
     Ok(())
 }
 impl Machine<'_> {
+    fn observe(&self, site: Span) {
+        if let Some(trace) = self.observed {
+            trace.borrow_mut().insert(site);
+        }
+    }
     fn first_match(
         &mut self,
         guards: &[(crate::lexer::Token, Expr<Ty>)],
@@ -150,6 +157,7 @@ impl Machine<'_> {
         d: usize,
     ) -> Result<Option<usize>> {
         for (i, (_, condition)) in guards.iter().enumerate() {
+            self.observe(condition.span);
             self.visit(condition.span, env)?;
             if self.eval(condition, env, d)? == Value::Bool(true) {
                 return Ok(Some(i));
@@ -164,6 +172,7 @@ impl Machine<'_> {
         env: &Env,
         d: usize,
     ) -> Result<()> {
+        self.observe(pred.span);
         self.visit(pred.span, env)?;
         if self.eval(pred, env, d)? == Value::Bool(true) {
             return Ok(());
@@ -232,6 +241,7 @@ impl Machine<'_> {
         // Entities are immutable. Every value enters the program through this guard.
         if f.constructor {
             for (_, pred) in &f.contracts {
+                self.observe(pred.span);
                 self.visit(pred.span, &env)?;
                 if self.eval(pred, &env, d + 1)? != Value::Bool(true) {
                     let mut err = error("R4103", "runtime", pred.span, "Entity invariant violated");
@@ -265,6 +275,7 @@ impl Machine<'_> {
                 if *after != post {
                     continue;
                 }
+                self.observe(e.span);
                 self.visit(e.span, &env)?;
                 if self.eval(e, &env, d + 1)? != Value::Bool(true) {
                     let mut err = if post {
@@ -300,6 +311,7 @@ impl Machine<'_> {
                             inner.insert(cursor.text.clone(), Value::Int(index as i64));
                         }
                         for pred in &loop_.invariants {
+                            self.observe(pred.span);
                             self.visit(pred.span, &inner)?;
                             let checked = self.eval(pred, &inner, d + 1).map_err(|mut err| {
                                 err.loop_predicate = Some(pred.span);
@@ -362,6 +374,7 @@ impl Machine<'_> {
         let Some(Kind::Lifecycle(graph)) = self.program.0.domain.kind(e.ty) else {
             return Err(invalid(s));
         };
+        self.observe(s);
         if !graph.allows(from, target) {
             let mut failure = error(
                 "R4201",
@@ -372,6 +385,11 @@ impl Machine<'_> {
             failure.symbol = Some(name.into());
             failure.details = serde_json::json!({"evidence":"Violated","from":from,"to":target});
             return Err(failure);
+        }
+        if self.observed.is_some()
+            && let Some(&edge) = graph.edges.get(&(from.to_owned(), target.to_owned()))
+        {
+            self.observe(edge);
         }
         Ok(Value::Variant(format!("{name}.{target}")))
     }
@@ -538,6 +556,7 @@ impl Program {
                 .stack_size(16 * 1024 * 1024)
                 .spawn_scoped(scope, move || {
                     Machine {
+                        observed: None,
                         program: self,
                         out,
                         debug,
@@ -616,10 +635,11 @@ fn recursive_contract_is_bounded() {
     );
 }
 
-impl Machine<'_> {
+impl<'a> Machine<'a> {
     fn validate(&self, ty: Ty, value: Value, site: Span) -> Result<Value> {
         if let Some(Kind::Refined { checks, .. }) = self.program.0.domain.kind(ty) {
             for check in checks {
+                self.observe(check.span);
                 let ok = match (&check.kind, &value) {
                     (Bound::Minimum(m), Value::Int(i) | Value::Decimal(Decimal(i))) => i >= m,
                     (Bound::Maximum(m), Value::Int(i) | Value::Decimal(Decimal(i))) => i <= m,
@@ -639,7 +659,7 @@ impl Machine<'_> {
         Ok(value)
     }
 
-    fn case(&mut self, case: &Case<Ty>) -> Result<()> {
+    fn case(&mut self, case: &Case<Ty>, observed: Option<&'a Observed>) -> Result<()> {
         let mut env = Env::new();
         let mut args = vec![];
         for (name, expr) in &case.given {
@@ -648,7 +668,9 @@ impl Machine<'_> {
             args.push(value)
         }
         let name = &case.operation.text;
+        self.observed = observed;
         let result = self.call(name, args, case.name.span, 0)?;
+        self.observed = None;
         match (&case.rejection, result) {
             (Some(reason), Value::Outcome(Err(actual)))
                 if actual == format!("{name}Error.{}", reason.text) => {}
@@ -689,38 +711,59 @@ impl Machine<'_> {
 impl Program {
     /// Run declared cases without calling main. Collect every failure in source order.
     pub fn test(&self, sources: &crate::Sources) -> Result<serde_json::Value> {
+        self.run_cases(sources, false)
+    }
+
+    /// Run cases and record reached check sites only while invoking the operation under test.
+    pub fn observed_tests(&self, sources: &crate::Sources) -> Result<serde_json::Value> {
+        self.run_cases(sources, true)
+    }
+
+    fn run_cases(&self, sources: &crate::Sources, observe: bool) -> Result<serde_json::Value> {
         thread::scope(|scope| {
             let worker = thread::Builder::new()
                 .stack_size(16 * 1024 * 1024)
-                .spawn_scoped(scope, || self.case_report(sources))
+                .spawn_scoped(scope, || self.case_report(sources, observe))
                 .map_err(|e| error("R4004", "test", Span::NONE, e.to_string()))?;
             worker.join().map_err(|_| invalid(Span::NONE))
         })
     }
 
-    fn case_report(&self, sources: &crate::Sources) -> serde_json::Value {
+    fn case_report(&self, sources: &crate::Sources, observe: bool) -> serde_json::Value {
         let mut results = vec![];
         let mut failed = 0;
         for case in &self.0.cases {
             let mut output = std::io::sink();
+            let observed = observe.then(Observed::default);
             let failure = Machine {
+                observed: None,
                 debug: None,
                 program: self,
                 out: &mut output,
             }
-            .case(case)
+            .case(case, observed.as_ref())
             .err();
             if failure.is_some() {
                 failed += 1;
             }
-            results.push(serde_json::json!({
+            let mut row = serde_json::json!({
                 "operation": case.operation.text,
                 "case": case.name.text,
                 "location": sources.location(case.name.span),
                 "status": if failure.is_some() { "Failed" } else { "Tested" },
                 "staticUnchangedInputs": case.unchanged.iter().map(|t| &t.text).collect::<Vec<_>>(),
                 "diagnostic": failure.map(|e| e.json(sources))
-            }));
+            });
+            if let Some(checks) = observed {
+                row["observed"] = serde_json::Value::Array(
+                    checks
+                        .into_inner()
+                        .into_iter()
+                        .map(|site| sources.location(site))
+                        .collect(),
+                );
+            }
+            results.push(row);
         }
         serde_json::json!({
             "schemaVersion": 1,
@@ -740,6 +783,7 @@ fn runtime_print_requires_the_host_writer_when_granted() {
     let program = crate::check(&files).unwrap();
     let mut buffer = vec![];
     let mut machine = Machine {
+        observed: None,
         debug: None,
         program: &program,
         out: &mut buffer,
@@ -861,6 +905,7 @@ impl Program {
     ) -> Option<serde_json::Value> {
         let mut sink = std::io::sink();
         let mut machine = Machine {
+            observed: None,
             debug: None,
             program: self,
             out: &mut sink,
@@ -882,6 +927,7 @@ impl Program {
         };
         let mut sink = std::io::sink();
         let mut machine = Machine {
+            observed: None,
             debug: None,
             program: self,
             out: &mut sink,
@@ -917,6 +963,7 @@ impl Program {
     ) -> Option<serde_json::Value> {
         let mut sink = std::io::sink();
         let mut machine = Machine {
+            observed: None,
             debug: None,
             program: self,
             out: &mut sink,
@@ -965,6 +1012,7 @@ impl Program {
         };
         let mut sink = std::io::sink();
         let machine = Machine {
+            observed: None,
             debug: None,
             program: self,
             out: &mut sink,
@@ -993,6 +1041,7 @@ impl Program {
         use serde_json::json;
         let mut sink = std::io::sink();
         let mut machine = Machine {
+            observed: None,
             debug: None,
             program: self,
             out: &mut sink,
@@ -1054,6 +1103,7 @@ impl Program {
         let (post, predicate) = f.contracts.get(index)?;
         let mut sink = std::io::sink();
         let mut machine = Machine {
+            observed: None,
             debug: None,
             program: self,
             out: &mut sink,

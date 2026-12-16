@@ -255,6 +255,7 @@ impl Operation {
                 .spawn_scoped(scope, move || {
                     let mut sink = std::io::sink();
                     let mut vm = Machine {
+                        observed: None,
                         program: &self.program,
                         out: &mut sink,
                         debug: None,

@@ -115,7 +115,7 @@ fn select<'a>(graph: &'a Value, selector: &str) -> Result<&'a Value, Value> {
 }
 
 /// Parent pointers keep traversal linear, including recursive components.
-fn walk<'a>(graph: &'a Value, root: &'a str, reverse: bool) -> BTreeMap<&'a str, &'a str> {
+pub fn walk<'a>(graph: &'a Value, root: &'a str, reverse: bool) -> BTreeMap<&'a str, &'a str> {
     let mut adjacent = BTreeMap::<_, BTreeSet<_>>::new();
     for edge in rows(graph, "edges") {
         let (a, b) = (string(&edge["from"]), string(&edge["to"]));

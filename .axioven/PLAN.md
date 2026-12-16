@@ -152,3 +152,6 @@ Run the release ledger, a client, a relay and an independent audit store. Force 
 
 ### Project graph and focused agent queries
 Retain physical modules, imports, private signatures and type references at binding. Index resolved expressions and declared cases. Reuse offline verification ids and policy evidence. Provide graph, context, constraints, impact and diagnostic queries with tests for ambiguous names, cycles, package boundaries, redaction and unrelated code.
+
+### Requirement audit
+Join the existing verifier to the graph by requirement id. Add opt-in case execution with actual check-site observations. Separate related, observed, failed and unproved rows. Check solver parity, branch selection, no tests, invalid requests and a deliberately violated implementation.

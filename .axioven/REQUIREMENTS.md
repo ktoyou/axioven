@@ -53,3 +53,5 @@
 The [distributed systems guide](../docs/reference/distributed.md) connects RUNTIME-IDEM-009 through RUNTIME-RPC-014. The [process suite](../tools/application.test.mjs), [delivery tests](../crates/axioven-sqlite/tests/delivery.rs), [broker tests](../crates/axioven-brokers/tests/brokers.rs), [workflow tests](../crates/axioven-sqlite/tests/sagas.rs) and [RPC tests](../crates/axioven-rpc/tests/hosts.rs) exercise these host contracts. Solver evidence remains scoped to supported pure operations.
 
 - [TOOL-AGENT-010](../specs/tooling/agent.md) → typed graph, scoped context, constraints, impact and structured diagnostics
+
+- [TOOL-AUDIT-011](../specs/tooling/audit.md) → traceable requirements, observed checks, strict evidence and test failures

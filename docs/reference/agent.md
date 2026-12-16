@@ -26,3 +26,13 @@ Join edges to symbols by id. Each edge points from a dependent to a referenced d
 Join a symbol's requirements to the report by requirementId. Test ids combine the operation id and case name with `::`. Declared tests have not run. Offline verification keeps formal proofs unknown. Use `verify --solver z3 --strict` separately to require proofs. Ids follow the compiler's declaration names and clause ordinals and can change across revisions.
 
 The [query contract](../../specs/tooling/agent.md) includes private names and signatures. Keep results within the project's trust boundary. A failed check exits with code 1 and a located diagnostic. The diagnostics command wraps it in an array. An invalid project never produces a partial graph. For selector error E6401 inspect details.candidates and retry with an exact id.
+
+## Audit a requirement
+
+Run `axioven audit` from a project. With no flags the command performs static checks only. Each row keeps the verifier's requirementId, source location, evidence, assumptions and limits. The declaration and boundImplementation fields identify the owner and its implementation even if an individual check occurs elsewhere. The gaps object lists unknown proofs, violations and requirements without related cases.
+
+* `axioven audit --tests` runs declared cases without calling main. Follow observedBy from a requirement to its cases or observedRequirements from a case to visited checks. The interpreter starts recording after the given section and stops before evaluating expectations. An observation can occur in a failing case.
+* `axioven audit --solver z3 --strict` requires the same proofs as strict verification and preserves the solver's scope, limitations and replayed counterexamples. A missing proof fails strict mode. A confirmed violation fails either mode.
+* `axioven audit --tests --solver z3 --strict` requests both kinds of evidence. A failed test or an explicitly requested empty suite exits with code 1. Completed means the requested checks finished without a failing gate. Inspect formalVerification separately.
+
+In the rejections project all six tests reference Transfer. The first rejection guard runs in all six. Five reach the second guard and two reach the fifth. Only LastCentFits reaches the success postconditions. A visited guard may evaluate to false. The [audit contract](../../specs/tooling/audit.md) explains structural checks and remaining gaps.
