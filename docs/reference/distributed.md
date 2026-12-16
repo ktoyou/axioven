@@ -59,3 +59,52 @@ inventory.release -> Compensated
 ```
 
 For recovery use file-backed databases. Configure a versioned workflow name and stable consumer groups. Call `start` with the same instance and input after a lost response. Call `work` in the participant's consume callback and `advance` in the coordinator's result callback. Return their errors to the inbox so failed work can be retried. A refused undo leaves the instance Blocked. Repair the underlying issue and call `retry_compensation` once. The [recovery tests](../../crates/axioven-sqlite/tests/sagas.rs) reopen the coordinator and exercise redelivery. A compensation commits a new business action. Earlier commits can be visible until then. Consult the [workflow contract](../../specs/runtime/sagas.md) before adding external side effects.
+
+## gRPC and WebSocket
+
+Build the CLI, ledger and example client from the repository root.
+
+```sh
+cargo build --locked -p axioven-cli
+cargo build --locked -p axioven-sqlite --example ledger -p axioven-rpc --example rpc_call
+(cd examples/bank && ../../target/debug/axioven grpc 127.0.0.1:8082 withdraw)
+```
+
+In another terminal at the root, run the client. The accepted result is 80.
+
+```sh
+echo '{"balance":100,"amount":20}' | target/debug/examples/rpc_call grpc 127.0.0.1:8082 /withdraw
+```
+
+For WebSocket use `ws` in both commands. The CLI serves only the operations selected at startup. See the [protobuf schema](../../crates/axioven-rpc/proto/application.proto) for the unary gRPC method `axioven.v1.Operations/Invoke`. Pass the literal path and an unmodified JSON string. Optional metadata fields are `idempotency-key` and `traceparent`. Read the application status, JSON reply and traceparent even when the gRPC call succeeded.
+
+WebSocket clients connect to `ws://127.0.0.1:8082/invoke` and send one text object per request. Use a short string id to correlate responses. Set a separate idempotencyKey for durable replay on supported operations. The response includes id, status, body and traceparent. The listener rejects browser origin headers. It accepts multiple messages in order.
+
+```json
+{"id":"a","path":"/withdraw","body":{"balance":100,"amount":20}}
+```
+
+### Retry through another transport
+
+Start with a fresh disposable file. In one terminal run the following commands.
+
+```sh
+target/debug/examples/ledger init target/rpc-demo.sqlite
+target/debug/examples/ledger grpc target/rpc-demo.sqlite 127.0.0.1:8082
+```
+
+In another terminal, submit the transfer.
+
+```sh
+echo '{"sender":1,"receiver":2,"amount":"80.01"}' | target/debug/examples/rpc_call grpc 127.0.0.1:8082 /transfers order-12
+```
+
+Stop the server with Ctrl-C. Restart it with `target/debug/examples/ledger ws target/rpc-demo.sqlite 127.0.0.1:8082`. Send the same transfer over WebSocket.
+
+```sh
+echo '{"sender":1,"receiver":2,"amount":"80.01"}' | target/debug/examples/rpc_call ws 127.0.0.1:8082 /transfers order-12
+```
+
+Both receipts show 19.99 and 90.01. The durable decision and outbox row belong to the first commit. A different amount with the same key returns KeyConflict. A repeated WebSocket id alone does not provide replay.
+
+The [local hosts](../../specs/runtime/rpc.md) use plaintext without authentication. Keep them on a trusted machine. The defaults allow 64 connections, eight blocking handlers, 64 KiB of application JSON and 68 KiB for the request envelope. A gRPC connection has a 30 second lifetime. Reconnect for longer sessions. Each WebSocket I/O operation has a 30 second timeout. A server shutdown stops accepting requests and waits for started handlers. Losing the connection leaves the result of a mutation uncertain until the caller retries by key.

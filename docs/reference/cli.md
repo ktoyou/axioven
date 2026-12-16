@@ -7,6 +7,8 @@ Run from the directory containing axioven.toml. The manifest declares a package 
 | axioven invoke NAME | Call a selected pure specification with a single JSON request on stdin |
 | axioven openapi NAME... | Generate OpenAPI 3.1.0 JSON for exactly the selected public operations |
 | axioven serve IP:PORT NAME... | Serve selected POST routes and GET /openapi.json on a local socket until Ctrl-C |
+| axioven grpc IP:PORT NAME... | Serve selected operations over the [unary gRPC service](distributed.md#grpc-and-websocket) on loopback |
+| axioven ws IP:PORT NAME... | Serve ordered [WebSocket messages](distributed.md#grpc-and-websocket) at /invoke on loopback |
 | axioven new NAME | Create a fresh directory, marker, specs and runnable main. Use ASCII letters, digits, hyphens and underscores |
 | axioven check | Analyze a library or executable without running it |
 | axioven doc | Generate the checked public reference in Markdown or JSON |

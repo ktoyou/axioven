@@ -1,0 +1,18 @@
+syntax = "proto3";
+
+package axioven.v1;
+
+service Operations {
+  rpc Invoke(InvokeRequest) returns (InvokeReply);
+}
+
+message InvokeRequest {
+  string path = 1;
+  string json = 2;
+}
+
+message InvokeReply {
+  uint32 status = 1;
+  string json = 2;
+  string traceparent = 3;
+}

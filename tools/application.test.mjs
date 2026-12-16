@@ -10,17 +10,33 @@ import { createInterface } from "node:readline";
 const profile = process.env.AXIOVEN_PROFILE === "release" ? "release" : "debug";
 const cli = resolve("target", profile, "axioven");
 const ledger = resolve("target", profile, "examples", "ledger");
+const client = resolve("target", profile, "examples", "rpc_call");
 const listen = "127.0.0.1:0";
 
-async function serve(bin, args, cwd, run) {
+async function host(bin, args, cwd, scheme, run) {
   const child = spawn(bin, args, { cwd, stdio: ["ignore", "ignore", "pipe"] });
   const done = once(child, "exit");
   const lines = createInterface({ input: child.stderr });
   const guard = setTimeout(() => child.kill("SIGKILL"), 20000);
   try {
     const { value } = await lines[Symbol.asyncIterator]().next();
-    assert.match(value ?? "", /^Listening on http:\/\/127\.0\.0\.1:\d+$/);
-    const origin = value.slice("Listening on ".length);
+    const prefix = "Listening on " + scheme + "://";
+    assert.ok(value?.startsWith(prefix), value);
+    const address = value.slice(prefix.length);
+    assert.match(address, /^127\.0\.0\.1:\d+$/);
+    await run(address);
+  } finally {
+    if (child.exitCode === null) child.kill("SIGINT");
+    const result = await done;
+    clearTimeout(guard);
+    lines.close();
+    assert.deepEqual(result, [0, null], "server must drain on SIGINT");
+  }
+}
+
+async function serve(bin, args, cwd, run) {
+  await host(bin, args, cwd, "http", async (address) => {
+    const origin = "http://" + address;
     await run(async (path, body, headers = {}) => {
       const response = await fetch(origin + path, {
         signal: AbortSignal.timeout(5000),
@@ -34,13 +50,7 @@ async function serve(bin, args, cwd, run) {
       });
       return [response.status, await response.json()];
     }, origin);
-  } finally {
-    if (child.exitCode === null) child.kill("SIGINT");
-    const result = await done;
-    clearTimeout(guard);
-    lines.close();
-    assert.deepEqual(result, [0, null], "server must drain on SIGINT");
-  }
+  });
 }
 
 test("CLI checks every route before binding the socket", () => {
@@ -156,6 +166,97 @@ test("two simultaneous HTTP transfers share one ledger and survive restart", asy
       assert.equal(code, 200);
       assert.equal(reply.result.sender.balance, "0.00");
       assert.equal(reply.result.receiver.balance, "110.00");
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+function rpc(protocol, address, path, input, key) {
+  return JSON.parse(
+    execFileSync(client, [protocol, address, path, ...(key ? [key] : [])], {
+      input: JSON.stringify(input),
+      timeout: 12000,
+    }),
+  );
+}
+
+test("gRPC and WebSocket expose only selected checked CLI operations", async () => {
+  for (const protocol of ["grpc", "ws"]) {
+    const cwd = "examples/bank";
+    const invalid = spawnSync(cli, [protocol, listen, "withdraw", "main"], {
+      cwd,
+      encoding: "utf8",
+      timeout: 5000,
+    });
+    assert.equal(invalid.status, 1);
+    assert.doesNotMatch(invalid.stderr, /Listening/);
+    await host(
+      cli,
+      [protocol, listen, "withdraw"],
+      cwd,
+      protocol,
+      async (addr) => {
+        const input = { balance: 100, amount: 20 };
+        const call = (path, data) => rpc(protocol, addr, path, data);
+        assert.deepEqual(call("/withdraw", input).body, {
+          status: "Accepted",
+          result: 80,
+        });
+        assert.equal(call("/main", {}).status, 404);
+        assert.equal(call("/withdraw", { ...input, amount: 200 }).status, 422);
+      },
+    );
+  }
+});
+
+test("one transfer decision survives gRPC, WebSocket and HTTP restarts", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "axioven-rpc-"));
+  const file = join(dir, "test.sqlite");
+  const input = { sender: 1, receiver: 2, amount: "80.01" };
+  const key = "shared-transfer";
+  try {
+    execFileSync(ledger, ["init", file]);
+    let receipt;
+    for (const protocol of ["grpc", "ws"]) {
+      await host(
+        ledger,
+        [protocol, file, listen],
+        dir,
+        protocol,
+        async (addr) => {
+          const call = (body) => rpc(protocol, addr, "/transfers", body, key);
+          const result = call(input);
+          assert.equal(result.status, 200);
+          assert.equal(result.body.result.sender.balance, "19.99");
+          assert.match(result.traceparent, /^00-[0-9a-f]{32}-[0-9a-f]{16}-01$/);
+          if (!receipt) receipt = result.body;
+          assert.deepEqual(result.body, receipt);
+          assert.equal(
+            call({ ...input, amount: "0.01" }).body.status,
+            "KeyConflict",
+          );
+          const trace = result.traceparent.split("-")[1];
+          const spans = JSON.parse(
+            execFileSync(ledger, ["trace", file, trace]),
+          );
+          const emitted = spans.filter((s) => s.name === "outbox.enqueue");
+          assert.equal(emitted.length, protocol === "grpc" ? 1 : 0);
+        },
+      );
+    }
+    await serve(ledger, ["serve", file, listen], dir, async (request) => {
+      const headers = { "Idempotency-Key": key };
+      assert.deepEqual(await request("/transfers", input, headers), [
+        200,
+        receipt,
+      ]);
+      const [, final] = await request("/transfers", {
+        ...input,
+        amount: "19.99",
+      });
+      assert.equal(final.result.sender.balance, "0.00");
+      assert.equal(final.result.receiver.balance, "110.00");
     });
   } finally {
     rmSync(dir, { recursive: true, force: true });

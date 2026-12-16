@@ -1,4 +1,10 @@
-# Axioven 0.8.1-dev · Saga coordination
+# Axioven 0.8.1-dev · gRPC and WebSocket
+
+[Saga CI](https://github.com/ktoyou/axioven/actions/runs/49774871257) passed both jobs. The CLI and ledger now accept unary gRPC and ordered WebSocket requests. Real socket tests exercised oversized and duplicate fields, origin rejection, trace headers, idle clients, overload and interrupted handlers. The CLI process suite retried one transfer through gRPC, WebSocket and HTTP after separate restarts and transferred the remaining 19.99.
+
+An independent grpc-js client debited 80.01. A ws client retrieved the same decision and received KeyConflict on a changed amount. An independent SQLite connection read balances of 19.99 and 90.01, one decision and one outbox row. Formatting, Clippy, workspace and release builds, 158 ordinary Rust tests, 22 Node tests and all ten project format checks passed locally. Limits and examples are in the [distributed guide](../docs/reference/distributed.md). Next, check both solver versions and release artifacts and review the remote runs.
+
+## Historical Saga coordination
 
 [Broker CI](https://github.com/ktoyou/axioven/actions/runs/49773584660) passed all core checks and both live service tests. The workflow tests recovered a coordinator from disk, rejected a stale result and changed plan, rolled back provisional writes, replayed transient failures and compensated successful actions in reverse order. A refused refund blocked further compensation until explicit retry. The [checkout example](../crates/axioven-sqlite/examples/checkout.rs) ran to Compensated with both charge and reservation inactive.
 

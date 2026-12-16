@@ -137,3 +137,6 @@ Bind the fault-tested outbox and inbox to Kafka and RabbitMQ. Exercise real brok
 
 ### Persisted workflows
 Bind command and result events to independent local transactions. Save the pending command id and plan. Exercise recovery, duplicate and out-of-order results, reverse-order compensation, blocked compensation and explicit retry after repair.
+
+### Checked RPC hosts
+Serve the existing application routes over unary gRPC and ordered WebSocket messages. Share one worker admission and shutdown policy. Publish a proto file and WebSocket examples. Exercise strict input, disconnects, saturation and retries against the same SQLite ledger through distinct transports.

@@ -47,3 +47,5 @@
 - [RUNTIME-BROKER-012](../specs/runtime/brokers.md) → Kafka offsets, RabbitMQ confirmations, manual acknowledgement and live broker tests
 
 - [RUNTIME-SAGA-013](../specs/runtime/sagas.md) → persistent workflow cursor, transactional workers, compensation and recovery
+
+- [RUNTIME-RPC-014](../specs/runtime/rpc.md) → bounded local gRPC and WebSocket calls, trace context, transport-independent replay and draining workers

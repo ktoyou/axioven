@@ -6,7 +6,8 @@ cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 cargo build --workspace
-cargo build --locked -p axioven-sqlite --example ledger
+cargo build --locked -p axioven-sqlite --example ledger -p axioven-rpc --example rpc_call
+cargo run --locked -p axioven-sqlite --example checkout
 node --test tools/application.test.mjs
 node --test tools/editor.test.mjs tools/debug.test.mjs
 npm ci --prefix editors/vscode --ignore-scripts
@@ -19,7 +20,7 @@ done
 
 Unix integration tests compile and run independent C11 clients with cc and pthreads. The optional target and solver checks in CI require Node with WASI Preview 1 support and Z3 on PATH.
 
-Application tests need temporary loopback sockets. The Rust suite exercises framing, shutdown, timeouts, admission limits and storage rollback. The Node suite runs the CLI and the ledger as separate processes and restarts the server against a temporary SQLite file. For optimized builds, build both targets with `--release` and run `AXIOVEN_PROFILE=release node --test tools/application.test.mjs`.
+Application tests need temporary loopback sockets. The Rust suite exercises framing, shutdown, timeouts, admission limits and storage rollback. The Node suite runs the CLI, ledger and RPC client as separate processes. It reopens a temporary SQLite file across gRPC, WebSocket and HTTP. For optimized builds, build the CLI and both host examples with `--release` and run `AXIOVEN_PROFILE=release node --test tools/application.test.mjs`. The workspace builds both sides of the [gRPC service](crates/axioven-rpc/proto/application.proto) from the schema using protox. No system protoc installation is needed.
 
 ```sh
 rustup target add wasm32-wasip1

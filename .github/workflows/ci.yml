@@ -13,7 +13,8 @@ jobs:
       - run: cargo build --workspace
       - name: Run application hosts against temporary loopback ports and a disposable ledger
         run: |
-          cargo build --locked -p axioven-sqlite --example ledger
+          cargo build --locked -p axioven-sqlite --example ledger -p axioven-rpc --example rpc_call
+          cargo run --locked -p axioven-sqlite --example checkout
           node --test tools/application.test.mjs
       - run: node --test tools/editor.test.mjs tools/debug.test.mjs
       - name: Validate the VS Code package and activation policy

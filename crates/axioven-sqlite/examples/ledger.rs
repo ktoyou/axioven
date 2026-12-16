@@ -19,14 +19,23 @@ fn main() -> Result<ExitCode, &'static str> {
         return Ok(ExitCode::SUCCESS);
     }
     if let [cmd, path, address] = args.as_slice()
-        && cmd == "serve"
+        && matches!(cmd.as_str(), "serve" | "grpc" | "ws")
     {
         let db = Database::open(path).map_err(|_| "Database unavailable")?;
-        axioven_http::run_local(address, common::bank(db)?).map_err(|_| "Cannot serve ledger")?;
+        use axioven_rpc::{Protocol, run_local};
+        let app = common::bank(db)?;
+        match cmd.as_str() {
+            "grpc" => run_local(Protocol::Grpc, address, app),
+            "ws" => run_local(Protocol::WebSocket, address, app),
+            _ => axioven_http::run_local(address, app),
+        }
+        .map_err(|_| "Cannot serve ledger")?;
         return Ok(ExitCode::SUCCESS);
     }
     let [cmd, path] = args.as_slice() else {
-        return Err("Usage: ledger init|transfer DATABASE or ledger serve DATABASE IP:PORT");
+        return Err(
+            "Usage: ledger init|transfer DATABASE, ledger serve|grpc|ws DATABASE IP:PORT or ledger trace DATABASE TRACE_ID",
+        );
     };
     if !matches!(cmd.as_str(), "init" | "transfer") {
         return Err("Expected init or transfer");

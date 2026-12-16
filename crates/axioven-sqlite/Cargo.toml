@@ -13,3 +13,4 @@ serde_json.workspace = true
 
 [dev-dependencies]
 axioven-http = { path = "../axioven-http" }
+axioven-rpc = { path = "../axioven-rpc" }

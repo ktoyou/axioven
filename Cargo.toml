@@ -6,6 +6,7 @@ members = [
     "crates/axioven-sqlite",
     "crates/axioven-http",
     "crates/axioven-brokers",
+    "crates/axioven-rpc",
 ]
 resolver = "3"
 
