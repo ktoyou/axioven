@@ -9,6 +9,18 @@ The owner defines the contract. Humans or agents supply implementations. The com
 
 Use the [agent guide](docs/reference/agent.md) to inspect checked project data without running the application. In the verified bank example, `axioven agent context --symbol bank.api.Transfer` shows the contract and implementation sites, domain types, effects and linked tests. `axioven agent impact --symbol bank.api.Withdraw` explains why a withdrawal change can affect transfers.
 
+Run these commands from the repository root to inspect a bank transfer and trace the checks reached by its test cases.
+
+```sh
+cargo build --locked -p axioven-cli
+cd examples/verified
+../../target/debug/axioven agent constraints --symbol bank.api.Transfer
+../../target/debug/axioven audit --tests
+../../target/debug/axioven spec diff
+```
+
+The [audit](docs/reference/agent.md#audit-a-requirement) separates observed checks from solver evidence. [Compare a candidate](docs/reference/agent.md#review-a-change) against the current project with `axioven spec propose --stdin`. The report leaves approval to the owner and keeps files unchanged. [Connect an MCP client](docs/reference/agent.md#connect-an-mcp-client) to `axioven mcp` for the same read-only queries and in-memory review. Tests and external proofs require explicit CLI commands.
+
 ## Distributed systems
 
 The [distributed systems guide](docs/reference/distributed.md) walks through a transfer from request to receipt. Start the SQLite ledger on HTTP, gRPC or WebSocket. [Retry through another transport](docs/reference/distributed.md#retry-through-another-transport) after losing a reply. The original account changes, keyed decision and outgoing event share one local commit.

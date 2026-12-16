@@ -44,3 +44,7 @@ The debug command hosts the [debug adapter](debug.md) over stdio. Launch request
 ## 0.8 and 0.8.x proposed extensions
 
 Use invoke with one checked operation and a JSON request on stdin. The openapi command derives the document for a list of explicitly selected operations. Serve the same operation list with serve, grpc or ws followed by a numeric loopback address and the operation names. Resolve all names before opening a listener. The CLI exposes immutable calls. The ledger example supplies persistent state. See [application calls](application.md), [route binding](routes.md), [HTTP](../runtime/http.md) and [RPC hosts](../runtime/rpc.md).
+
+## 0.9 proposed extensions
+
+Use [agent graph, context, constraints, impact and diagnostics](agent.md) for static project queries. These commands, [audit](audit.md), [spec diff and spec propose](changes.md) emit JSON by default. Exit 1 for invalid requests, failed checks or missing required proofs. Successfully reporting a change or an unapplied proposal exits 0. Keep the existing verify --strict behavior. The [mcp command](mcp.md) uses stdio JSON-RPC, with results and failures per request. Never emit ordinary CLI output on the protocol stream.

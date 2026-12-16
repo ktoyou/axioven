@@ -59,3 +59,5 @@ The [distributed systems guide](../docs/reference/distributed.md) connects RUNTI
 - [TOOL-DIFF-012](../specs/tooling/changes.md) → semantic comparison, impact across revisions, immutable candidate overlays and proposals for owner review
 
 - [TOOL-MCP-013](../specs/tooling/mcp.md) → single-project MCP stdio service, CLI parity, request isolation and bounded, read-only candidate review
+
+The [agent guide](../docs/reference/agent.md) connects TOOL-AGENT-010 through TOOL-MCP-013. The [agent and evidence suite](../crates/axioven-cli/tests/agent.rs), [revision comparisons](../crates/axioven-cli/tests/changes.rs) and [MCP process tests](../tools/mcp.test.mjs) cover the CLI and the local server. Formal status remains scoped to the verifier's obligations.

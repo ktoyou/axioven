@@ -91,3 +91,11 @@ A client addresses an explicitly mounted operation through HTTP or the [gRPC and
 A worker leases an event, releases the database lock and sends it through a [broker adapter](../adr/0036.md). Each retry keeps the original event id and trace context. The subscriber commits its inbox marker, local writes and any follow-up events before acknowledging the delivery. Local transaction boundaries are also the recovery boundaries. A broker acknowledgement can be lost. A stale sender can publish again. Deduplication depends on retaining the inbox under a stable group.
 
 The [saga coordinator](../adr/0037.md) matches the pending command id before issuing the next step. Participants can refuse an action or a compensation. Compensation is a separate visible transaction and may require operator repair. The compiler verifies supported properties of the pure operation. Deployment identity, broker delivery, storage durability and the effects of each host callback remain external assumptions.
+
+## Agent tools
+
+A [checked snapshot](../adr/0039.md) owns source text, the resolved packages, a typed program and its project graph. The compiler indexes qualified names and resolved types. The CLI keeps the graph beside its source digest, resolves selectors and traverses references in either direction. A contract and its implementation can have different physical modules. Impact uses incoming edges and retains a shortest explanation path for each possible dependent.
+
+The [audit](../adr/0040.md) joins verifier rows to program declarations and static case references. A separate opt-in interpreter trace records exactly which check sites a case visited during its operation. Neither observation nor a clean static check can satisfy a missing proof.
+
+[Revision comparison](../adr/0041.md) checks two snapshots independently. The compiler compares private, location-free structural facts. The CLI renders safe metadata and combines affected symbols from both revisions. Only the CLI reads Git HEAD or another baseline directory. The [MCP service](../adr/0042.md) accepts in-memory candidates within the host-selected root, shares the offline query functions and discards request state before the next call.

@@ -144,7 +144,7 @@ Serve the existing application routes over unary gRPC and ordered WebSocket mess
 ### Distributed systems acceptance
 Run the release ledger, a client, a relay and an independent audit store. Force a second delivery of the original event. Check the stored receipt, trace ancestry and duplicate outcome. Confirm the real broker jobs in CI. Repeat the compiler, solver, package, native, WASI and application suites.
 
-## 0.9 AI-Native Tooling · next
+## 0.9 AI-Native Tooling · implemented subset
 1. Specify a read-only, versioned project graph. Reuse qualified declarations, source locations and requirement identities. Define how unresolved references and unavailable evidence appear.
 2. Build symbol context, constraint and impact queries against the same snapshot. Check a contract change against an implementation-only edit and unrelated modules. Keep checks free of project execution.
 3. Specify semantic differences and reviewable proposals before any write path. Preserve the owner's control of specifications. Map evidence and gaps to requirement ids in a machine-readable audit.
@@ -161,3 +161,14 @@ Compare typed facts for a Git baseline, another project or an in-memory candidat
 
 ### MCP stdio service
 Expose nine read-only tools for a single project, sharing the CLI snapshot and reports. Support stateless discovery and initialized clients. Exercise bounded frames, protocol and application errors, redaction, fresh project reads, filesystem boundaries and no persistent effects in a real subprocess.
+
+### 0.9 acceptance
+Rebuild the optimized workspace and application hosts. Compare graph and context selectors, impact, audit and verifier output for every example. Recheck both solver versions and all declared cases. Exercise independent clients, documentation commands, supported native and WASI targets, rejection diagnostics and GitHub jobs. Keep unknown and violated evidence visible.
+
+## 1.0 Stable Release · proposed next milestone
+
+1. Inventory the supported syntax, numeric semantics, proof scope, target profiles, diagnostics, package format and CLI and MCP schemas. Identify proposals requiring owner review. Define compatibility and migration tests before freezing any draft.
+2. Build a versioned conformance suite for supported and rejected programs, old manifests, public interfaces, report schemas, editor clients and generated artifacts. Exercise clean installs on a declared platform matrix.
+3. Review the compiler and all trust boundaries. Test hostile inputs and resource limits for parsers, transports, solvers, host adapters and file publication. Document deployment requirements and resolve release blockers.
+4. Benchmark compile, check, query, proof and execution costs on fixed workloads. Record hardware, binaries, solver versions, cold and warm runs, memory and regression thresholds.
+5. Publish the approved language and tooling reference, migration notes, verification limitations, operational guidance and release checklist. Require reproducible artifacts, security findings with dispositions and owner sign-off before declaring stability.

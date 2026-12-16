@@ -1,4 +1,15 @@
-# Axioven 0.9.0-dev · Read-only MCP server
+# Axioven 0.9.0-dev · AI-Native Tooling acceptance
+
+The [MCP implementation run](https://github.com/ktoyou/axioven/actions/runs/49783396812) passed both jobs, including RabbitMQ requeue and Kafka redelivery against real services. The [agent guide](../docs/reference/agent.md) covers the nine CLI-backed tools and how to review a proposed withdrawal rule without editing an approved contract.
+
+* Optimized builds checked and ran ten projects with expected output. Across 50 files the graph contained 67 symbols, 186 reference edges, 136 offline requirement rows and 33 declared cases. All cases passed. The [MCP process suite](../tools/mcp.test.mjs) now checks context, constraints and impact for each symbol against the CLI graph, independently computing shortest paths and affected tests. The 201 focused queries also passed with the optimized binary.
+* Both Z3 5.5.0 and 4.13.3 produced matching audit and verification evidence, including missing counts and replayed violations. Bank, batch, lifecycle, packages, rejections and verified passed strict proofs. Protected and transfer remain Unknown. Foundations and payments retain known Violated results. All ten projects failed strict verification without a solver. A successful test run cannot discharge those obligations.
+* Local formatting, Clippy, locked builds, 173 ordinary Rust tests and 31 Node tests passed. Each full run with a solver passed all 211 Rust tests. All ten source format checks and Git baseline comparisons passed. Generated documentation retained 50 public declarations and 133 linked clauses. The example commands, independent MCP SDK client, six OpenAPI request and response checks and 16 optimized application and MCP tests passed.
+* Native and WASI commands for bank and packages printed 80, matching the interpreter. The other eight projects returned located E6001 diagnostics for both unsupported targets. Target support remains unchanged.
+
+This is a development milestone. The proposed contracts remain Draft. Structural comparisons cannot prove equivalence, local MCP exposes project metadata, and the host must choose a trusted directory. No review operation applies a change. The [next plan](PLAN.md#10-stable-release--proposed-next-milestone) starts with compatibility policy and owner decisions before a stable release.
+
+## Historical Read-only MCP server
 
 [Revision comparison CI](https://github.com/ktoyou/axioven/actions/runs/49782288384) passed both jobs. The [stdio server](../docs/reference/agent.md#connect-an-mcp-client) exposes nine tools for the current project. Eight subprocess tests cover discovery, initialization, offline CLI parity, malformed and oversized frames, path limits, protected data, candidate isolation and live reload after errors. Both examples in the guide ran successfully. An independent TypeScript MCP SDK 1.32.2 client connected, listed all nine tools, read 19 requirements for bank.api.Transfer, recovered from E6401 and observed strict Unknown.
 

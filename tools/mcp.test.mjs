@@ -5,7 +5,9 @@ import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import {
   cpSync,
+  existsSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   symlinkSync,
@@ -368,3 +370,68 @@ test(
     assert.equal(errors, "");
   },
 );
+
+// Independently traverse the published CLI edges. No knowledge of compiler internals is needed.
+function checkImpact(graph, symbol, impact) {
+  const distances = new Map([[symbol, 0]]);
+  for (const [target, length] of distances) {
+    for (const { from, to } of graph.edges) {
+      if (to === target && !distances.has(from))
+        distances.set(from, length + 1);
+    }
+  }
+  assert.equal(impact.symbol, symbol);
+  assert.deepEqual(
+    impact.dependents.map((d) => d.id).sort(),
+    [...distances.keys()].filter((id) => id !== symbol).sort(),
+  );
+  for (const { id, path, direct } of impact.dependents) {
+    assert.equal(path[0], id);
+    assert.equal(path.at(-1), symbol);
+    assert.equal(path.length - 1, distances.get(id));
+    assert.equal(direct, path.length === 2);
+    for (let i = 1; i < path.length; i++) {
+      assert.ok(
+        graph.edges.some(
+          ({ from, to }) => from === path[i - 1] && to === path[i],
+        ),
+      );
+    }
+  }
+  const tests = graph.tests.filter((t) =>
+    t.uses.some((id) => distances.has(id)),
+  );
+  assert.deepEqual(impact.tests, tests);
+}
+
+test("every example symbol resolves and impact follows shortest paths in the CLI graph", () => {
+  const roots = readdirSync("examples")
+    .map(example)
+    .filter((root) => existsSync(join(root, "axioven.toml")));
+  assert.ok(roots.length);
+  for (const root of roots) {
+    const graph = JSON.parse(execute(root, ["agent", "graph"]));
+    const requests = graph.symbols.flatMap(({ id }) =>
+      ["context", "constraints", "impact"].map((tool) =>
+        call(tool + "-" + id, tool, { symbol: id }),
+      ),
+    );
+    const replies = exchange(root, requests);
+    assert.equal(replies.length, requests.length);
+    for (const [index, symbol] of graph.symbols.entries()) {
+      const [context, constraints, impact] = replies
+        .slice(3 * index, 3 * index + 3)
+        .map((reply, j) => {
+          assert.equal(reply.id, requests[3 * index + j].id);
+          const data = report(reply);
+          assert.equal(data.digest, graph.digest);
+          return data;
+        });
+      assert.deepEqual(context.symbol, symbol);
+      assert.deepEqual(constraints.symbol, symbol);
+      assert.deepEqual(context.requirements, constraints.requirements);
+      assert.deepEqual(context.tests, constraints.tests);
+      checkImpact(graph, symbol.id, impact);
+    }
+  }
+});
