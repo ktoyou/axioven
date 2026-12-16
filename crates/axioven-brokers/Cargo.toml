@@ -1,0 +1,18 @@
+[package]
+name = "axioven-brokers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+live-tests = []
+
+[dependencies]
+axioven-app = { path = "../axioven-app" }
+axioven-sqlite = { path = "../axioven-sqlite" }
+lapin = { version = "4.13", default-features = false, features = ["default-runtime"] }
+rdkafka = { version = "0.40", default-features = false, features = ["tokio"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time"] }
+
+[dev-dependencies]
+axiovenc = { path = "../axiovenc" }

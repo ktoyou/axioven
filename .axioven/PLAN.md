@@ -131,3 +131,6 @@ Scope keys to a configured principal, service version and operation. Persist a d
 
 ### Inbox, outbox, tracing and fault injection
 Add atomic event intent, claim fencing, retry and redrive. Exercise process death, duplicate delivery, consumer rollback and cross-database correlation before adding brokers or sagas.
+
+### Broker integrations
+Bind the fault-tested outbox and inbox to Kafka and RabbitMQ. Exercise real broker containers on CI with rollback, redelivery, durable duplicate suppression and trace propagation.

@@ -1,4 +1,10 @@
-# Axioven 0.8.1-dev · Inbox, outbox and trace lineage
+# Axioven 0.8.1-dev · Broker integrations
+
+[Inbox and outbox](https://github.com/ktoyou/axioven/actions/runs/49772327651) passed Core CI. The Kafka protocol test initially exposed a premature empty pull during assignment. The client now continues polling within its deadline. With a local librdkafka cluster the handler rolled back, received the same record again, committed once, suppressed a second publication and processed the next id. RabbitMQ uses a durable queue, confirmations and manual acknowledgements. The [live suite](../crates/axioven-brokers/tests/brokers.rs) runs on dedicated CI containers.
+
+The local Docker daemon was unavailable. The live test targets compiled with warnings denied. Formatting, Clippy, workspace build, 150 ordinary Rust tests, 20 Node tests and all ten project format checks passed locally. Next, inspect the broker job and exercise persisted workflow compensation.
+
+## Historical Inbox, outbox and trace lineage
 
 [Replay](https://github.com/ktoyou/axioven/actions/runs/49771150959) passed Core CI. Accepted transfers now enqueue a versioned event in the same commit. A failed enqueue left both balances unchanged. A child process exited before commit and reopening the file showed no row or event. An in-process transport lost a confirmation and delivered three copies. A separate consumer database applied one mutation and produced one follow-up. Tests exercised stale workers, a parked fifth failure, redrive, concurrent consumers, changed content, consumer rollback and trace links.
 

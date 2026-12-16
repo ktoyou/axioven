@@ -28,3 +28,11 @@ cargo test --workspace z3_ -- --ignored
 ```
 
 For editor changes run the [isolated VS Code integration test](editors/vscode/README.md#development). Its workspace contains only the copied bank manifest, contract and two implementation files. The temporary profile uses separate settings and extensions. Test the packaged artifact with the release CLI before distribution.
+
+## Message delivery
+
+Workspace tests use librdkafka's local protocol cluster and require loopback access. Building the bundled native client needs a C toolchain and make. The separate brokers CI job starts disposable Apache Kafka and RabbitMQ containers. To reproduce it, configure AXIOVEN_KAFKA and AXIOVEN_AMQP for isolated test services with topic and queue creation enabled. The tests create uniquely named resources. Use the same command as CI.
+
+```sh
+cargo test --locked -p axioven-brokers --features live-tests --test brokers live_ -- --nocapture
+```

@@ -43,3 +43,5 @@
 - [RUNTIME-IDEM-009](../specs/runtime/idempotency.md) → atomic replay, caller scope, HTTP key handling and conflict detection
 
 - [RUNTIME-MSG-010](../specs/runtime/delivery.md) and [RUNTIME-TRACE-011](../specs/runtime/tracing.md) → transactional messages, fault injection, retry limits, acknowledgement and trace lineage
+
+- [RUNTIME-BROKER-012](../specs/runtime/brokers.md) → Kafka offsets, RabbitMQ confirmations, manual acknowledgement and live broker tests

@@ -27,3 +27,21 @@ The [failure tests](../../crates/axioven-sqlite/tests/delivery.rs) terminate a c
 ## Trace a request
 
 Pass a version 00 traceparent or inspect the response header. The second dash-separated field is the trace id. Read the local spans with `target/debug/examples/ledger trace target/demo.sqlite TRACE_ID`. Query each database involved in a flow and join by trace id and parent id. The operation, enqueue, publish attempts and consumer produce separate spans. Lost acknowledgements preserve the original trace and event identities. These are local transactional records. A rollback can remove its own evidence. The [trace format](../../specs/runtime/tracing.md) carries no account contents or replay keys.
+
+## Kafka and RabbitMQ
+
+Use a disposable broker on an isolated development network. Configure AXIOVEN_KAFKA with a bootstrap list such as `127.0.0.1:9092` or AXIOVEN_AMQP with the AMQP URI for a private test vhost. The bundled configurations assume plaintext transport. Do not send sensitive data. Create a Kafka topic named bank.transferred first or enable topic creation for the test. The RabbitMQ adapter declares a durable queue named bank.transferred.
+
+After a successful [local transfer](application.md#persistent-transfers), run the one-shot relay from the repository root. Replace kafka with rabbitmq to use AMQP. Choose one delivery backend per outbox. Sending to two destinations needs independent intent for each destination.
+
+```sh
+cargo build --locked -p axioven-brokers --example relay
+target/debug/examples/relay kafka publish target/demo.sqlite bank.transferred
+target/debug/examples/relay kafka consume target/audit.sqlite bank.transferred
+```
+
+Each command handles one event. Repeat to drain a backlog. Idle means no eligible event arrived in the current pull. The consumer writes a local receipt under the event id. A second delivery produces Duplicate. Inspect trace spans in the source and audit files with the ledger trace command.
+
+Kafka publishes using the partition key and waits for all in-sync replicas. The worker starts one group session per pull, disables automatic offset management and commits after the inbox transaction. Rebalancing and group startup can take several seconds. The bounded pull may need another attempt. RabbitMQ uses mandatory persistent publication, waits for a positive confirmation with no return, and explicitly acknowledges after commit. A failed handler requests requeue. A poisoned message may need operator intervention. Give each independent RabbitMQ subscriber its own queue and binding. A shared queue distributes work between its readers.
+
+The [adapter tests](../../crates/axioven-brokers/tests/brokers.rs) exercise a failed consumer, recovery, duplicate publication and a subsequent different event. Applications must supply bounded local callbacks and await the worker before closing its broker. See [the adapter decision](../adr/0036.md).
