@@ -45,3 +45,21 @@ let reply = app.dispatch("/v1/transfers", bytes);
 ```
 
 Pass resources into a Handler constructor, then mount that value in the application. Each instance owns its dependencies. Use Middleware for policy checks and observation. Layers receive only path and operation metadata. Calling `next.run()` consumes the continuation. A layer may instead return Forbidden. The counter measures decoded requests that reached it. See [registration and ordering tests](../../crates/axioven-app/tests/routes.rs).
+
+## Persistent transfers
+
+The [ledger example](../../crates/axioven-sqlite/examples/ledger.rs) binds the existing [Transfer specification](../../examples/rejections/specs/transfer.spec.axv) to a local SQLite database. Use a new demo file. From the repository root run the following commands.
+
+```sh
+cargo build -p axioven-sqlite --example ledger
+target/debug/examples/ledger init target/demo.sqlite
+echo '{"sender":1,"receiver":2,"amount":"80.01"}' | target/debug/examples/ledger transfer target/demo.sqlite
+```
+
+Initialization inserts accounts 1 and 2 with 100.00 and 10.00 in one transaction. Repeating initialization fails without overwriting existing records. The transfer returns balances 19.99 and 90.01. Sending the same request again now fails with TransferError.InsufficientFunds. Each successful command commits exactly its own transaction. The service has no request deduplication.
+
+The [composition root](../../crates/axioven-sqlite/examples/common/mod.rs) selects the accounts collection, binds both input records by integer id and supplies a fixed receiver limit of 1000.00. The caller cannot supply balances or the limit. The store loads both records under a write reservation, checks their constructors and invokes the original operation. A matching receipt authorizes updates to the original keys. Rejection, failed validation, changed identity or a database error prevents a success response. Missing rows produce NotFound. A storage failure produces Unavailable.
+
+Use `Database::memory()` for an isolated SQLite store or `Database::open(path)` for a file. Inside `Database::transaction`, use the callback's borrowed Records view for get, insert and replace. Propagate every error and return Accepted only on success. Never re-enter the same connection in the callback. Calls on one connection serialize. Independent connections wait for a write reservation for up to two seconds. Keep handlers short. See the [failure and concurrency tests](../../crates/axioven-sqlite/tests/storage.rs).
+
+The host trusts the database, schema, filesystem and injected resources. This educational ledger has no authentication or account ownership checks. Use disposable data only.

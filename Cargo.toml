@@ -1,5 +1,10 @@
 [workspace]
-members = ["crates/axiovenc", "crates/axioven-cli", "crates/axioven-app"]
+members = [
+    "crates/axiovenc",
+    "crates/axioven-cli",
+    "crates/axioven-app",
+    "crates/axioven-sqlite",
+]
 resolver = "3"
 
 [workspace.package]

@@ -216,28 +216,50 @@ impl Operation {
         &self.reasons
     }
 
+    /// Validate a subset supplied by a trusted adapter without entering the operation.
+    pub fn validate_fields(&self, fields: &BTreeMap<String, Data>) -> Call<()> {
+        self.with_machine(|vm, sig| {
+            let params: Vec<_> = sig
+                .params
+                .iter()
+                .filter(|(k, _)| fields.contains_key(k))
+                .cloned()
+                .collect();
+            vm.arguments(&params, Data::Record(fields.clone()), sig.span)
+                .map(|_| ())
+        })
+    }
+
     pub fn call(&self, request: Data) -> Call<Data> {
+        self.with_machine(move |vm, sig| {
+            let site = sig.span;
+            let args = vm.arguments(&sig.params, request, site)?;
+            let result = vm.call(&self.name, args, site, 0).map_err(|e| {
+                if e.code == "R4101" && e.related == Some(site) {
+                    InvalidInput
+                } else {
+                    Fault(e.code)
+                }
+            })?;
+            export(&result)
+        })
+    }
+
+    fn with_machine<T: Send>(
+        &self,
+        work: impl FnOnce(&mut Machine<'_>, &crate::ir::Signature) -> Call<T> + Send,
+    ) -> Call<T> {
         thread::scope(|scope| {
             let worker = thread::Builder::new()
                 .stack_size(16 * 1024 * 1024)
                 .spawn_scoped(scope, move || {
-                    let f = &self.program.0.functions[&self.name];
-                    let site = f.sig.span;
                     let mut sink = std::io::sink();
                     let mut vm = Machine {
                         program: &self.program,
                         out: &mut sink,
                         debug: None,
                     };
-                    let args = vm.arguments(&f.sig.params, request, site)?;
-                    let result = vm.call(&self.name, args, site, 0).map_err(|e| {
-                        if e.code == "R4101" && e.related == Some(site) {
-                            InvalidInput
-                        } else {
-                            Fault(e.code)
-                        }
-                    })?;
-                    export(&result)
+                    work(&mut vm, &self.program.0.functions[&self.name].sig)
                 })
                 .map_err(|_| Fault("R4004"))?;
             worker.join().map_err(|_| Fault("R4099"))?

@@ -1,0 +1,13 @@
+[package]
+name = "axioven-sqlite"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+axioven-app = { path = "../axioven-app" }
+axiovenc = { path = "../axiovenc" }
+rusqlite = { version = "0.44", features = ["bundled"] }
+
+[dev-dependencies]
+serde_json.workspace = true

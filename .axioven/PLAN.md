@@ -114,3 +114,6 @@ Bind public pure specifications to the interpreter and derive bounded value layo
 
 ### Application composition
 Expose explicit named mounts with constructor-injected resources. Test one-use middleware, short circuits and isolated dependency state. Generate OpenAPI from the same shapes and compare routes and response schemas with actual in-memory replies.
+
+### Transactional storage
+Implement a separate SQLite library and an adapter that projects record IDs, loads current state and persists accepted outputs. Exercise rollback during a two-record write, storage contention, exact balances and reopening the file.

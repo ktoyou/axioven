@@ -1,0 +1,37 @@
+//! Run a transaction against an explicitly initialized demonstration ledger.
+#![forbid(unsafe_code)]
+mod common;
+use axioven_app::BODY_LIMIT;
+use axioven_sqlite::Database;
+use std::{
+    io::{self, Read},
+    process::ExitCode,
+};
+
+fn main() -> Result<ExitCode, &'static str> {
+    let args: Vec<_> = std::env::args().skip(1).collect();
+    let [cmd, path] = args.as_slice() else {
+        return Err("Usage: ledger init|transfer DATABASE");
+    };
+    if !matches!(cmd.as_str(), "init" | "transfer") {
+        return Err("Expected init or transfer");
+    }
+    let db = Database::open(path).map_err(|_| "Database unavailable")?;
+    let reply = if cmd == "init" {
+        common::seed(&db)
+    } else {
+        let app = common::bank(db)?;
+        let mut bytes = vec![];
+        io::stdin()
+            .take(BODY_LIMIT as u64 + 1)
+            .read_to_end(&mut bytes)
+            .map_err(|_| "Cannot read request")?;
+        app.dispatch("/transfers", &bytes)
+    };
+    println!("{}", reply.json());
+    Ok(if reply.completed() {
+        ExitCode::SUCCESS
+    } else {
+        ExitCode::FAILURE
+    })
+}

@@ -1,4 +1,10 @@
-# Axioven 0.8.0-dev · Application composition
+# Axioven 0.8.0-dev · Transactional storage
+
+[Route composition](https://github.com/ktoyou/axioven/actions/runs/49766650988) passed Core CI. A separately injected SQLite database now loads immutable records by id and saves a checked receipt in one immediate transaction. The example uses Transfer from rejections. A trigger failed the second write after the debit. A deferred constraint failed at commit. Both experiments preserved both initial balances. A competing pair of 80.01 transfers through separate connections produced one accepted receipt and one refusal. A separate process reopened the demo database between transfers and a final SQLite integrity check passed.
+
+Formatting, Clippy, build, 132 ordinary Rust tests and all 169 with both solver versions passed. All 15 Node tests and all ten project format checks passed. The checked operation has no database authority. Persistence depends on trusted host code, SQLite and the filesystem. Next, exercise the application over bounded asynchronous HTTP and verify shutdown behavior.
+
+## Historical Application composition
 
 [Checked calls](https://github.com/ktoyou/axioven/actions/runs/49765957146) passed Core CI. Explicit routes bind checked operations or injected adapters. Middleware can forward once or refuse the request. Tests cover two independent sets of dependencies, nested order, denied calls, duplicate registration and a compile-fail attempt to forward twice.
 

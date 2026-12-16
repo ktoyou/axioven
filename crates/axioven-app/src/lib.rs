@@ -26,7 +26,7 @@ pub enum Reply {
     Timeout,
 }
 
-fn encode(data: &Data) -> Value {
+pub fn encode(data: &Data) -> Value {
     match data {
         Data::Int(n) => json!(n),
         Data::Bool(b) => json!(b),
