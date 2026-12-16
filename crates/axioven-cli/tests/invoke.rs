@@ -76,3 +76,36 @@ fn binding_rejects_protected_data_before_waiting_for_a_body() {
         assert!(err.contains("E6301") && !err.contains("fixture-only"));
     }
 }
+
+#[test]
+fn openapi_uses_only_selected_operations_and_never_partially_writes() {
+    let run = |names: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_axioven"))
+            .current_dir("../../examples/verified")
+            .arg("openapi")
+            .args(names)
+            .output()
+            .unwrap()
+    };
+    let output = run(&["bank.api.Transfer", "bank.api.Withdraw"]);
+    assert!(output.status.success() && output.stderr.is_empty());
+    assert_eq!(
+        output.stdout,
+        run(&["bank.api.Withdraw", "bank.api.Transfer"]).stdout
+    );
+    let doc: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(doc["openapi"], "3.1.0");
+    assert_eq!(doc["paths"].as_object().unwrap().len(), 2);
+    assert_eq!(
+        doc["paths"]["/bank.api.Transfer"]["post"]["operationId"],
+        "bank.api.Transfer"
+    );
+    for names in [
+        &[][..],
+        &["bank.api.Withdraw", "main"],
+        &["bank.api.Transfer", "bank.api.Transfer"],
+    ] {
+        let o = run(names);
+        assert!(!o.status.success() && o.stdout.is_empty() && !o.stderr.is_empty());
+    }
+}

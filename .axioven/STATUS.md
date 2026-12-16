@@ -1,4 +1,10 @@
-# Axioven 0.8.0-dev · Checked application calls
+# Axioven 0.8.0-dev · Application composition
+
+[Checked calls](https://github.com/ktoyou/axioven/actions/runs/49765957146) passed Core CI. Explicit routes bind checked operations or injected adapters. Middleware can forward once or refuse the request. Tests cover two independent sets of dependencies, nested order, denied calls, duplicate registration and a compile-fail attempt to forward twice.
+
+Formatting, Clippy, build, 125 ordinary Rust tests and all 162 on each solver passed, as did 15 Node tests and all ten project format checks. An independent OpenAPI validator accepted the generated documents for four operations across bank, rejections and verified. Ajv validated six request and response pairs, including 409 and 422 outcomes, and rejected extra fields and altered statuses. The schema describes wire shapes. Runtime predicates stay authoritative. Next, exercise persistent state through a transactional adapter.
+
+## Historical Checked application calls
 
 The [editor integration](https://github.com/ktoyou/axioven/actions/runs/49667772818) passed Core CI. The new application library calls checked public operations in memory. The CLI invoked withdraw in bank, bank.api.Transfer in verified and Transfer in rejections. An accepted transfer moved 0.25 between immutable account values. Ordered refusals, malformed JSON, input invariants, nested preconditions, protected fields, postcondition failures, overflow and concurrent invocation isolation have regression tests.
 

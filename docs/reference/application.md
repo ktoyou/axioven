@@ -27,3 +27,21 @@ A binding failure such as E6301 is a project diagnostic on stderr. Application r
 ## Embed a checked operation
 
 Use the `axiovenc` library to check a Sources collection. Wrap the resulting Program in a Rust Arc and call `program.operation("Transfer")`. Pass the handle and a request byte slice to `axioven_app::invoke`. The library also exposes typed input, output and rejection descriptions. The [in-memory tests](../../crates/axioven-app/tests/calls.rs) load the same Axioven sources as the rejection example. They need no filesystem at runtime, database or network.
+
+## Routes and OpenAPI
+
+Run `axioven openapi bank.api.Withdraw bank.api.Transfer` in the verified example. The output is a deterministic OpenAPI 3.1.0 JSON document. The CLI mounts each explicitly selected name at a matching POST path such as `/bank.api.Withdraw`. The selection is all-or-nothing. The declaration supplies the input, result and possible rejection names. The schema describes wire types. Runtime checks still enforce precision, representability, domain constraints and predicates.
+
+For a custom composition root use the host library.
+
+```rust
+use axioven_app::{Application, RequestCount};
+let mut app = Application::default();
+let calls = RequestCount::default();
+app.mount("/v1/transfers", program.operation("Transfer")?)?;
+app.layer(calls.clone());
+let schema = app.openapi();
+let reply = app.dispatch("/v1/transfers", bytes);
+```
+
+Pass resources into a Handler constructor, then mount that value in the application. Each instance owns its dependencies. Use Middleware for policy checks and observation. Layers receive only path and operation metadata. Calling `next.run()` consumes the continuation. A layer may instead return Forbidden. The counter measures decoded requests that reached it. See [registration and ordering tests](../../crates/axioven-app/tests/routes.rs).

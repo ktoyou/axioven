@@ -18,7 +18,7 @@ use std::{
     process::ExitCode,
 };
 
-const USAGE: &str = "axioven --version | invoke NAME | lsp | debug | doc [--format json] | package (list | add DIR | remove NAME) [--format json] | fmt [--check] [--format json] | new NAME | check [--format json] | build [--target native|wasm] [--output FILE] [--format json] | build --target c-lib --export NAME --output DIR [--format json] | run [--engine ir] | test [--format json] | verify [--solver z3] [--strict] [--format json]";
+const USAGE: &str = "axioven --version | invoke NAME | openapi NAME... | lsp | debug | doc [--format json] | package (list | add DIR | remove NAME) [--format json] | fmt [--check] [--format json] | new NAME | check [--format json] | build [--target native|wasm] [--output FILE] [--format json] | build --target c-lib --export NAME --output DIR [--format json] | run [--engine ir] | test [--format json] | verify [--solver z3] [--strict] [--format json]";
 fn issue(message: impl ToString) -> Value {
     json!({"schemaVersion":1,"code":"E0001","phase":"project","severity":"error","message":message.to_string(),"location":null,"related":[],"details":{}})
 }
@@ -91,12 +91,29 @@ fn human(e: &Value) -> String {
     }
     s
 }
+fn application(names: &[String]) -> Result<axioven_app::Application, Value> {
+    if names.is_empty() {
+        return Err(issue(USAGE));
+    }
+    let sources = load()?;
+    let p = std::sync::Arc::new(check(&sources).map_err(|e| e.json(&sources))?);
+    let mut app = axioven_app::Application::default();
+    for name in names {
+        let op = p.operation(name).map_err(|e| e.json(&sources))?;
+        app.mount(&format!("/{name}"), op).map_err(issue)?;
+    }
+    Ok(app)
+}
+
 fn dispatch(args: &[String], json: bool) -> Result<bool, Value> {
     let mut out = io::stdout();
     let Some((cmd, rest)) = args.split_first() else {
         return Err(issue(USAGE));
     };
     match (cmd.as_str(), rest) {
+        ("openapi", names) => {
+            writeln!(out, "{}", application(names)?.openapi()).map_err(issue)?;
+        }
         ("invoke", [name]) => {
             use std::{io::Read, sync::Arc};
             let sources = load()?;

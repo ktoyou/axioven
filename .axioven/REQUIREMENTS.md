@@ -33,3 +33,5 @@
 - [TOOL-CODE-007](../specs/tooling/vscode.md) → local extension activation, language features, debug launch and VSIX packaging
 
 - [RUNTIME-APP-006](../specs/runtime/application.md) and [TOOL-APP-008](../specs/tooling/application.md) → public pure operation binding, isolated execution, exact serialization and the host lifetime contract
+
+- [TOOL-ROUTE-009](../specs/tooling/routes.md) → explicit mounts, constructor injection, middleware and OpenAPI generation

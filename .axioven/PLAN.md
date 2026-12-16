@@ -111,3 +111,6 @@ Connect the language client and debug adapter in a trusted local editor. Exercis
 
 ### Checked application calls
 Bind public pure specifications to the interpreter and derive bounded value layouts. Round-trip exact JSON using a separate library. Run the existing bank, verified and rejection contracts through the CLI and the library. Then add routes, typed dependencies, middleware and OpenAPI, transactional storage, and a bounded asynchronous HTTP host with controlled shutdown.
+
+### Application composition
+Expose explicit named mounts with constructor-injected resources. Test one-use middleware, short circuits and isolated dependency state. Generate OpenAPI from the same shapes and compare routes and response schemas with actual in-memory replies.

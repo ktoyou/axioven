@@ -1,6 +1,9 @@
 //! Host-side application library. Domain code has no access to the transport.
 #![forbid(unsafe_code)]
+mod openapi;
+mod routes;
 use axiovenc::{Data, InvocationError, Operation};
+pub use routes::{Application, Handler, Middleware, Next, RequestCount, RouteInfo};
 use serde::de::{self, Deserialize, Deserializer, MapAccess, Visitor};
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, fmt};
@@ -15,6 +18,12 @@ pub enum Reply {
     TooLarge,
     InvalidInput,
     Fault(&'static str),
+    Forbidden,
+    NotFound,
+    Unavailable,
+    UnsupportedMediaType,
+    MethodNotAllowed,
+    Timeout,
 }
 
 fn encode(data: &Data) -> Value {
@@ -30,6 +39,23 @@ fn encode(data: &Data) -> Value {
 }
 
 impl Reply {
+    pub fn status(&self) -> u16 {
+        match self {
+            Self::Accepted(_) => 200,
+            Self::Malformed => 400,
+            Self::Forbidden => 403,
+            Self::NotFound => 404,
+            Self::MethodNotAllowed => 405,
+            Self::Timeout => 408,
+            Self::Rejected(_) => 409,
+            Self::TooLarge => 413,
+            Self::UnsupportedMediaType => 415,
+            Self::InvalidInput => 422,
+            Self::Fault(_) => 500,
+            Self::Unavailable => 503,
+        }
+    }
+
     pub fn completed(&self) -> bool {
         matches!(self, Self::Accepted(_) | Self::Rejected(_))
     }
@@ -42,6 +68,12 @@ impl Reply {
             Self::TooLarge => json!({"status":"TooLarge"}),
             Self::InvalidInput => json!({"status":"InvalidInput"}),
             Self::Fault(code) => json!({"status":"Fault","code":code}),
+            Self::Forbidden => json!({"status":"Forbidden"}),
+            Self::NotFound => json!({"status":"NotFound"}),
+            Self::Unavailable => json!({"status":"Unavailable"}),
+            Self::UnsupportedMediaType => json!({"status":"UnsupportedMediaType"}),
+            Self::MethodNotAllowed => json!({"status":"MethodNotAllowed"}),
+            Self::Timeout => json!({"status":"Timeout"}),
         }
     }
 }
