@@ -128,3 +128,6 @@ Host the existing application on an explicit loopback socket. Bound connection a
 
 ### Durable request replay
 Scope keys to a configured principal, service version and operation. Persist a decision with the mutation, surface conflict separately from rejection, and verify races, rollback and lost replies. Follow with transactional event delivery and fault injection, persisted compensation, real Kafka and RabbitMQ integrations, gRPC, WebSocket and cross-process trace correlation.
+
+### Inbox, outbox, tracing and fault injection
+Add atomic event intent, claim fencing, retry and redrive. Exercise process death, duplicate delivery, consumer rollback and cross-database correlation before adding brokers or sagas.

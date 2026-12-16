@@ -12,6 +12,7 @@ pub struct Stored {
     constants: BTreeMap<String, Data>,
     input: Shape,
     scope: Option<Scope>,
+    publication: Option<(String, String)>,
 }
 
 fn matches_shape(data: &Data, shape: &Shape) -> bool {
@@ -79,6 +80,7 @@ impl Stored {
             constants: fixed,
             input: Shape::Record(fields),
             scope: None,
+            publication: None,
         })
     }
 
@@ -94,6 +96,16 @@ impl Stored {
             service: service.into(),
             caller: caller.into(),
         });
+        Ok(self)
+    }
+
+    /// Partition accepted receipts by one of the stored input identifiers.
+    pub fn publish(mut self, topic: &str, by: &str) -> Result<Self, &'static str> {
+        if !crate::events::valid_topic(topic) || !self.records.iter().any(|(field, _)| field == by)
+        {
+            return Err("Invalid topic or record partition");
+        }
+        self.publication = Some((topic.into(), by.into()));
         Ok(self)
     }
 
@@ -169,8 +181,26 @@ impl Handler for Stored {
                 let Data::Record(args) = request else {
                     return Err(Reply::InvalidInput);
                 };
+                let publication = if let Some((topic, by)) = &self.publication {
+                    let Some(Data::Int(id)) = args.get(by) else {
+                        return Err(Reply::InvalidInput);
+                    };
+                    let trace = match meta.trace() {
+                        Some(t) => t.clone(),
+                        None => axioven_app::trace::Trace::start(None)?,
+                    };
+                    Some((topic, id.to_string(), trace))
+                } else {
+                    None
+                };
                 let reply = match self.execute(tx, args) {
-                    Ok(data) => Reply::Accepted(data),
+                    Ok(data) => {
+                        if let Some((topic, partition, trace)) = publication {
+                            tx.enqueue(topic, &partition, &data, &trace)?;
+                            tx.span(&trace, self.operation.name(), "accepted")?;
+                        }
+                        Reply::Accepted(data)
+                    }
                     // The checked operation decides before the first record replacement.
                     Err(reply @ Reply::Rejected(_)) if decision.is_some() => reply,
                     Err(reply) => return Err(reply),

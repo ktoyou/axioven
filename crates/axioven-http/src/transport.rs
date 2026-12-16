@@ -104,6 +104,15 @@ async fn route(req: Request<Incoming>, state: &State, tx: mpsc::Sender<Job>) -> 
             meta
         }
     };
+    let mut parents = req.headers().get_all("traceparent").iter();
+    let parent = parents
+        .next()
+        .and_then(|h| h.to_str().ok())
+        .filter(|_| parents.next().is_none());
+    let Ok(meta) = meta.traced(parent) else {
+        return response(Reply::Unavailable);
+    };
+    let trace = meta.trace().map(|span| span.header());
     if req.body().size_hint().lower() > BODY_LIMIT as u64 {
         return response(Reply::TooLarge);
     }
@@ -128,7 +137,11 @@ async fn route(req: Request<Incoming>, state: &State, tx: mpsc::Sender<Job>) -> 
     {
         return response(Reply::Unavailable);
     }
-    rx.await.unwrap_or_else(|_| response(Reply::Unavailable))
+    let mut reply = rx.await.unwrap_or_else(|_| response(Reply::Unavailable));
+    if let Some(value) = trace.and_then(|s| s.parse().ok()) {
+        reply.headers_mut().insert("traceparent", value);
+    }
+    reply
 }
 
 pub(super) async fn connection(

@@ -338,3 +338,23 @@ fn scope_is_injected_and_failed_decision_insert_rolls_back_both_writes() {
     }
     balances(&db, "97.00", "13.00");
 }
+
+#[test]
+fn outbox_failure_aborts_ledger_and_replay_decision() {
+    let file = File::new("outbox");
+    let db = Database::open(&file.0).unwrap();
+    assert!(seed(&db).completed());
+    let app = bank(db.clone()).unwrap();
+    let admin = Connection::open(&file.0).unwrap();
+    admin.execute_batch("CREATE TRIGGER broken_outbox BEFORE INSERT ON axioven_outbox BEGIN SELECT RAISE(ABORT,'internal'); END;").unwrap();
+    let key = axioven_app::Metadata::keyed("failed-publication").unwrap();
+    assert_eq!(
+        app.dispatch_with("/transfers", MONEY, &key),
+        Reply::Unavailable
+    );
+    balances(&db, "100.00", "10.00");
+    admin.execute_batch("DROP TRIGGER broken_outbox").unwrap();
+    assert_eq!(app.dispatch_with("/transfers", MONEY, &key).status(), 200);
+    balances(&db, "19.99", "90.01");
+    assert!(db.claim("bank.transferred", 0).unwrap().is_some());
+}

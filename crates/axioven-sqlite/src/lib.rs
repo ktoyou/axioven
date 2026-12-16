@@ -1,7 +1,11 @@
 //! Transactional store for immutable application records.
 #![forbid(unsafe_code)]
 
+mod events;
+mod relay;
 mod replay;
+pub use events::{Consumption, Event};
+pub use relay::{Claim, Confirmation, Fault, TestLink};
 mod stored;
 use axioven_app::{BODY_LIMIT, Reply, decode, encode};
 use axiovenc::Data;
@@ -20,7 +24,7 @@ pub struct Database(Arc<Mutex<Connection>>);
 /// A borrowed view cannot outlive its transaction.
 pub struct Records<'a>(&'a Connection);
 
-type Storage<T> = Result<T, Reply>;
+pub type Storage<T> = Result<T, Reply>;
 
 impl Database {
     pub fn open(path: impl AsRef<Path>) -> Storage<Self> {
@@ -47,6 +51,8 @@ impl Database {
             ) STRICT",
         )
         .map_err(|_| Reply::Unavailable)?;
+        db.execute_batch(include_str!("events.sql"))
+            .map_err(|_| Reply::Unavailable)?;
         Ok(Self(Arc::new(Mutex::new(db))))
     }
 

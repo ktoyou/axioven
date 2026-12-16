@@ -10,6 +10,14 @@ use std::{
 
 fn main() -> Result<ExitCode, &'static str> {
     let args: Vec<_> = std::env::args().skip(1).collect();
+    if let [cmd, path, id] = args.as_slice()
+        && cmd == "trace"
+    {
+        let db = Database::open(path).map_err(|_| "Database unavailable")?;
+        let spans = db.spans(id).map_err(|_| "Cannot read trace")?;
+        println!("{}", serde_json::Value::Array(spans));
+        return Ok(ExitCode::SUCCESS);
+    }
     if let [cmd, path, address] = args.as_slice()
         && cmd == "serve"
     {

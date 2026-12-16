@@ -162,6 +162,42 @@ test("two simultaneous HTTP transfers share one ledger and survive restart", asy
   }
 });
 
+test("HTTP traceparent links the host and enqueue without recording the request", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "axioven-trace-"));
+  const file = join(dir, "test.sqlite");
+  try {
+    execFileSync(ledger, ["init", file]);
+    await serve(ledger, ["serve", file, listen], dir, async (_, origin) => {
+      const trace = "4bf92f3577b34da6a3ce929d0e0e4736";
+      const post = (parent) =>
+        fetch(origin + "/transfers", {
+          method: "POST",
+          headers: { "content-type": "application/json", traceparent: parent },
+          body: '{"sender":1,"receiver":2,"amount":"4.04"}',
+        });
+      const res = await post("00-" + trace + "-00f067aa0ba902b7-01");
+      assert.equal(res.status, 200);
+      const child = res.headers.get("traceparent").split("-");
+      assert.equal(child[1], trace);
+      const spans = JSON.parse(execFileSync(ledger, ["trace", file, trace]));
+      assert.equal(spans.length, 2);
+      assert.equal(spans.find((s) => s.name === "Transfer").spanId, child[2]);
+      assert.equal(
+        spans.find((s) => s.name === "outbox.enqueue").parentId,
+        child[2],
+      );
+      assert.doesNotMatch(JSON.stringify(spans), /amount|balance|4\.04/);
+      const fresh = await post("invalid");
+      assert.match(
+        fresh.headers.get("traceparent"),
+        /^00-[0-9a-f]{32}-[0-9a-f]{16}-01$/,
+      );
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("discarded HTTP receipt replays across restart and conflicts do not debit", async () => {
   const dir = mkdtempSync(join(tmpdir(), "axioven-replay-"));
   const file = join(dir, "test.sqlite");

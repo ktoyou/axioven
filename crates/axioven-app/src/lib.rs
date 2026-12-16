@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 mod openapi;
 mod routes;
+pub mod trace;
 use axiovenc::{Data, InvocationError, Operation};
 pub use routes::{Application, Handler, Metadata, Middleware, Next, RequestCount, RouteInfo};
 use serde::de::{self, Deserialize, Deserializer, MapAccess, Visitor};

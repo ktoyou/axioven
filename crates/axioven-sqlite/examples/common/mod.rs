@@ -35,7 +35,12 @@ pub fn bank(db: Database) -> Result<Application, &'static str> {
         &[("sender", "accounts"), ("receiver", "accounts")],
         &[("limit", Data::Text("1000.00".into()))],
     )?;
-    app.mount("/transfers", service.with_replay("ledger-v1", "demo")?)?;
+    app.mount(
+        "/transfers",
+        service
+            .with_replay("ledger-v1", "demo")?
+            .publish("bank.transferred", "sender")?,
+    )?;
     Ok(app)
 }
 

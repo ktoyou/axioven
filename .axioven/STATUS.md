@@ -1,4 +1,10 @@
-# Axioven 0.8.1-dev · Durable request replay
+# Axioven 0.8.1-dev · Inbox, outbox and trace lineage
+
+[Replay](https://github.com/ktoyou/axioven/actions/runs/49771150959) passed Core CI. Accepted transfers now enqueue a versioned event in the same commit. A failed enqueue left both balances unchanged. A child process exited before commit and reopening the file showed no row or event. An in-process transport lost a confirmation and delivered three copies. A separate consumer database applied one mutation and produced one follow-up. Tests exercised stale workers, a parked fifth failure, redrive, concurrent consumers, changed content, consumer rollback and trace links.
+
+Formatting, Clippy, workspace build, 148 ordinary Rust tests, 20 Node tests and all ten project format checks passed. An HTTP trace was inspected from a separate ledger process without recording the body. Broker acknowledgement remains external. Next, connect real brokers and persist workflow progress and compensation.
+
+## Historical Durable request replay
 
 The [0.8 host](https://github.com/ktoyou/axioven/actions/runs/49769696000) passed Core CI. The ledger records a checked receipt or rejection under a service, caller, operation and key in the account transaction. Concurrent requests through two SQLite connections received the same receipt. Reopening the file and changing both balances preserved the original decisions. A failed decision insert rolled back both account updates. The HTTP process suite discarded a response, restarted the server and recovered it by key. Unkeyed calls retain their original semantics.
 

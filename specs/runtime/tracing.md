@@ -1,0 +1,5 @@
+# RUNTIME-TRACE-011 · Distributed trace correlation · 0.8.x · Draft
+
+Support version 00 of [W3C trace context](https://www.w3.org/TR/trace-context/). Accept one lowercase traceparent with a nonzero 16-byte trace id, nonzero 8-byte parent id and one byte of flags. Ignore malformed, unsupported or repeated HTTP parent headers and begin a fresh trace. Create a fresh span id for each hop. Propagate correlation through the request, committed outbox envelope, publication attempts and independent consumer storage. Keep envelope identity stable under redelivery. A producer and consumer may run in different processes.
+
+Record local span name, outcome, start time, elapsed microseconds, trace id, span id and optional parent id. Query by trace id without including payloads, caller identity, keys or SQL. Do not treat correlation as authorization. Local records are transactional audit evidence and can disappear on rollback. External trace collection, sampling policy and synchronized clocks are outside scope. Test wire validation, cross-database correlation, distinct siblings and redaction.

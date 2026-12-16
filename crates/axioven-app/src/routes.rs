@@ -11,6 +11,7 @@ use std::{
 #[derive(Clone, Default)]
 pub struct Metadata {
     key: Option<String>,
+    trace: Option<crate::trace::Trace>,
 }
 
 impl Metadata {
@@ -24,7 +25,17 @@ impl Metadata {
         }
         Ok(Self {
             key: Some(key.to_owned()),
+            trace: None,
         })
+    }
+
+    pub fn traced(mut self, parent: Option<&str>) -> Result<Self, Reply> {
+        self.trace = Some(crate::trace::Trace::start(parent)?);
+        Ok(self)
+    }
+
+    pub fn trace(&self) -> Option<&crate::trace::Trace> {
+        self.trace.as_ref()
     }
 
     pub fn key(&self) -> Option<&str> {

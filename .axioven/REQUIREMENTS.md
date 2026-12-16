@@ -41,3 +41,5 @@
 - [RUNTIME-HTTP-008](../specs/runtime/http.md) → bounded asynchronous serving, exact HTTP outcomes, lifecycle and persistent loopback transfers
 
 - [RUNTIME-IDEM-009](../specs/runtime/idempotency.md) → atomic replay, caller scope, HTTP key handling and conflict detection
+
+- [RUNTIME-MSG-010](../specs/runtime/delivery.md) and [RUNTIME-TRACE-011](../specs/runtime/tracing.md) → transactional messages, fault injection, retry limits, acknowledgement and trace lineage
