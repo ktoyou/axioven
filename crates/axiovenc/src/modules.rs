@@ -524,6 +524,14 @@ pub fn collect(
     boundaries(files, &units)?;
     validate(&units)?;
     let architecture = policy.map(|p| architecture::check(p, &units)).transpose()?;
+    all.units = units
+        .iter()
+        .map(|f| crate::agent::Unit {
+            origin: f.origin,
+            module: f.header.module.clone(),
+            imports: f.header.imports.values().cloned().collect(),
+        })
+        .collect();
     let mut out = vec![];
     let mut main = None;
     // Cases may precede their operation, so collect expression-local names first.
@@ -559,15 +567,13 @@ pub fn collect(
                     text: h.resolve(&name),
                     span: extra.domain.sites.get(i).copied().unwrap_or(Span::NONE),
                 };
-                if h.module.is_empty()
+                let public = h.module.is_empty()
                     || h.public.contains_key(&name)
                     || name.strip_suffix("Error").is_some_and(|op| {
                         h.public.contains_key(op) && extra.branches.contains_key(op)
-                    })
-                {
-                    all.reference
-                        .push(crate::documentation::Entry::domain(&t, &kind));
-                }
+                    });
+                all.reference
+                    .push(crate::documentation::Entry::domain(&t, &kind, public));
                 all.domain.register(&t, kind)?;
             }
         }
@@ -624,10 +630,11 @@ pub fn collect(
                 h.ty(t, &d.params)
             }
             h.ty(&mut d.output, &d.params);
-            if public && d.role != Role::Impl {
+            if d.role != Role::Impl {
                 all.reference.push(crate::documentation::Entry::declaration(
                     &d,
                     all.aliases.get(&d.name.text),
+                    public,
                 ));
             }
             for (_, e) in &mut d.contracts {

@@ -66,7 +66,7 @@ fn cli() {
     let p = Project::new("cli");
     assert_eq!(
         p.command(&["--version"], true).stdout,
-        b"axioven 0.8.1-dev\n"
+        b"axioven 0.9.0-dev\n"
     );
     p.command(&["new", "bank"], false);
     assert_eq!(p.command(&["run"], true).stdout, b"Hello, Axioven!\n");

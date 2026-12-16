@@ -110,6 +110,7 @@ pub struct Case<T> {
 }
 #[derive(Default)]
 pub struct Extras {
+    pub units: Vec<crate::agent::Unit>,
     pub reference: Vec<crate::documentation::Entry>,
     pub public_specs: std::collections::BTreeSet<String>,
     pub domain: Domain,

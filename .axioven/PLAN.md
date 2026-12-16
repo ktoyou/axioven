@@ -149,3 +149,6 @@ Run the release ledger, a client, a relay and an independent audit store. Force 
 2. Build symbol context, constraint and impact queries against the same snapshot. Check a contract change against an implementation-only edit and unrelated modules. Keep checks free of project execution.
 3. Specify semantic differences and reviewable proposals before any write path. Preserve the owner's control of specifications. Map evidence and gaps to requirement ids in a machine-readable audit.
 4. Expose the tested read-only operations through MCP after the CLI contract stabilizes. Test request isolation, path boundaries, redaction and protocol failures.
+
+### Project graph and focused agent queries
+Retain physical modules, imports, private signatures and type references at binding. Index resolved expressions and declared cases. Reuse offline verification ids and policy evidence. Provide graph, context, constraints, impact and diagnostic queries with tests for ambiguous names, cycles, package boundaries, redaction and unrelated code.

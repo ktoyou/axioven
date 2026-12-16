@@ -208,7 +208,13 @@ pub fn bind(files: &Sources) -> Result<TypedModule> {
         );
     }
     let protected = crate::secrets::check(&types, &out, &cases)?;
+    let mut applications = BTreeMap::new();
+    types.generic.applications(|ty, name, args| {
+        applications.insert(ty, (name.to_owned(), args.to_vec()));
+    });
     Ok(TypedModule {
+        units: extra.units,
+        applications,
         reference: extra.reference,
         public_specs: extra.public_specs,
         protected,

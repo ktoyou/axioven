@@ -1,9 +1,14 @@
-# CLI 0.8 · Draft
+# CLI 0.9 · Draft
 Run from the directory containing axioven.toml. The manifest declares a package name and optional local dependencies. An empty marker remains valid for a standalone project. Discovery sorts UTF-8 paths recursively within specs then src. Put only .spec.axv declarations in specs and ordinary .axv sources in src. Symlinks within these trees are rejected. Directories do not introduce namespaces.
 
 | Command | Behavior |
 | --- | --- |
 | axioven --version | Print the package version |
+| axioven agent graph | Emit the [checked project graph](agent.md#consume-the-graph) as JSON |
+| axioven agent context [--symbol NAME] | Inspect the project or a selected symbol and its references |
+| axioven agent constraints --symbol NAME | Collect requirements, concepts, types, permissions and policy |
+| axioven agent impact --symbol NAME | Find possible dependents, paths, requirements and tests |
+| axioven agent diagnostics | Report the static check and structured recovery guidance |
 | axioven invoke NAME | Call a selected pure specification with a single JSON request on stdin |
 | axioven openapi NAME... | Generate OpenAPI 3.1.0 JSON for exactly the selected public operations |
 | axioven serve IP:PORT NAME... | Serve selected POST routes and GET /openapi.json on a local socket until Ctrl-C |

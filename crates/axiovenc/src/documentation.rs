@@ -10,16 +10,18 @@ use std::collections::BTreeMap;
 
 #[derive(Debug)]
 pub(crate) struct Entry {
-    name: String,
-    category: &'static str,
-    site: Span,
-    signature: String,
-    meanings: Vec<Span>,
-    effects: Vec<String>,
+    pub name: String,
+    pub category: &'static str,
+    pub site: Span,
+    pub signature: String,
+    pub meanings: Vec<Span>,
+    pub effects: Vec<String>,
+    pub public: bool,
+    pub types: Vec<String>,
 }
 
 impl Entry {
-    pub fn domain(t: &Token, kind: &Kind) -> Self {
+    pub fn domain(t: &Token, kind: &Kind, public: bool) -> Self {
         let join = |labels: &std::collections::BTreeSet<String>| {
             labels.iter().cloned().collect::<Vec<_>>().join(", ")
         };
@@ -42,13 +44,15 @@ impl Entry {
             name,
             category,
             site: t.span,
+            public,
+            types: vec![],
             signature,
             meanings: vec![],
             effects: vec![],
         }
     }
 
-    pub fn declaration(d: &Decl, alias: Option<&String>) -> Self {
+    pub fn declaration(d: &Decl, alias: Option<&String>, public: bool) -> Self {
         let name = d.name.text.trim_start_matches('@').to_owned();
         let mut signature = name.clone();
         if !d.params.is_empty() {
@@ -96,6 +100,16 @@ impl Entry {
             signature,
             category,
             site: d.name.span,
+            public,
+            types: d
+                .args
+                .iter()
+                .map(|(_, t)| t)
+                .chain(std::iter::once(&d.output))
+                .flat_map(|t| t.text.split(['<', '>', ',']))
+                .filter(|n| !n.is_empty() && !d.params.iter().any(|p| p.text == *n))
+                .map(str::to_owned)
+                .collect(),
             meanings,
             effects: d.effects.iter().map(|t| t.text.clone()).collect(),
         }
@@ -120,7 +134,12 @@ impl Program {
                 }));
             }
         }
-        let mut entries = self.0.reference.iter().collect::<Vec<_>>();
+        let mut entries = self
+            .0
+            .reference
+            .iter()
+            .filter(|e| e.public)
+            .collect::<Vec<_>>();
         entries.sort_by_key(|e| (&e.name, e.category));
         let mut items = Vec::new();
         for entry in entries {

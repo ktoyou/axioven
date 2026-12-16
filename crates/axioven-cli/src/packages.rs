@@ -167,6 +167,21 @@ fn update(action: &str, arg: &str) -> io::Result<Graph> {
     publish(&[(MARKER, &original, &candidate)])?;
     Ok(graph)
 }
+pub fn describe(graph: &Graph) -> Value {
+    Value::Array(
+        graph
+            .iter()
+            .map(|(dir, p)| {
+                let path = if p.root {
+                    Path::new(".")
+                } else {
+                    dir.as_path()
+                };
+                json!({"name":p.name,"path":path,"root":p.root,"dependencies":p.direct})
+            })
+            .collect(),
+    )
+}
 pub fn command(args: &[String], out: &mut impl Write) -> Result<bool, Value> {
     let (args, json) = match args {
         [rest @ .., flag, style] if flag == "--format" && style == "json" => (rest, true),
@@ -178,21 +193,23 @@ pub fn command(args: &[String], out: &mut impl Write) -> Result<bool, Value> {
         _ => return Err(issue(USAGE)),
     }
     .map_err(diagnostic)?;
-    let mut packages = vec![];
+    if json {
+        writeln!(
+            out,
+            "{}",
+            json!({"schemaVersion":1,"packages":describe(&graph)})
+        )
+        .map_err(issue)?;
+        return Ok(true);
+    }
     for (dir, p) in graph {
         let path = if p.root {
             Path::new(".")
         } else {
             dir.as_path()
         };
-        if !json {
-            let deps = p.direct.iter().cloned().collect::<Vec<_>>().join(", ");
-            writeln!(out, "{} ({}) [{}]", p.name, path.display(), deps).map_err(issue)?;
-        }
-        packages.push(json!({"name":p.name,"path":path,"root":p.root,"dependencies":p.direct}));
-    }
-    if json {
-        writeln!(out, "{}", json!({"schemaVersion":1,"packages":packages})).map_err(issue)?;
+        let deps = p.direct.iter().cloned().collect::<Vec<_>>().join(", ");
+        writeln!(out, "{} ({}) [{}]", p.name, path.display(), deps).map_err(issue)?;
     }
     Ok(true)
 }

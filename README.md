@@ -5,7 +5,11 @@ A general-purpose, specification-first programming language designed for human-g
 
 The owner defines the contract. Humans or agents supply implementations. The compiler checks signatures, types and effects. The interpreter checks predicates on executed calls. An optional solver checks scalar contracts, numeric refinements, immutable records and calls on supported paths.
 
-## Axioven 0.8.1-dev · Distributed systems
+## Axioven 0.9.0-dev · Agent tools
+
+Use the [agent guide](docs/reference/agent.md) to inspect checked project data without running the application. In the verified bank example, `axioven agent context --symbol bank.api.Transfer` shows the contract and implementation sites, domain types, effects and linked tests. `axioven agent impact --symbol bank.api.Withdraw` explains why a withdrawal change can affect transfers.
+
+## Distributed systems
 
 The [distributed systems guide](docs/reference/distributed.md) walks through a transfer from request to receipt. Start the SQLite ledger on HTTP, gRPC or WebSocket. [Retry through another transport](docs/reference/distributed.md#retry-through-another-transport) after losing a reply. The original account changes, keyed decision and outgoing event share one local commit.
 

@@ -1,4 +1,10 @@
-# Axioven 0.8.1-dev · Distributed systems
+# Axioven 0.9.0-dev · Project graph and agent queries
+
+The [0.8.1 run](https://github.com/ktoyou/axioven/actions/runs/49777162557) passed both jobs. The [agent commands](../docs/reference/agent.md) now expose the checked package, module, symbol and requirement graph. The Transfer query identifies bank.api and its bank.ledger implementation. A reverse traversal from Withdraw finds Transfer, both regression cases and indirect callers. Ambiguous names, recursion and invalid projects have explicit tests.
+
+The graph matched the reference, package and offline verification reports on all ten projects. Private helpers remain absent from public documentation. Formatting, Clippy, workspace build, 163 ordinary Rust tests, 22 Node tests and all ten project format checks passed locally. This evidence covers static references. A declared case has no execution result. Next, connect requirements to actual verification and optional test evidence.
+
+## Historical Distributed systems
 
 All five implementation pushes passed CI. The [RPC run](https://github.com/ktoyou/axioven/actions/runs/49776402608) passed the core suite and live Kafka and RabbitMQ checks. The [distributed guide](../docs/reference/distributed.md) covers keyed retries, transactional inbox and outbox delivery, fault injection, trace correlation, broker relays, workflow compensation, gRPC and WebSocket.
 
