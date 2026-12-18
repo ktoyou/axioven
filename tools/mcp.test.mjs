@@ -18,9 +18,8 @@ import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 
 const bin = resolve(
-  "target",
-  process.env.AXIOVEN_PROFILE ?? "debug",
-  "axioven",
+  process.env.AXIOVEN_BIN ??
+    join("target", process.env.AXIOVEN_PROFILE ?? "debug", "axioven"),
 );
 const example = (name) => resolve("examples", name);
 function project(t, name) {

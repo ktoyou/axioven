@@ -13,7 +13,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const bin = resolve("target/debug/axioven");
+const bin = resolve(process.env.AXIOVEN_BIN ?? "target/debug/axioven");
 function client(t, name) {
   const parent = mkdtempSync(join(tmpdir(), "axv debug "));
   const root = join(parent, name);

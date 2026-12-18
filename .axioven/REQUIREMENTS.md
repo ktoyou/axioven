@@ -1,4 +1,6 @@
-# Owner requirements → Draft specifications → test groups
+# Requirements, specifications and tests
+
+The [1.x compatibility boundary](../specs/1.0/compatibility.md) and [language reference](../specs/1.0/language.md) cover the owner's approved 1.0 scope. Earlier Draft documents below record the evolution of individual features.
 
 - [LANG-PARSE-001](../specs/language/grammar.md) → parser
 - [LANG-LEX-001](../specs/language/lex.md) → lexer — Tokenize UTF-8 input with spans and reject invalid characters
@@ -69,3 +71,5 @@ The [agent guide](../docs/reference/agent.md) connects TOOL-AGENT-010 through TO
 - [REL-PERF-003](../specs/1.0/performance.md) → validated command workloads, first and repeated measurements, peak resident memory, comparison and regression handling.
 
 - [REL-DIST-004](../specs/1.0/distribution.md) → version-aligned compiler and VS Code client, reproducible archive assembly, checksums, installation, host qualification and operational release gates.
+
+The [release guide](../docs/reference/releasing.md), [installation guide](../docs/reference/installation.md) and [operational acceptance criteria](../docs/reference/readiness.md) connect REL-COMPAT-001 through REL-DIST-004. Approval covers the 1.x language and tooling boundary. The owner separately authorized a v1.0.0 tag and GitHub Release after green CI.

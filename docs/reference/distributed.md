@@ -1,4 +1,4 @@
-# Distributed systems · 0.8.1-dev
+# Distributed systems · 1.0
 
 ## Retry a transfer
 

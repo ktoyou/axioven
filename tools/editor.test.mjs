@@ -14,7 +14,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const bin = resolve("target/debug/axioven");
+const bin = resolve(process.env.AXIOVEN_BIN ?? "target/debug/axioven");
 const file = (root, path = "") => pathToFileURL(join(root, path)).href;
 function fixture(t, name) {
   const parent = mkdtempSync(join(tmpdir(), "axioven #🙂 "));

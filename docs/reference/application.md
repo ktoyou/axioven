@@ -1,4 +1,4 @@
-# Application framework · 0.8.1-dev
+# Application framework · 1.0
 
 ## Call a contract
 

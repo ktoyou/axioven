@@ -1,4 +1,4 @@
-# Agent tools · 0.9.0-dev
+# Agent tools · 1.0
 
 Run the following commands from the repository root with a built CLI. Agent commands print one schemaVersion 1 JSON object. No language model or network service is required.
 

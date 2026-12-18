@@ -8,7 +8,9 @@ import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 
 const profile = process.env.AXIOVEN_PROFILE === "release" ? "release" : "debug";
-const cli = resolve("target", profile, "axioven");
+const cli = resolve(
+  process.env.AXIOVEN_BIN ?? join("target", profile, "axioven"),
+);
 const ledger = resolve("target", profile, "examples", "ledger");
 const client = resolve("target", profile, "examples", "rpc_call");
 const listen = "127.0.0.1:0";

@@ -165,7 +165,7 @@ Expose nine read-only tools for a single project, sharing the CLI snapshot and r
 ### 0.9 acceptance
 Rebuild the optimized workspace and application hosts. Compare graph and context selectors, impact, audit and verifier output for every example. Recheck both solver versions and all declared cases. Exercise independent clients, documentation commands, supported native and WASI targets, rejection diagnostics and GitHub jobs. Keep unknown and violated evidence visible.
 
-## 1.0 Stable Release · proposed next milestone
+## 1.0 Stable Release · owner-approved scope
 
 1. Inventory the supported syntax, numeric semantics, proof scope, target profiles, diagnostics, package format and CLI and MCP schemas. Identify proposals requiring owner review. Define compatibility and migration tests before freezing any draft.
 2. Build a versioned conformance suite for supported and rejected programs, old manifests, public interfaces, report schemas, editor clients and generated artifacts. Exercise clean installs on a declared platform matrix.
@@ -184,3 +184,12 @@ Measure elapsed time and resident memory on fixed workloads with the optimized C
 
 ### Release assembly and clean installation
 Set the workspace, CLI and VS Code client to 1.0.0. Build an optimized distribution from a locked workspace and install the CLI in an empty prefix. Verify repeatable archive assembly, versions, extracted examples, checksums and the actual packaged editor. Ship a Linux x86_64 archive through GitHub Actions and check macOS arm64 locally. Keep registry publication separate.
+
+### Final acceptance and publication
+Check the extracted distribution with the editor, agent and application clients, both Z3 versions and the supported target matrix. Inspect the Linux artifact from the exact push. Publish installation and rollback instructions, risk dispositions and the 1.0 compatibility index. After all checks on the final main commit pass, tag that commit v1.0.0, publish both CLI archives, the VSIX and combined SHA-256 checksums in GitHub Releases, then verify the published files.
+
+## 1.0.x maintenance · next
+
+1. Preserve the 1.0.0 corpus and checksums. Reproduce each reported regression with a minimal accepted or rejected program and compare it with the original 1.0 binary.
+2. Repeat dependency review and both platform qualification runs for patches. Track host toolchain changes separately from source compatibility. Recheck solver assumptions and retain replayed negative examples.
+3. Prioritize security corrections and compatibility regressions. Consider additional target and solver coverage as separate reviewed changes. Keep network identity, data migration and recovery as deployment gates.

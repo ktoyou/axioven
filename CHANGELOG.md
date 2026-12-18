@@ -1,0 +1,12 @@
+# Axioven release notes
+
+## 1.0.0 · 18 December 2026
+
+Axioven 1.0 establishes the [1.x compatibility contract](specs/1.0/compatibility.md) for the specification-first language and local tools. Existing 0.9 projects retain their syntax, project markers, public commands, error identities and JSON v1 reports.
+
+* Inspect compiler, language and report versions with `axioven --version --format json`. Compare old and new behavior with the frozen [compatibility suite](tools/compatibility.test.mjs).
+* Check [resource limits](docs/reference/security.md) before upgrading very large inputs. Oversized projects, manifests and Git blobs now fail early. E1004 identifies the first token beyond the lexical budget. Editor and formatter checks apply the same project budgets.
+* Download the macOS arm64 or Linux x86_64 CLI archive, the optional VSIX and SHA256SUMS from the [release](https://github.com/ktoyou/axioven/releases/tag/v1.0.0). The binary includes a versioned set of reports. Each archive includes ten example projects and a manifest of the CLI and dependency lock digests.
+* See [installation](docs/reference/installation.md), [migration and rollback](docs/reference/migration.md), [performance measurements](docs/reference/performance.md) and [readiness](docs/reference/readiness.md).
+
+Z3 is optional. Proof results depend on the modeled obligations. The foundations and payments examples intentionally exhibit violations. Protected and transfer retain unknowns. The native and WASI profiles accept a scalar subset. The demo servers are for trusted loopback use. The macOS package has no Developer ID signature or notarization.

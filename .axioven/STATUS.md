@@ -1,4 +1,12 @@
-# Axioven 1.0 · 1.0.0 distribution candidate
+# Axioven 1.0.0 · Release qualification
+
+The owner approved the [1.x compatibility boundary](../specs/1.0/compatibility.md), a v1.0.0 tag and a GitHub Release with archives after CI. The [distribution candidate run](https://github.com/ktoyou/axioven/actions/runs/50377032849) passed all three jobs. Its Linux x86_64 archive passed installed checks, and its GitHub digest, manifest, executable digest and ELF architecture were verified. Both platform archives contained 65 files with identical example inputs, license and Cargo lock digest.
+
+The macOS arm64 command passed all 52 Node tests with release host examples, the packaged VS Code test, an independent MCP client and 201 symbol queries. Repeated proof and audit checks covered the ten examples and 33 passing cases with two solver versions. The [evidence matrix](../docs/reference/readiness.md) preserves six Proven projects, two Unknown and two intentionally Violated. The two supported native and WASI examples matched the interpreter. Unsupported examples reported E6001. All six OpenAPI checks passed. The [performance comparison](../docs/reference/performance.md) found no threshold breaches.
+
+The [install guide](../docs/reference/installation.md), [release notes](../CHANGELOG.md), [security review](../docs/reference/security.md) and [maintenance plan](PLAN.md#10x-maintenance--next) define handoff and limitations. The Linux workflow now also exercises editor, debugger and MCP tests from the archive. Local contribution gates passed after the changes. Verify final CI and public checksums against the exact release commit. Keep the repository's [release record](https://github.com/ktoyou/axioven/releases/tag/v1.0.0) as the source for published assets.
+
+## Historical 1.0.0 distribution candidate
 
 [Performance CI](https://github.com/ktoyou/axioven/actions/runs/50375201134) passed the workload checks and both live brokers. The CLI, locked workspace and extension now report 1.0.0. A fresh Cargo install passed all 20 conformance and input checks. A default rebuild embedded absolute Cargo and generated source paths. The [distribution build](../tools/build_release.py) remaps them. Two independent optimized builds on macOS arm64 then matched byte for byte. Their SHA-256 is e22d937da72209478c17ec744f1c64ca79648d740a596ee876b4a2f2350e9337.
 
@@ -37,7 +45,7 @@ The [MCP implementation run](https://github.com/ktoyou/axioven/actions/runs/4978
 * Local formatting, Clippy, locked builds, 173 ordinary Rust tests and 31 Node tests passed. Each full run with a solver passed all 211 Rust tests. All ten source format checks and Git baseline comparisons passed. Generated documentation retained 50 public declarations and 133 linked clauses. The example commands, independent MCP SDK client, six OpenAPI request and response checks and 16 optimized application and MCP tests passed.
 * Native and WASI commands for bank and packages printed 80, matching the interpreter. The other eight projects returned located E6001 diagnostics for both unsupported targets. Target support remains unchanged.
 
-This is a development milestone. The proposed contracts remain Draft. Structural comparisons cannot prove equivalence, local MCP exposes project metadata, and the host must choose a trusted directory. No review operation applies a change. The [next plan](PLAN.md#10-stable-release--proposed-next-milestone) starts with compatibility policy and owner decisions before a stable release.
+This is a development milestone. The proposed contracts remain Draft. Structural comparisons cannot prove equivalence, local MCP exposes project metadata, and the host must choose a trusted directory. No review operation applies a change. The [next plan](PLAN.md#10-stable-release--owner-approved-scope) starts with compatibility policy and owner decisions before a stable release.
 
 ## Historical Read-only MCP server
 

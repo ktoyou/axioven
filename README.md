@@ -5,7 +5,27 @@ A general-purpose, specification-first programming language designed for human-g
 
 The owner defines the contract. Humans or agents supply implementations. The compiler checks signatures, types and effects. The interpreter checks predicates on executed calls. An optional solver checks scalar contracts, numeric refinements, immutable records and calls on supported paths.
 
-## Axioven 0.9.0-dev · Agent tools
+## Axioven 1.0.0
+
+[Download 1.0.0](https://github.com/ktoyou/axioven/releases/tag/v1.0.0) · [Install](docs/reference/installation.md) · [Language](specs/1.0/language.md) · [CLI](docs/reference/cli.md) · [Upgrade from 0.9](docs/reference/migration.md)
+
+The [1.x compatibility contract](specs/1.0/compatibility.md) preserves existing projects, source semantics, public commands, error identities and JSON v1. The release includes a CLI for macOS arm64 and Linux x86_64 and an optional VS Code extension. See the [release notes](CHANGELOG.md) for changes and input limits.
+
+With the CLI on PATH, try a project in a new directory.
+
+```sh
+axioven --version
+axioven new hello
+cd hello
+axioven check
+axioven run
+```
+
+The program prints `Hello, Axioven!`. For a domain example, open the [verified bank](examples/verified). The project defines [Money, Account and CanWithdraw](examples/verified/specs/account.spec.axv), then uses those terms in a [transfer contract](examples/verified/specs/transfer.spec.axv). Run `axioven test` from its project directory. With Z3 installed, `axioven verify --solver z3 --strict` checks 19 obligations.
+
+Before deploying, read the [readiness criteria and known proof gaps](docs/reference/readiness.md), [security review](docs/reference/security.md) and [performance data](docs/reference/performance.md). The local service examples have no external authentication.
+
+## Agent tools
 
 Use the [agent guide](docs/reference/agent.md) to inspect checked project data without running the application. In the verified bank example, `axioven agent context --symbol bank.api.Transfer` shows the contract and implementation sites, domain types, effects and linked tests. `axioven agent impact --symbol bank.api.Withdraw` explains why a withdrawal change can affect transfers.
 
