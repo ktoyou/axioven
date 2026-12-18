@@ -181,3 +181,6 @@ Trace project inputs through CLI, editor, Git and MCP snapshots. Limit reads bef
 
 ### Repeatable performance qualification
 Measure elapsed time and resident memory on fixed workloads with the optimized CLI. Record the first process separately from repeated processes, validate every result and preserve raw samples with tool and input identities. Refuse mismatched comparisons. Test threshold breaches and exercise workloads on CI without enforcing platform-dependent times there.
+
+### Release assembly and clean installation
+Set the workspace, CLI and VS Code client to 1.0.0. Build an optimized distribution from a locked workspace and install the CLI in an empty prefix. Verify repeatable archive assembly, versions, extracted examples, checksums and the actual packaged editor. Ship a Linux x86_64 archive through GitHub Actions and check macOS arm64 locally. Keep registry publication separate.

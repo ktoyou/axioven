@@ -1,0 +1,449 @@
+{
+  "suiteVersion": 1,
+  "inputsSha256": "38903c008f27ceebf22635de81590bed73e225bedb39bf2edd73fd993a875177",
+  "host": {
+    "os": "Darwin",
+    "kernel": "25.5.0",
+    "arch": "arm64",
+    "cpu": "Apple M4",
+    "logicalCpus": 10,
+    "memoryBytes": 17179869184,
+    "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+    "z3": "Z3 version 5.5.0 - 64 bit - build hashcode a73b5d76aeb833b3e5a7cc4be0d5d4a300994b6c",
+    "python": "3.15.2"
+  },
+  "profile": "release",
+  "repetitions": 9,
+  "executableSha256": "e22d937da72209478c17ec744f1c64ca79648d740a596ee876b4a2f2350e9337",
+  "version": "axioven 1.0.0",
+  "workloads": {
+    "checkBank": {
+      "first": {
+        "ms": 9.373667,
+        "rssBytes": 4292608
+      },
+      "repeated": [
+        {
+          "ms": 6.023125,
+          "rssBytes": 4308992
+        },
+        {
+          "ms": 5.523958,
+          "rssBytes": 4292608
+        },
+        {
+          "ms": 5.640583,
+          "rssBytes": 4358144
+        },
+        {
+          "ms": 5.383875,
+          "rssBytes": 4325376
+        },
+        {
+          "ms": 5.356584,
+          "rssBytes": 4292608
+        },
+        {
+          "ms": 5.473125,
+          "rssBytes": 4374528
+        },
+        {
+          "ms": 5.127042,
+          "rssBytes": 4325376
+        },
+        {
+          "ms": 5.790041,
+          "rssBytes": 4374528
+        },
+        {
+          "ms": 5.468792,
+          "rssBytes": 4325376
+        }
+      ],
+      "medianMs": 5.473125,
+      "p95Ms": 6.023125,
+      "peakBytes": 4374528
+    },
+    "check1000": {
+      "first": {
+        "ms": 10.894708,
+        "rssBytes": 10289152
+      },
+      "repeated": [
+        {
+          "ms": 11.331625,
+          "rssBytes": 10403840
+        },
+        {
+          "ms": 11.367417,
+          "rssBytes": 10305536
+        },
+        {
+          "ms": 11.49275,
+          "rssBytes": 10305536
+        },
+        {
+          "ms": 11.540792,
+          "rssBytes": 10436608
+        },
+        {
+          "ms": 11.550417,
+          "rssBytes": 10420224
+        },
+        {
+          "ms": 11.616625,
+          "rssBytes": 10354688
+        },
+        {
+          "ms": 11.116833,
+          "rssBytes": 10420224
+        },
+        {
+          "ms": 11.244875,
+          "rssBytes": 10387456
+        },
+        {
+          "ms": 11.85275,
+          "rssBytes": 10321920
+        }
+      ],
+      "medianMs": 11.49275,
+      "p95Ms": 11.85275,
+      "peakBytes": 10436608
+    },
+    "context": {
+      "first": {
+        "ms": 7.15475,
+        "rssBytes": 5062656
+      },
+      "repeated": [
+        {
+          "ms": 6.588167,
+          "rssBytes": 5046272
+        },
+        {
+          "ms": 6.440583,
+          "rssBytes": 5079040
+        },
+        {
+          "ms": 6.879333,
+          "rssBytes": 5111808
+        },
+        {
+          "ms": 6.492042,
+          "rssBytes": 5062656
+        },
+        {
+          "ms": 6.57525,
+          "rssBytes": 5128192
+        },
+        {
+          "ms": 6.282417,
+          "rssBytes": 5111808
+        },
+        {
+          "ms": 6.599834,
+          "rssBytes": 5079040
+        },
+        {
+          "ms": 6.544875,
+          "rssBytes": 5144576
+        },
+        {
+          "ms": 6.504875,
+          "rssBytes": 5177344
+        }
+      ],
+      "medianMs": 6.544875,
+      "p95Ms": 6.879333,
+      "peakBytes": 5177344
+    },
+    "impact": {
+      "first": {
+        "ms": 6.138292,
+        "rssBytes": 5029888
+      },
+      "repeated": [
+        {
+          "ms": 5.791666,
+          "rssBytes": 5046272
+        },
+        {
+          "ms": 5.909042,
+          "rssBytes": 5095424
+        },
+        {
+          "ms": 5.803625,
+          "rssBytes": 5062656
+        },
+        {
+          "ms": 5.804959,
+          "rssBytes": 5079040
+        },
+        {
+          "ms": 6.080875,
+          "rssBytes": 5062656
+        },
+        {
+          "ms": 5.891459,
+          "rssBytes": 5029888
+        },
+        {
+          "ms": 6.145042,
+          "rssBytes": 5062656
+        },
+        {
+          "ms": 6.119208,
+          "rssBytes": 5062656
+        },
+        {
+          "ms": 6.100375,
+          "rssBytes": 5029888
+        }
+      ],
+      "medianMs": 5.909042,
+      "p95Ms": 6.145042,
+      "peakBytes": 5095424
+    },
+    "diff": {
+      "first": {
+        "ms": 8.306666,
+        "rssBytes": 5799936
+      },
+      "repeated": [
+        {
+          "ms": 8.137417,
+          "rssBytes": 5799936
+        },
+        {
+          "ms": 8.6265,
+          "rssBytes": 5799936
+        },
+        {
+          "ms": 8.150417,
+          "rssBytes": 5799936
+        },
+        {
+          "ms": 8.615708,
+          "rssBytes": 5767168
+        },
+        {
+          "ms": 8.184708,
+          "rssBytes": 5849088
+        },
+        {
+          "ms": 8.154709,
+          "rssBytes": 5750784
+        },
+        {
+          "ms": 8.205584,
+          "rssBytes": 5783552
+        },
+        {
+          "ms": 8.046541,
+          "rssBytes": 5750784
+        },
+        {
+          "ms": 7.933083,
+          "rssBytes": 5718016
+        }
+      ],
+      "medianMs": 8.154709,
+      "p95Ms": 8.6265,
+      "peakBytes": 5849088
+    },
+    "interpret": {
+      "first": {
+        "ms": 5.6365,
+        "rssBytes": 4390912
+      },
+      "repeated": [
+        {
+          "ms": 5.456708,
+          "rssBytes": 4358144
+        },
+        {
+          "ms": 5.469709,
+          "rssBytes": 4341760
+        },
+        {
+          "ms": 5.326167,
+          "rssBytes": 4358144
+        },
+        {
+          "ms": 5.356958,
+          "rssBytes": 4358144
+        },
+        {
+          "ms": 5.583209,
+          "rssBytes": 4341760
+        },
+        {
+          "ms": 5.265791,
+          "rssBytes": 4292608
+        },
+        {
+          "ms": 5.504334,
+          "rssBytes": 4341760
+        },
+        {
+          "ms": 5.346084,
+          "rssBytes": 4325376
+        },
+        {
+          "ms": 5.175959,
+          "rssBytes": 4341760
+        }
+      ],
+      "medianMs": 5.356958,
+      "p95Ms": 5.583209,
+      "peakBytes": 4390912
+    },
+    "prove": {
+      "first": {
+        "ms": 3179.693334,
+        "rssBytes": 35749888
+      },
+      "repeated": [
+        {
+          "ms": 3230.798083,
+          "rssBytes": 35766272
+        },
+        {
+          "ms": 3184.27625,
+          "rssBytes": 35733504
+        },
+        {
+          "ms": 3202.356,
+          "rssBytes": 35782656
+        },
+        {
+          "ms": 3258.9795,
+          "rssBytes": 35782656
+        },
+        {
+          "ms": 3227.242791,
+          "rssBytes": 35749888
+        },
+        {
+          "ms": 3160.059625,
+          "rssBytes": 35717120
+        },
+        {
+          "ms": 3230.929875,
+          "rssBytes": 35717120
+        },
+        {
+          "ms": 3251.528042,
+          "rssBytes": 35717120
+        },
+        {
+          "ms": 3187.468416,
+          "rssBytes": 35766272
+        }
+      ],
+      "medianMs": 3227.242791,
+      "p95Ms": 3258.9795,
+      "peakBytes": 35782656
+    },
+    "buildNative": {
+      "first": {
+        "ms": 618.078792,
+        "rssBytes": 120668160
+      },
+      "repeated": [
+        {
+          "ms": 237.394792,
+          "rssBytes": 123977728
+        },
+        {
+          "ms": 238.244125,
+          "rssBytes": 124043264
+        },
+        {
+          "ms": 242.386042,
+          "rssBytes": 124010496
+        },
+        {
+          "ms": 242.396541,
+          "rssBytes": 124059648
+        },
+        {
+          "ms": 243.19325,
+          "rssBytes": 124043264
+        },
+        {
+          "ms": 243.477667,
+          "rssBytes": 124157952
+        },
+        {
+          "ms": 242.862083,
+          "rssBytes": 124076032
+        },
+        {
+          "ms": 243.951542,
+          "rssBytes": 123977728
+        },
+        {
+          "ms": 242.809625,
+          "rssBytes": 124026880
+        }
+      ],
+      "medianMs": 242.809625,
+      "p95Ms": 243.951542,
+      "peakBytes": 124157952
+    },
+    "runNative": {
+      "first": {
+        "ms": 7.737958,
+        "rssBytes": 1589248
+      },
+      "repeated": [
+        {
+          "ms": 7.047583,
+          "rssBytes": 1589248
+        },
+        {
+          "ms": 4.684666,
+          "rssBytes": 1589248
+        },
+        {
+          "ms": 4.071375,
+          "rssBytes": 1589248
+        },
+        {
+          "ms": 3.894917,
+          "rssBytes": 1589248
+        },
+        {
+          "ms": 3.732167,
+          "rssBytes": 1589248
+        },
+        {
+          "ms": 3.615084,
+          "rssBytes": 1589248
+        },
+        {
+          "ms": 3.534,
+          "rssBytes": 1589248
+        },
+        {
+          "ms": 3.725916,
+          "rssBytes": 1589248
+        },
+        {
+          "ms": 3.48925,
+          "rssBytes": 1589248
+        }
+      ],
+      "medianMs": 3.732167,
+      "p95Ms": 7.047583,
+      "peakBytes": 1589248
+    }
+  },
+  "measuredAt": "2026-12-18T19:57:53.403098+00:00",
+  "comparison": {
+    "baselineSha256": "6291fadd5c7bec17e013dd7a66cd514e32acdfa7ffc9934601fb7b9375b791fb",
+    "failures": []
+  }
+}

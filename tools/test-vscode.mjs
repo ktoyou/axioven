@@ -16,9 +16,12 @@ import { fileURLToPath } from "node:url";
 const root = fileURLToPath(new URL("../", import.meta.url));
 const dev = resolve(root, "editors/vscode");
 const packaged = process.argv.includes("--packaged");
-const binary = join(
-  root,
-  packaged ? "target/release/axioven" : "target/debug/axioven",
+const binary = resolve(
+  process.env.AXIOVEN_BIN ??
+    join(
+      root,
+      packaged ? "target/distribution/release/axioven" : "target/debug/axioven",
+    ),
 );
 const cli =
   process.env.VSCODE_BIN ??
@@ -33,7 +36,12 @@ if (
 const temp = mkdtempSync(join(tmpdir(), "axioven-vscode-"));
 let extension = dev;
 if (packaged) {
-  const archive = join(root, "target/axioven-0.7.0.vsix");
+  const { version } = JSON.parse(
+    readFileSync(join(dev, "package.json"), "utf8"),
+  );
+  const archive =
+    process.env.AXIOVEN_VSIX ??
+    join(root, "target", "axioven-" + version + ".vsix");
   const result = spawnSync("unzip", ["-q", archive, "-d", temp], {
     encoding: "utf8",
   });

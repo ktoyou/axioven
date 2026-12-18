@@ -64,10 +64,7 @@ impl Drop for Project {
 #[test]
 fn cli() {
     let p = Project::new("cli");
-    assert_eq!(
-        p.command(&["--version"], true).stdout,
-        b"axioven 1.0.0-rc.1\n"
-    );
+    assert_eq!(p.command(&["--version"], true).stdout, b"axioven 1.0.0\n");
     p.command(&["new", "bank"], false);
     assert_eq!(p.command(&["run"], true).stdout, b"Hello, Axioven!\n");
     p.command(&["verify", "--strict"], true);

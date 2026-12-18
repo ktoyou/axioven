@@ -1,4 +1,12 @@
-# Axioven 1.0 · Performance qualification
+# Axioven 1.0 · 1.0.0 distribution candidate
+
+[Performance CI](https://github.com/ktoyou/axioven/actions/runs/50375201134) passed the workload checks and both live brokers. The CLI, locked workspace and extension now report 1.0.0. A fresh Cargo install passed all 20 conformance and input checks. A default rebuild embedded absolute Cargo and generated source paths. The [distribution build](../tools/build_release.py) remaps them. Two independent optimized builds on macOS arm64 then matched byte for byte. Their SHA-256 is e22d937da72209478c17ec744f1c64ca79648d740a596ee876b4a2f2350e9337.
+
+Two archive assemblies matched. The extracted command passed all 20 checks and both bank cases. The normalized VSIX with the extracted command passed an isolated VS Code 1.143.1 session, including E1001 recovery, formatting, symbol navigation, a contract breakpoint at line 6 and output 80. The [measured distribution](../benchmarks/v1/macos-arm64-1.0.json) passed all nine comparison thresholds against 0.9.
+
+Local checks passed formatting, Clippy, workspace and example builds, 174 ordinary Rust tests, 212 Rust tests with each of Z3 5.5.0 and 4.13.3, 52 Node tests, four benchmark policy tests, three package tests and all ten project format checks. Next, inspect the Linux workflow archive, complete public installation guidance and verify the release commit before tagging.
+
+## Historical Performance qualification
 
 The [input limits run](https://github.com/ktoyou/axioven/actions/runs/50374370524) passed both jobs. The [driver](../tools/benchmark.py) ran the saved optimized 0.9 binary and optimized 1.0.0-rc.1 on an Apple M4 with 16 GiB RAM. Each of nine workloads validated one first launch and nine repeats. No time or resident-memory threshold was exceeded against the [0.9 reference](../benchmarks/v1/macos-arm64-0.9.json). The candidate median was 11.86 ms for checking 1000 functions and 3382.34 ms for strict proof of the verified bank's 19 obligations with Z3 5.5.0. These measurements describe this host.
 

@@ -67,3 +67,5 @@ The [agent guide](../docs/reference/agent.md) connects TOOL-AGENT-010 through TO
 - [REL-SEC-002](../specs/1.0/security.md) → bounded snapshot and compiler inputs, defense in depth for publication, dependency review and explicit host obligations.
 
 - [REL-PERF-003](../specs/1.0/performance.md) → validated command workloads, first and repeated measurements, peak resident memory, comparison and regression handling.
+
+- [REL-DIST-004](../specs/1.0/distribution.md) → version-aligned compiler and VS Code client, reproducible archive assembly, checksums, installation, host qualification and operational release gates.

@@ -32,3 +32,21 @@ The [0.9 comparison input](../../benchmarks/v1/macos-arm64-0.9.json) was measure
 The first sample includes process startup and can benefit from previous filesystem activity. The median and nearest-rank p95 use nine subsequent processes by default. With nine samples p95 is the slowest repeat. Peak bytes use the highest wait4 resident measurement including the first sample. The OS may include descendants in its peak accounting. This does not measure total concurrent memory. Subprocess validation and reading the output file happen after timing.
 
 The [comparison policy](../../specs/1.0/performance.md) flags a median above 1.5 times the reference plus 5 ms, or a peak above 1.25 times the reference plus 4 MiB. The tool recomputes summaries from raw samples. It records a failed comparison and exits nonzero. Repeat under controlled load and investigate before accepting a new reference. CI checks the workloads without applying workstation thresholds.
+
+## Axioven 1.0.0 on macOS arm64
+
+The [raw 1.0.0 report](../../benchmarks/v1/macos-arm64-1.0.json) and [0.9 measurements](../../benchmarks/v1/macos-arm64-0.9.json) use the same source fingerprint, an Apple M4 with 10 logical CPUs and 16 GiB RAM, Darwin 25.5.0, rustc 1.100.1, Z3 5.5.0 and Python 3.15.2. The measured release command came from the macOS distribution archive built with `python3 -B tools/build_release.py`. Each workload ran once and then nine times. Values are rounded for display.
+
+| Workload | 0.9 median ms | 1.0 first ms | 1.0 median ms | 1.0 p95 ms | 1.0 peak MiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| checkBank | 5.54 | 9.37 | 5.47 | 6.02 | 4.17 |
+| check1000 | 12.04 | 10.89 | 11.49 | 11.85 | 9.95 |
+| context | 7.20 | 7.15 | 6.54 | 6.88 | 4.94 |
+| impact | 6.66 | 6.14 | 5.91 | 6.15 | 4.86 |
+| diff | 8.80 | 8.31 | 8.15 | 8.63 | 5.58 |
+| interpret | 5.85 | 5.64 | 5.36 | 5.58 | 4.19 |
+| prove | 3390.92 | 3179.69 | 3227.24 | 3258.98 | 34.12 |
+| buildNative | 252.19 | 618.08 | 242.81 | 243.95 | 118.41 |
+| runNative | 4.35 | 7.74 | 3.73 | 7.05 | 1.52 |
+
+No measured workload crossed a review threshold. The strict proof dominated elapsed time. The native compiler required the largest resident peak. Short runs include startup overhead, so these numbers should not be used to predict throughput or claim a speedup.

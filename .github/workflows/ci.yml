@@ -52,6 +52,34 @@ jobs:
       - run: cd examples/lifecycle && ../../target/debug/axioven test && ../../target/debug/axioven verify --solver z3 --strict
       - run: cd examples/batch && ../../target/debug/axioven test && ../../target/debug/axioven verify --solver z3 --strict
 
+  distribution:
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+      - run: rustup toolchain install stable && rustup default stable
+      - name: Assemble and verify the optimized Linux command
+        run: |
+          python3 -B tools/build_release.py
+          python3 -B tools/test_package.py
+          python3 -B tools/package.py --output-dir target/dist
+          (cd target/dist && sha256sum --check SHA256SUMS)
+          mkdir -p "$RUNNER_TEMP/installed"
+          tar -xzf target/dist/axioven-*-linux-x86_64.tar.gz --strip-components=1 -C "$RUNNER_TEMP/installed"
+          AXIOVEN_BIN="$RUNNER_TEMP/installed/bin/axioven" node --test tools/compatibility.test.mjs tools/limits.test.mjs
+          cd "$RUNNER_TEMP/installed/examples/verified"
+          ../../bin/axioven check
+          ../../bin/axioven test
+          ../../bin/axioven run
+      - uses: actions/upload-artifact@v7
+        with:
+          name: axioven-linux-x86_64
+          path: target/dist/
+          if-no-files-found: error
+          compression-level: 0
+
   brokers:
     runs-on: ubuntu-latest
     timeout-minutes: 15

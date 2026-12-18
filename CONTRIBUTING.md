@@ -37,6 +37,8 @@ Use Python 3.9 or later on macOS or Linux for the [performance checks](docs/refe
 
 For editor changes run the [isolated VS Code integration test](editors/vscode/README.md#development). Its workspace contains only the copied bank manifest, contract and two implementation files. The temporary profile uses separate settings and extensions. Test the packaged artifact with the release CLI before distribution.
 
+For distribution run the [release procedure](docs/reference/releasing.md). The distribution build remaps local source paths before archiving. Keep the ordinary workspace build for development and host examples.
+
 ## Message delivery
 
 Workspace tests use librdkafka's local protocol cluster and require loopback access. Building the bundled native client needs a C toolchain and make. The separate brokers CI job starts disposable Apache Kafka and RabbitMQ containers. To reproduce it, configure AXIOVEN_KAFKA and AXIOVEN_AMQP for isolated test services with topic and queue creation enabled. The tests create uniquely named resources. Use the same command as CI.

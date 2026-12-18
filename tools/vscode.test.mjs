@@ -8,6 +8,15 @@ const root = resolve("editors/vscode");
 const read = (name) => JSON.parse(readFileSync(resolve(root, name), "utf8"));
 const manifest = read("package.json");
 const contributions = manifest.contributes;
+test("compiler and installable editor agree on the release version", () => {
+  const workspace = readFileSync("Cargo.toml", "utf8").match(
+    /^version = "([^"]+)"$/m,
+  )[1];
+  assert.equal(manifest.version, workspace);
+  const lock = read("package-lock.json");
+  assert.equal(lock.version, workspace);
+  assert.equal(lock.packages[""].version, workspace);
+});
 test("local editor activation and debugger registration", () => {
   assert.equal(manifest.capabilities.untrustedWorkspaces.supported, false);
   assert.equal(manifest.capabilities.virtualWorkspaces.supported, false);
