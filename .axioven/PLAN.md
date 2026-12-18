@@ -175,3 +175,6 @@ Rebuild the optimized workspace and application hosts. Compare graph and context
 
 ### 1.0 compatibility contract and conformance
 Preserve the accepted 0.9 source language, project layout, public commands, diagnostic identities and JSON v1. Capture the old executable's behavior before rebuilding. Introduce a version query suitable for clients and a frozen, versioned corpus. Exercise positive, negative and migration fixtures with the development binary and a clean install. Record profile boundaries for hosts, generated programs, optional solvers and tooling.
+
+### Security review and resource limits
+Trace project inputs through CLI, editor, Git and MCP snapshots. Limit reads before parsing and bound aggregate source work. Recheck regular-file and size assumptions at publication. Exercise oversized and malformed inputs, symlink rejection, solver failure and protocol recovery. Audit locked production dependencies, review host trust assumptions and record dispositions.

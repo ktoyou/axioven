@@ -45,6 +45,7 @@ fn from_documents(
     mut docs: BTreeMap<PathBuf, String>,
 ) -> Result<Snapshot, Value> {
     let mut sources = Sources::default();
+    let mut budget = project::Budget::default();
     for (prefix, owner) in &packages {
         for dir in ["specs", "src"] {
             let folder = prefix.join(dir);
@@ -63,6 +64,9 @@ fn from_documents(
                 let text = docs
                     .remove(&path)
                     .ok_or_else(|| invalid("Missing source"))?;
+                budget
+                    .source(text.len())
+                    .map_err(|e| invalid(&e.to_string()))?;
                 sources.add_owned(name.into(), text, Some(owner.clone()));
             }
         }

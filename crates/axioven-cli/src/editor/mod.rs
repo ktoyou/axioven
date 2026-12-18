@@ -31,6 +31,15 @@ struct Workspace {
     published: BTreeSet<PathBuf>,
 }
 impl Workspace {
+    fn fits(&self, path: &Path, text: &str) -> bool {
+        let mut budget = project::Budget::default();
+        budget.source(text.len()).is_ok()
+            && self
+                .open
+                .iter()
+                .all(|(p, doc)| p == path || budget.source(doc.text.len()).is_ok())
+    }
+
     fn uri(&self, path: &Path) -> String {
         self.open
             .get(path)
@@ -154,6 +163,9 @@ impl Server {
         let Ok(candidate) = axiovenc::format_document(&sources, selected) else {
             return error(id, -32803, "Fix project errors before formatting");
         };
+        if project::Budget::check(&candidate).is_err() {
+            return error(id, -32803, "Formatted project exceeds source limits");
+        }
         let Some((_, new)) = candidate.documents().find(|(p, _)| root.join(p) == path) else {
             return error(id, -32602, "Unknown document");
         };
@@ -183,6 +195,9 @@ impl Server {
                 if workspace.open.contains_key(&path) {
                     return None;
                 }
+                if !workspace.fits(&path, text) {
+                    return Some(vec![log("Open documents exceed project limits")]);
+                }
                 workspace.open.insert(
                     path,
                     Document {
@@ -193,12 +208,17 @@ impl Server {
                 );
             }
             "textDocument/didChange" => {
-                let old = workspace.open.get_mut(&path)?;
+                let old = workspace.open.get(&path)?;
                 let version = doc["version"].as_i64()?;
                 if version <= old.version {
                     return None;
                 }
-                old.text = text::edited(&old.text, &params["contentChanges"])?;
+                let text = text::edited(&old.text, &params["contentChanges"])?;
+                if !workspace.fits(&path, &text) {
+                    return Some(vec![log("Open documents exceed project limits")]);
+                }
+                let old = workspace.open.get_mut(&path)?;
+                old.text = text;
                 old.version = version;
             }
             "textDocument/didClose" => {

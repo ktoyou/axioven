@@ -20,7 +20,10 @@ pub fn publish(changes: &[(&str, &str, &str)]) -> io::Result<()> {
     for (i, &(name, old, new)) in changes.iter().enumerate() {
         let path = Path::new(name);
         let meta = fs::symlink_metadata(path)?;
-        if !meta.is_file() || meta.permissions().readonly() || fs::read_to_string(path)? != old {
+        if !meta.is_file()
+            || meta.permissions().readonly()
+            || crate::project::read_text(path, old.len())? != old
+        {
             return Err(io::Error::other(format!(
                 "Refusing to overwrite changed or read-only file {name}"
             )));
@@ -43,7 +46,7 @@ pub fn publish(changes: &[(&str, &str, &str)]) -> io::Result<()> {
         file.sync_all()?;
     }
     for (mut item, &(_, old, _)) in pending.into_iter().zip(changes) {
-        if !fs::symlink_metadata(&item.path)?.is_file() || fs::read_to_string(&item.path)? != old {
+        if crate::project::read_text(&item.path, old.len())? != old {
             return Err(io::Error::other(format!(
                 "Source changed during formatting at {}",
                 item.path.display()

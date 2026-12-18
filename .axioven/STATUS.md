@@ -1,4 +1,12 @@
-# Axioven 1.0 · Compatibility and migration
+# Axioven 1.0 · Input limits and deployment review
+
+[Compatibility CI](https://github.com/ktoyou/axioven/actions/runs/50373310344) passed both jobs. The [security review](../docs/reference/security.md) documents findings and deployment obligations. Bounded source and manifest readers, aggregate snapshot budgets, limited Git subprocess reads, editor preflight and E1004 now reject excessive inputs. A large MCP response and an oversized request both produced protocol errors, followed by a successful ping in the same process.
+
+Formatting, Clippy, locked builds, 174 ordinary Rust tests, 51 Node tests and all ten project format checks passed locally. The optimized CLI passed all 20 conformance and input checks. RustSec found no listed vulnerabilities or warnings among 275 locked entries. npm reported zero known issues for the extension's production dependency tree. This was an internal review with point-in-time advisory checks. External isolation remains essential for untrusted code.
+
+Next, measure release workloads and define a repeatable comparison policy.
+
+## Historical Compatibility and migration
 
 The owner approved the 0.9 language, project, public command, diagnostic and JSON v1 compatibility boundary on 18 December 2026. The [language reference](../specs/1.0/language.md) and [migration guide](../docs/reference/migration.md) identify the supported profiles and limitations. The workspace is at 1.0.0-rc.1 during release qualification.
 

@@ -1,0 +1,36 @@
+# Security and deployment review · 1.0
+
+This maintainer review covers the compiler, CLI, project queries, application adapters and VS Code client. It combines source review with process tests on 18 December 2026. There was no independent penetration test or certification. The supported deployment is a trusted local project or an isolated build worker. An untrusted, multi-tenant network service needs its own review.
+
+## Findings and controls
+
+| Boundary | Finding | Disposition and evidence |
+| --- | --- | --- |
+| Source and package loading | A small editor or agent request could read an unbounded project. A size check on a path alone misses growing files. | Fixed in [shared project reads](../../crates/axioven-cli/src/project.rs). Budget each source, aggregate, directory traversal, manifest and overlay. Test the exact boundary, an extra byte and symlinks in [input checks](../../tools/limits.test.mjs). |
+| Local Git comparison | Capturing a whole subprocess response before measuring it could exhaust memory. | Fixed with a bounded pipe, child termination and wait on overflow. Read only the fixed HEAD tree and regular blobs. Reject missing objects and large revisions. [Git reader](../../crates/axioven-cli/src/changes/git.rs). |
+| Tokenization and parsing | A punctuation-heavy file can expand to many tokens before a parser limit applies. | Fixed with E1004 at the first excess token. Existing expression, type and block limits reject deep syntax. The interpreter retains its combined depth bound. |
+| Formatting and package edits | A different file could appear between staging and replacement. | Bounded preflight and rereads reject changed contents, non-regular files and read-only input. Staging preserves permissions. Publication is per file. Require exclusive control of parent directories during writes. [Publication](../../crates/axioven-cli/src/publish.rs). |
+| Build and foreign calls | The backend and linker execute with host permissions. Foreign callers supply raw ABI data. | Use trusted PATH entries, private staging and [generated C headers](../../specs/runtime/ffi.md). Build checks reject unsupported nodes and occupied explicit outputs. Keep host and artifact lifetimes separate. |
+| Z3 | A missing executable, timeout or malformed answer could be mistaken for evidence. | The [solver adapter](../../crates/axiovenc/src/proof/backend.rs) bounds scripts, output and wait time. No proof on failure. Replay a candidate violation before reporting it. Trust the selected solver and its environment. |
+| Protocols and secrets | Structured reports can disclose project metadata. An agent could try to select a different path or execute a command. | [MCP](../../specs/tooling/mcp.md) uses a fixed working directory and closed tool schemas. [Editor activation](../../editors/vscode/extension.cjs) requires a trusted workspace. The debugger executes code. Secret payloads remain opaque. Ordinary source, names, claims, reasons and proof witnesses can be sensitive. |
+| Hosts and delivery | A local caller can reach a loopback port. A disconnected request can still commit. Delivery can repeat. | Use explicit route registration, admission and I/O limits, keyed retries, transactional inbox and outbox, broker acknowledgements and graceful draining. Use isolated accounts and durable storage. See [host boundaries](application.md) and [delivery assumptions](distributed.md). |
+
+## Operational limits
+
+* Each manifest has a 1 MiB budget. Each source has 16 MiB. A snapshot permits 4096 sources and 64 MiB total, including resolved libraries. Discovery visits at most 65536 entries across source directories. Git listings have a 32 MiB cap. One lexical pass permits 262144 tokens before EOF. Split large inputs before retrying. These are implementation limits under [REL-SEC-002](../../specs/1.0/security.md).
+* Editor and debugger frames have an 8 KiB header and 16 MiB input budget. MCP accepts a 1 MiB frame and returns up to 16 MiB. The JSON application body limit is 64 KiB. Transport limits do not bound an application's heap, output or CPU time.
+* Use a dedicated process, an unprivileged user, a private checkout and scratch directory. Restrict CPU time, resident memory, subprocess counts, output, network and credentials externally. Keep executable lookup paths outside project control. Do not mount writable host secrets inside a build worker.
+* A service exposed beyond a trusted host needs authenticated identity, authorization per operation, encryption, quotas, controlled tracing, tested recovery and an explicit retention policy. The bundled listeners are loopback examples. Do not forward them to a public address. Never accept a client-supplied identity as authentication.
+
+## Dependency evidence
+
+The locked workspace was checked with cargo-audit 0.23.0 against [RustSec revision d1dd20e](https://github.com/RustSec/advisory-db/commit/d1dd20eee77ca1ca60ed63d7bc9c0d1db691e284). The scan examined 275 locked entries against 1662 advisories and reported zero vulnerabilities and zero warnings. npm reported zero known issues for nine production entries in the VS Code package. These results are point-in-time checks. They do not cover the host toolchain, broker images, new advisories or arbitrary external extensions.
+
+```sh
+cargo install cargo-audit --version 0.23.0 --locked
+cargo audit
+npm audit --prefix editors/vscode --omit=dev
+node --test tools/limits.test.mjs tools/mcp.test.mjs
+```
+
+Recheck dependencies for each release. Investigate every advisory against the actual selected features and record remediation or an explicit risk disposition. Do not publish a release with unresolved critical findings.

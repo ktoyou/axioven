@@ -16,6 +16,7 @@ pub fn command(args: &[String], out: &mut impl Write) -> Result<bool, Value> {
     }
     let original = load()?;
     let candidate = axiovenc::format_project(&original).map_err(|e| e.json(&original))?;
+    crate::project::Budget::check(&candidate).map_err(issue)?;
     let changes = original
         .documents()
         .zip(candidate.documents())

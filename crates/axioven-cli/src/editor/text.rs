@@ -82,14 +82,16 @@ pub(super) fn edited(original: &str, changes: &Value) -> Option<String> {
         if let Some(range) = change.get("range") {
             let start = offset(&result, &range["start"])?;
             let end = offset(&result, &range["end"])?;
-            if start > end {
+            if start > end
+                || result.len() - (end - start) + text.len() > crate::project::SOURCE_BYTES
+            {
                 return None;
             }
             result.replace_range(start..end, text);
         } else {
             result = text.into();
         }
-        if result.len() > 16 * 1024 * 1024 {
+        if result.len() > crate::project::SOURCE_BYTES {
             return None;
         }
     }

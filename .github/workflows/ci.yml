@@ -15,7 +15,7 @@ jobs:
         run: |
           prefix="$(mktemp -d)"
           cargo install --locked --debug --path crates/axioven-cli --target-dir "$PWD/target" --root "$prefix"
-          AXIOVEN_BIN="$prefix/bin/axioven" node --test tools/compatibility.test.mjs
+          AXIOVEN_BIN="$prefix/bin/axioven" node --test tools/compatibility.test.mjs tools/limits.test.mjs
       - name: Run application hosts against temporary loopback ports and a disposable ledger
         run: |
           cargo build --locked -p axioven-sqlite --example ledger -p axioven-rpc --example rpc_call

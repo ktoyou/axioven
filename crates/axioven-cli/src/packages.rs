@@ -4,7 +4,6 @@ use axiovenc::Package;
 use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet},
-    fs,
     io::{self, Write},
     path::{Component, Path, PathBuf},
     sync::Arc,
@@ -54,9 +53,13 @@ fn read(root: &Path, relative: &Path) -> io::Result<String> {
     if !path.is_file() {
         return Err(invalid(format!("Missing manifest at {}", path.display())));
     }
-    fs::read_to_string(&path).map_err(|e| invalid(format!("{} ({e})", path.display())))
+    crate::project::read_text(&path, crate::project::MANIFEST_BYTES)
+        .map_err(|e| invalid(format!("{} ({e})", path.display())))
 }
 fn parse(raw: &str) -> io::Result<DocumentMut> {
+    if raw.len() > crate::project::MANIFEST_BYTES {
+        return Err(invalid("Manifest exceeds 1 MiB"));
+    }
     raw.parse().map_err(|e: toml_edit::TomlError| {
         invalid(format!("Invalid axioven.toml ({})", e.message()))
     })

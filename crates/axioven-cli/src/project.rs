@@ -3,8 +3,62 @@ use axiovenc::Sources;
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs, io,
+    io::Read,
     path::{Path, PathBuf},
 };
+
+pub const MANIFEST_BYTES: usize = 1024 * 1024;
+pub const SOURCE_BYTES: usize = 16 * 1024 * 1024;
+const PROJECT_BYTES: usize = 64 * 1024 * 1024;
+const SOURCES: usize = 4096;
+const ENTRIES: usize = 65_536;
+
+#[derive(Default)]
+pub struct Budget {
+    files: usize,
+    bytes: usize,
+    entries: usize,
+}
+impl Budget {
+    pub fn check(sources: &Sources) -> io::Result<()> {
+        let mut budget = Self::default();
+        sources
+            .documents()
+            .try_for_each(|(_, text)| budget.source(text.len()))
+    }
+
+    pub fn source(&mut self, len: usize) -> io::Result<()> {
+        if len > SOURCE_BYTES {
+            return Err(io::Error::other("Source exceeds 16 MiB"));
+        }
+        if self.files >= SOURCES || len > PROJECT_BYTES - self.bytes {
+            return Err(io::Error::other("Project exceeds 4096 sources or 64 MiB"));
+        }
+        self.files += 1;
+        self.bytes += len;
+        Ok(())
+    }
+}
+
+// Bound the actual stream too. A size observed before opening is only a preflight.
+pub fn read_text(path: &Path, limit: usize) -> io::Result<String> {
+    let meta = fs::symlink_metadata(path)?;
+    if !meta.is_file() {
+        return Err(io::Error::other("Expected a regular file"));
+    }
+    let oversize = || io::Error::other(format!("Input exceeds {limit} bytes"));
+    if meta.len() > limit as u64 {
+        return Err(oversize());
+    }
+    let mut text = String::new();
+    fs::File::open(path)?
+        .take(limit as u64 + 1)
+        .read_to_string(&mut text)?;
+    if text.len() > limit {
+        return Err(oversize());
+    }
+    Ok(text)
+}
 
 pub struct Document {
     pub version: i64,
@@ -51,7 +105,12 @@ pub fn root_for(path: &Path, roots: &[PathBuf]) -> Option<PathBuf> {
     chosen
 }
 
-fn discover(root: &Path, dir: &str, paths: &mut BTreeSet<PathBuf>) -> io::Result<()> {
+fn discover(
+    root: &Path,
+    dir: &str,
+    paths: &mut BTreeSet<PathBuf>,
+    budget: &mut Budget,
+) -> io::Result<()> {
     let mut pending = vec![PathBuf::from(dir)];
     while let Some(folder) = pending.pop() {
         let path = root.join(&folder);
@@ -68,7 +127,14 @@ fn discover(root: &Path, dir: &str, paths: &mut BTreeSet<PathBuf>) -> io::Result
             }
             Err(e) => return Err(e),
         }
-        let mut entries = fs::read_dir(path)?.collect::<io::Result<Vec<_>>>()?;
+        let mut entries = Vec::new();
+        for entry in fs::read_dir(path)? {
+            if budget.entries == ENTRIES {
+                return Err(io::Error::other("Project exceeds 65536 directory entries"));
+            }
+            budget.entries += 1;
+            entries.push(entry?);
+        }
         entries.sort_by_key(|e| e.file_name());
         for entry in entries {
             let path = folder.join(entry.file_name());
@@ -104,11 +170,12 @@ pub fn snapshot_with_packages(
     }
     let mut sources = Sources::default();
     let graph = crate::packages::resolve(root, None)?;
+    let mut budget = Budget::default();
     for (prefix, owner) in &graph {
         let package_root = root.join(prefix);
         for dir in ["specs", "src"] {
             let mut paths = BTreeSet::new();
-            discover(&package_root, dir, &mut paths)?;
+            discover(&package_root, dir, &mut paths, &mut budget)?;
             for path in overlays.keys() {
                 if let Ok(rel) = path.strip_prefix(&package_root)
                     && rel.starts_with(dir)
@@ -129,9 +196,10 @@ pub fn snapshot_with_packages(
                 let file = package_root.join(&rel);
                 let text = match overlays.get(&file) {
                     Some(doc) => doc.text.clone(),
-                    None => fs::read_to_string(file)
+                    None => read_text(&file, SOURCE_BYTES)
                         .map_err(|e| io::Error::other(format!("{path}: {e}")))?,
                 };
+                budget.source(text.len())?;
                 sources.add_owned(
                     prefix.join(path).to_string_lossy().into_owned(),
                     text,
@@ -141,4 +209,19 @@ pub fn snapshot_with_packages(
         }
     }
     Ok((sources, graph))
+}
+
+#[test]
+fn snapshot_budgets_are_inclusive_and_reject_before_charging() {
+    let mut budget = Budget::default();
+    assert!(budget.source(SOURCE_BYTES + 1).is_err());
+    for _ in 0..4 {
+        budget.source(SOURCE_BYTES).unwrap();
+    }
+    assert!(budget.source(1).is_err());
+    for _ in 4..SOURCES {
+        budget.source(0).unwrap();
+    }
+    assert!(budget.source(0).is_err());
+    assert_eq!((budget.bytes, budget.files), (PROJECT_BYTES, SOURCES));
 }

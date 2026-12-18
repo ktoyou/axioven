@@ -115,6 +115,14 @@ pub fn lex(file: SourceId, input: &str) -> Result<Vec<Token>> {
                 TokenKind::Symbol
             }
         };
+        if tokens.len() == 262_144 {
+            return Err(error(
+                "E1004",
+                "lexer",
+                at(it.peek().map_or(input.len(), |p| p.0)),
+                "Lexical input exceeds 262144 tokens",
+            ));
+        }
         tokens.push(Token {
             kind,
             text,
