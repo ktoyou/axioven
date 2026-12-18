@@ -1,4 +1,12 @@
-# Axioven 0.9.0-dev · AI-Native Tooling acceptance
+# Axioven 1.0 · Compatibility and migration
+
+The owner approved the 0.9 language, project, public command, diagnostic and JSON v1 compatibility boundary on 18 December 2026. The [language reference](../specs/1.0/language.md) and [migration guide](../docs/reference/migration.md) identify the supported profiles and limitations. The workspace is at 1.0.0-rc.1 during release qualification.
+
+The saved 0.9.0-dev executable from bc27e08 passed all 13 legacy checks, including old markers, ten projects, diagnostic locations and arithmetic faults. The new CLI and an installation in a separate empty prefix each passed all 14 conformance checks, including machine-readable version discovery. Formatting, Clippy, locked builds, 173 ordinary Rust tests, 45 Node tests and all ten project format checks passed locally. CI now runs the same corpus against an installed executable. CODEOWNERS identifies the repository owner for review. Enforcing required reviews remains a hosting setting.
+
+Next, review input handling, compiler and service resource boundaries, external dependencies and file publication.
+
+## Historical AI-Native Tooling acceptance
 
 The [MCP implementation run](https://github.com/ktoyou/axioven/actions/runs/49783396812) passed both jobs, including RabbitMQ requeue and Kafka redelivery against real services. The [agent guide](../docs/reference/agent.md) covers the nine CLI-backed tools and how to review a proposed withdrawal rule without editing an approved contract.
 

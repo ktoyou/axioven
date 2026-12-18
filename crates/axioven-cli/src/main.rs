@@ -22,7 +22,7 @@ use std::{
     process::ExitCode,
 };
 
-const USAGE: &str = "axioven --version | mcp | agent graph | agent context [--symbol NAME] | agent constraints --symbol NAME | agent impact --symbol NAME | agent diagnostics | spec diff|propose [--against DIR|--stdin] [--reason TEXT] | audit [--tests] [--solver z3] [--strict] | invoke NAME | openapi NAME... | serve IP:PORT NAME... | grpc IP:PORT NAME... | ws IP:PORT NAME... | lsp | debug | doc [--format json] | package (list | add DIR | remove NAME) [--format json] | fmt [--check] [--format json] | new NAME | check [--format json] | build [--target native|wasm] [--output FILE] [--format json] | build --target c-lib --export NAME --output DIR [--format json] | run [--engine ir] | test [--format json] | verify [--solver z3] [--strict] [--format json]";
+const USAGE: &str = "axioven --version [--format json] | mcp | agent graph | agent context [--symbol NAME] | agent constraints --symbol NAME | agent impact --symbol NAME | agent diagnostics | spec diff|propose [--against DIR|--stdin] [--reason TEXT] | audit [--tests] [--solver z3] [--strict] | invoke NAME | openapi NAME... | serve IP:PORT NAME... | grpc IP:PORT NAME... | ws IP:PORT NAME... | lsp | debug | doc [--format json] | package (list | add DIR | remove NAME) [--format json] | fmt [--check] [--format json] | new NAME | check [--format json] | build [--target native|wasm] [--output FILE] [--format json] | build --target c-lib --export NAME --output DIR [--format json] | run [--engine ir] | test [--format json] | verify [--solver z3] [--strict] [--format json]";
 fn issue(message: impl ToString) -> Value {
     json!({"schemaVersion":1,"code":"E0001","phase":"project","severity":"error","message":message.to_string(),"location":null,"related":[],"details":{}})
 }
@@ -160,6 +160,17 @@ fn dispatch(args: &[String], json: bool) -> Result<bool, Value> {
         ("fmt", _) => return format::command(rest, &mut out),
         ("--version", []) => {
             writeln!(out, "axioven {}", env!("CARGO_PKG_VERSION")).map_err(issue)?
+        }
+        ("--version", [flag, style]) if flag == "--format" && style == "json" => {
+            let version = json!({
+                "schemaVersion": 1,
+                "name": "axioven",
+                "version": env!("CARGO_PKG_VERSION"),
+                "languageVersion": 1,
+                "reportVersion": 1,
+                "compatibleSince": "0.9.0-dev"
+            });
+            writeln!(out, "{version}").map_err(issue)?
         }
         ("--help", []) => writeln!(out, "{USAGE}").map_err(issue)?,
         ("new", [name]) => create(name).map_err(issue)?,

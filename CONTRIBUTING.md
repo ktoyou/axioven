@@ -6,6 +6,7 @@ cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 cargo build --workspace
+node --test tools/compatibility.test.mjs
 cargo build --locked -p axioven-sqlite --example ledger -p axioven-rpc --example rpc_call
 cargo run --locked -p axioven-sqlite --example checkout
 node --test tools/application.test.mjs
@@ -17,6 +18,8 @@ for marker in examples/*/axioven.toml; do
     (cd "$(dirname "$marker")" && ../../target/debug/axioven fmt --check) || exit 1
 done
 ```
+
+The [language and compatibility contract](specs/1.0/compatibility.md) has a [frozen 0.9 corpus](conformance/v1/baseline.json). Set AXIOVEN_BIN to an installed executable to run the same checks from this checkout. Keep earlier expected behavior under owner review. Never regenerate the baseline with the compiler under test.
 
 Unix integration tests compile and run independent C11 clients with cc and pthreads. The optional target and solver checks in CI require Node with WASI Preview 1 support and Z3 on PATH.
 

@@ -11,6 +11,11 @@ jobs:
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
       - run: cargo build --workspace
+      - name: Install into an empty prefix and verify the 1.x language contract
+        run: |
+          prefix="$(mktemp -d)"
+          cargo install --locked --debug --path crates/axioven-cli --target-dir "$PWD/target" --root "$prefix"
+          AXIOVEN_BIN="$prefix/bin/axioven" node --test tools/compatibility.test.mjs
       - name: Run application hosts against temporary loopback ports and a disposable ledger
         run: |
           cargo build --locked -p axioven-sqlite --example ledger -p axioven-rpc --example rpc_call

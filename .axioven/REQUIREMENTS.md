@@ -61,3 +61,5 @@ The [distributed systems guide](../docs/reference/distributed.md) connects RUNTI
 - [TOOL-MCP-013](../specs/tooling/mcp.md) → single-project MCP stdio service, CLI parity, request isolation and bounded, read-only candidate review
 
 The [agent guide](../docs/reference/agent.md) connects TOOL-AGENT-010 through TOOL-MCP-013. The [agent and evidence suite](../crates/axioven-cli/tests/agent.rs), [revision comparisons](../crates/axioven-cli/tests/changes.rs) and [MCP process tests](../tools/mcp.test.mjs) cover the CLI and the local server. Formal status remains scoped to the verifier's obligations.
+
+- [REL-COMPAT-001](../specs/1.0/compatibility.md) and [LANG-V1-001](../specs/1.0/language.md) → owner-approved 1.x boundary, 0.9 compatibility corpus and observable command and language behavior.

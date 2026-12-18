@@ -1,0 +1,473 @@
+{
+  "baseline": "bc27e08a7bdbd4bc5021bd4e58bb1db88a4e0a6b",
+  "version": "0.9.0-dev",
+  "languageVersion": 1,
+  "projects": {
+    "bank": {
+      "output": "80\n",
+      "declarations": [
+        ["spec", "withdraw", "withdraw(balance: Int, amount: Int) -> Int"]
+      ],
+      "requirements": ["withdraw.1", "withdraw.2", "withdraw.3", "withdraw.4"],
+      "missingProofs": 4,
+      "tests": [],
+      "packages": ["bank"]
+    },
+    "batch": {
+      "output": "2\n",
+      "declarations": [
+        ["value", "bank.batch.Money", "bank.batch.Money based on Decimal"],
+        [
+          "spec",
+          "bank.batch.ReadyCount",
+          "bank.batch.ReadyCount(amounts: List<bank.batch.Money>, limit: bank.batch.Money) -> count: Int"
+        ]
+      ],
+      "requirements": [
+        "bank.batch.ReadyCount.loop.1.invariant.1",
+        "bank.batch.ReadyCount.loop.1.invariant.2",
+        "bank.batch.ReadyCount.loop.1.invariant.3",
+        "bank.batch.ReadyCount.1",
+        "bank.batch.ReadyCount.2",
+        "bank.batch.ReadyCount.3",
+        "bank.batch.ReadyCount.4",
+        "bank.batch.Money.constraint.1",
+        "bank.batch.Money.constraint.2"
+      ],
+      "missingProofs": 9,
+      "tests": [
+        "bank.batch.ReadyCount::Empty",
+        "bank.batch.ReadyCount::ExactLimit",
+        "bank.batch.ReadyCount::StopBeforeExcess",
+        "bank.batch.ReadyCount::ZeroAmount",
+        "bank.batch.ReadyCount::ZeroLimit"
+      ],
+      "packages": ["batch"]
+    },
+    "foundations": {
+      "output": "1\nsettled\ninsufficient funds\n",
+      "declarations": [
+        [
+          "spec",
+          "bank.api.Transfer",
+          "bank.api.Transfer(sender: bank.domain.Account, receiver: bank.domain.Account, amount: bank.domain.Money) -> receipt: bank.domain.Receipt"
+        ],
+        [
+          "enum",
+          "bank.api.TransferError",
+          "bank.api.TransferError { InsufficientFunds, InvalidAmount, SameAccount }"
+        ],
+        [
+          "entity",
+          "bank.domain.Account",
+          "bank.domain.Account { id: Int, balance: bank.domain.Money }"
+        ],
+        [
+          "concept",
+          "bank.domain.InsufficientBalance",
+          "bank.domain.InsufficientBalance(self: bank.domain.Account, amount: bank.domain.Money) -> Bool"
+        ],
+        ["value", "bank.domain.Money", "bank.domain.Money based on Decimal"],
+        [
+          "lifecycle",
+          "bank.domain.Payment",
+          "bank.domain.Payment starts at Submitted · states Approved, Declined, Settled, Submitted · terminal Declined, Settled"
+        ],
+        [
+          "entity",
+          "bank.domain.Receipt",
+          "bank.domain.Receipt { sender: bank.domain.Account, receiver: bank.domain.Account }"
+        ],
+        [
+          "entity",
+          "bank.queue.Entry",
+          "bank.queue.Entry<T> { id: Int, item: T }"
+        ],
+        [
+          "fn",
+          "bank.queue.first",
+          "bank.queue.first<T>(items: List<T>) -> Option<T>"
+        ]
+      ],
+      "requirements": [
+        "bank.api.Transfer.1",
+        "bank.api.Transfer.2",
+        "bank.api.Transfer.3",
+        "bank.api.Transfer.4",
+        "bank.api.Transfer.5",
+        "bank.api.Transfer.reject.1",
+        "bank.api.Transfer.reject.2",
+        "bank.api.Transfer.reject.3",
+        "bank.api.Transfer.unchanged.sender",
+        "bank.api.Transfer.unchanged.receiver",
+        "bank.domain.Money.constraint.1",
+        "bank.domain.Money.constraint.2",
+        "bank.domain.Payment.edge.Approved.Settled",
+        "bank.domain.Payment.edge.Submitted.Approved",
+        "bank.domain.Payment.edge.Submitted.Declined"
+      ],
+      "missingProofs": 13,
+      "tests": ["bank.api.Transfer::Settle", "bank.api.Transfer::TooMuch"],
+      "packages": ["foundations"]
+    },
+    "lifecycle": {
+      "output": "bank.payments.Payment.Settled\nAccepted(bank.payments.Payment.Declined)\nRejected(bank.payments.SettleError.NotApproved)\n",
+      "declarations": [
+        [
+          "spec",
+          "bank.payments.Approve",
+          "bank.payments.Approve(payment: bank.payments.Payment) -> updated: bank.payments.Payment"
+        ],
+        [
+          "enum",
+          "bank.payments.ApproveError",
+          "bank.payments.ApproveError { AlreadyReviewed }"
+        ],
+        [
+          "spec",
+          "bank.payments.Decline",
+          "bank.payments.Decline(payment: bank.payments.Payment) -> updated: bank.payments.Payment"
+        ],
+        [
+          "enum",
+          "bank.payments.DeclineError",
+          "bank.payments.DeclineError { AlreadyReviewed }"
+        ],
+        [
+          "lifecycle",
+          "bank.payments.Payment",
+          "bank.payments.Payment starts at Submitted · states Approved, Declined, Settled, Submitted · terminal Declined, Settled"
+        ],
+        [
+          "spec",
+          "bank.payments.Settle",
+          "bank.payments.Settle(payment: bank.payments.Payment) -> updated: bank.payments.Payment"
+        ],
+        [
+          "enum",
+          "bank.payments.SettleError",
+          "bank.payments.SettleError { NotApproved }"
+        ]
+      ],
+      "requirements": [
+        "bank.payments.Approve.1",
+        "bank.payments.Approve.reject.1",
+        "bank.payments.Approve.unchanged.payment",
+        "bank.payments.Decline.1",
+        "bank.payments.Decline.reject.1",
+        "bank.payments.Decline.unchanged.payment",
+        "bank.payments.Settle.1",
+        "bank.payments.Settle.reject.1",
+        "bank.payments.Settle.failure.1",
+        "bank.payments.Settle.unchanged.payment",
+        "bank.payments.Payment.edge.Approved.Settled",
+        "bank.payments.Payment.edge.Submitted.Approved",
+        "bank.payments.Payment.edge.Submitted.Declined"
+      ],
+      "missingProofs": 10,
+      "tests": [
+        "bank.payments.Approve::ApproveSubmission",
+        "bank.payments.Approve::DeclinedIsFinal",
+        "bank.payments.Decline::DeclineSubmission",
+        "bank.payments.Decline::CannotReverseApproval",
+        "bank.payments.Settle::SettleApproval",
+        "bank.payments.Settle::CannotSkipApproval",
+        "bank.payments.Settle::CannotSettleDeclined",
+        "bank.payments.Settle::CannotSettleTwice"
+      ],
+      "packages": ["lifecycle"]
+    },
+    "packages": {
+      "output": "80\n",
+      "declarations": [
+        [
+          "spec",
+          "bank.ledger.available",
+          "bank.ledger.available(balance: Int, reserved: Int) -> Int"
+        ]
+      ],
+      "requirements": [
+        "bank.ledger.available.1",
+        "bank.ledger.available.2",
+        "bank.ledger.available.3",
+        "bank.ledger.available.4"
+      ],
+      "missingProofs": 4,
+      "tests": [],
+      "packages": ["wallet", "ledger"]
+    },
+    "payments": {
+      "output": "99.80\n0.30\nTransferError.InsufficientFunds\n",
+      "declarations": [
+        [
+          "entity",
+          "Account",
+          "Account { id: Int, currency: Currency, status: AccountStatus, balance: Money, dailySpent: Money, dailyLimit: Money }"
+        ],
+        ["enum", "AccountStatus", "AccountStatus { Active, Blocked, Closed }"],
+        ["concept", "Available", "Available(self: Account) -> Bool"],
+        ["enum", "Currency", "Currency { EUR, RUB }"],
+        ["value", "Money", "Money based on Decimal"],
+        [
+          "entity",
+          "Receipt",
+          "Receipt { sender: Account, receiver: Account, amount: Money }"
+        ],
+        [
+          "spec",
+          "Transfer",
+          "Transfer(sender: Account, receiver: Account, amount: Money) -> receipt: Receipt"
+        ],
+        [
+          "enum",
+          "TransferError",
+          "TransferError { CurrencyMismatch, DailyLimitExceeded, InsufficientFunds, InvalidAmount, ReceiverUnavailable, SameAccount, SenderUnavailable }"
+        ]
+      ],
+      "requirements": [
+        "Account.1",
+        "Receipt.1",
+        "Transfer.1",
+        "Transfer.2",
+        "Transfer.3",
+        "Transfer.4",
+        "Transfer.5",
+        "Transfer.6",
+        "Transfer.7",
+        "Transfer.8",
+        "Transfer.9",
+        "Transfer.10",
+        "Transfer.11",
+        "Transfer.12",
+        "Transfer.13",
+        "Transfer.14",
+        "Transfer.reject.1",
+        "Transfer.reject.2",
+        "Transfer.reject.3",
+        "Transfer.reject.4",
+        "Transfer.reject.5",
+        "Transfer.reject.6",
+        "Transfer.reject.7",
+        "Transfer.unchanged.sender",
+        "Transfer.unchanged.receiver",
+        "Money.constraint.1",
+        "Money.constraint.2"
+      ],
+      "missingProofs": 25,
+      "tests": [
+        "Transfer::ExactCents",
+        "Transfer::EntireBalance",
+        "Transfer::ZeroBeforeSameAccount",
+        "Transfer::SelfTransfer",
+        "Transfer::FrozenSender",
+        "Transfer::ClosedReceiver",
+        "Transfer::DifferentCurrencies",
+        "Transfer::InsufficientFunds",
+        "Transfer::OverDailyLimit"
+      ],
+      "packages": ["payments"]
+    },
+    "protected": {
+      "output": "42\n",
+      "declarations": [
+        [
+          "entity",
+          "bank.request.Request",
+          "bank.request.Request { id: Int, key: Secret<String> }"
+        ],
+        [
+          "spec",
+          "bank.request.RequestId",
+          "bank.request.RequestId(request: bank.request.Request) -> id: Int"
+        ],
+        [
+          "fn",
+          "ui.console.display",
+          "ui.console.display<T>(out: ConsoleWriter, value: T) -> Unit"
+        ]
+      ],
+      "requirements": ["bank.request.RequestId.1"],
+      "missingProofs": 1,
+      "tests": ["bank.request.RequestId::PublicId"],
+      "packages": ["protected"]
+    },
+    "rejections": {
+      "output": "TransferError.CreditLimitExceeded\n",
+      "declarations": [
+        ["entity", "Account", "Account { id: Int, balance: Money }"],
+        ["value", "Money", "Money based on Decimal"],
+        ["entity", "Receipt", "Receipt { sender: Account, receiver: Account }"],
+        [
+          "spec",
+          "Transfer",
+          "Transfer(sender: Account, receiver: Account, amount: Money, limit: Money) -> receipt: Receipt"
+        ],
+        [
+          "concept",
+          "TransferBlocked",
+          "TransferBlocked(self: Account, receiver: Account, amount: Money, limit: Money) -> Bool"
+        ],
+        [
+          "enum",
+          "TransferError",
+          "TransferError { AlreadyAboveLimit, CreditLimitExceeded, InsufficientFunds, InvalidAmount, SameAccount }"
+        ]
+      ],
+      "requirements": [
+        "Account.1",
+        "Transfer.1",
+        "Transfer.2",
+        "Transfer.3",
+        "Transfer.4",
+        "Transfer.5",
+        "Transfer.6",
+        "Transfer.reject.1",
+        "Transfer.reject.2",
+        "Transfer.reject.3",
+        "Transfer.reject.4",
+        "Transfer.reject.5",
+        "Transfer.failure.1",
+        "Transfer.unchanged.sender",
+        "Transfer.unchanged.receiver",
+        "Money.constraint.1",
+        "Money.constraint.2"
+      ],
+      "missingProofs": 15,
+      "tests": [
+        "Transfer::ZeroBeforeSameAccount",
+        "Transfer::SameBeforeInsufficient",
+        "Transfer::InsufficientBeforeLimit",
+        "Transfer::AboveLimitBeforeSubtraction",
+        "Transfer::OneCentTooMuch",
+        "Transfer::LastCentFits"
+      ],
+      "packages": ["rejections"]
+    },
+    "transfer": {
+      "output": "800\n700\n300\n",
+      "declarations": [
+        [
+          "entity",
+          "Account",
+          "Account { id: Int, currency: String, active: Bool, balance: Int, dailySpent: Int, dailyLimit: Int }"
+        ],
+        ["concept", "Available", "Available(self: Account) -> Bool"],
+        [
+          "entity",
+          "Receipt",
+          "Receipt { sender: Account, receiver: Account, amount: Int }"
+        ],
+        [
+          "concept",
+          "SameCurrency",
+          "SameCurrency(self: Account, other: Account) -> Bool"
+        ],
+        [
+          "concept",
+          "SufficientFunds",
+          "SufficientFunds(self: Account, amount: Int) -> Bool"
+        ],
+        [
+          "spec",
+          "Transfer",
+          "Transfer(sender: Account, receiver: Account, amount: Int) -> receipt: Receipt"
+        ],
+        [
+          "concept",
+          "WithinDailyLimit",
+          "WithinDailyLimit(self: Account, amount: Int) -> Bool"
+        ]
+      ],
+      "requirements": [
+        "Account.1",
+        "Account.2",
+        "Account.3",
+        "Receipt.1",
+        "Transfer.1",
+        "Transfer.2",
+        "Transfer.3",
+        "Transfer.4",
+        "Transfer.5",
+        "Transfer.6",
+        "Transfer.7",
+        "Transfer.8",
+        "Transfer.9",
+        "Transfer.10",
+        "Transfer.11",
+        "Transfer.12",
+        "Transfer.13",
+        "Transfer.14",
+        "Transfer.15",
+        "Transfer.16",
+        "Transfer.17",
+        "Transfer.18",
+        "Transfer.19",
+        "Transfer.20",
+        "Transfer.21",
+        "Transfer.22",
+        "Transfer.23"
+      ],
+      "missingProofs": 27,
+      "tests": [],
+      "packages": ["transfer"]
+    },
+    "verified": {
+      "output": "80.25\n80.25\n80.00\n5.25\n80.00\n9223372036854.77\n",
+      "declarations": [
+        [
+          "entity",
+          "bank.api.Receipt",
+          "bank.api.Receipt { sender: bank.domain.Account, receiver: bank.domain.Account }"
+        ],
+        [
+          "spec",
+          "bank.api.Transfer",
+          "bank.api.Transfer(sender: bank.domain.Account, receiver: bank.domain.Account, amount: bank.domain.Money, receiverLimit: bank.domain.Money) -> receipt: bank.api.Receipt"
+        ],
+        [
+          "spec",
+          "bank.api.Withdraw",
+          "bank.api.Withdraw(account: bank.domain.Account, amount: bank.domain.Money) -> updated: bank.domain.Account"
+        ],
+        [
+          "entity",
+          "bank.domain.Account",
+          "bank.domain.Account { id: Int, balance: bank.domain.Money, reserve: bank.domain.Money }"
+        ],
+        [
+          "concept",
+          "bank.domain.CanWithdraw",
+          "bank.domain.CanWithdraw(self: bank.domain.Account, amount: bank.domain.Money) -> Bool"
+        ],
+        ["value", "bank.domain.Money", "bank.domain.Money based on Decimal"]
+      ],
+      "requirements": [
+        "bank.api.Transfer.1",
+        "bank.api.Transfer.2",
+        "bank.api.Transfer.3",
+        "bank.api.Transfer.4",
+        "bank.api.Transfer.5",
+        "bank.api.Transfer.6",
+        "bank.api.Transfer.7",
+        "bank.api.Transfer.8",
+        "bank.api.Transfer.9",
+        "bank.api.Transfer.10",
+        "bank.api.Transfer.11",
+        "bank.api.Withdraw.1",
+        "bank.api.Withdraw.2",
+        "bank.api.Withdraw.3",
+        "bank.api.Withdraw.4",
+        "bank.domain.Account.1",
+        "bank.domain.Account.2",
+        "bank.domain.Money.constraint.1",
+        "bank.domain.Money.constraint.2"
+      ],
+      "missingProofs": 19,
+      "tests": [
+        "bank.api.Withdraw::LeaveExactReserve",
+        "bank.api.Transfer::LastCentFits"
+      ],
+      "packages": ["verified"]
+    }
+  }
+}

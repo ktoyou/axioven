@@ -1,0 +1,6 @@
+# Owner review for the language contract, versioned expectations and review policy.
+/specs/ @ktoyou
+/conformance/ @ktoyou
+/tools/compatibility.test.mjs @ktoyou
+/.github/CODEOWNERS @ktoyou
+/.github/workflows/ @ktoyou

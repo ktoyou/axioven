@@ -1,0 +1,30 @@
+# Moving a project from Axioven 0.9 to 1.0
+
+Keep a clean checkout, the previous executable and the previous solver version. Build or install the new CLI in a separate directory. A compatible project needs no manifest or source conversion. The empty project marker and named local packages both remain valid. Money, Account and similar terms remain declarations in your project.
+
+## Before changing CI
+
+From a project directory, set OLD and NEW to absolute executable paths. Check the same source revision with both. This example leaves your project unchanged.
+
+```sh
+"$OLD" --version
+"$NEW" --version --format json
+"$OLD" check --format json
+"$NEW" check --format json
+"$OLD" doc --format json
+"$NEW" doc --format json
+"$NEW" agent diagnostics
+```
+
+Check languageVersion and reportVersion before consuming JSON. Compare public names and signatures, requirement identities, declared tests, package edges and diagnostic codes. Ignore additional object keys and prose differences. Source locations count UTF-8 bytes and one-based Unicode scalar columns. Each command reports its own outcome. Version 0.9 supports the plain version command.
+
+## Recheck application behavior
+
+1. Run `axioven test --format json` when cases exist. An empty suite returns exit 1. Compare individual outcomes, output and first failures with 0.9. Only run code you trust.
+2. Run `axioven audit --solver z3 --strict` with the same Z3 version as before. Investigate missing evidence and replayed violations separately. An offline strict failure is expected when obligations need a solver. A test observation cannot replace a proof.
+3. Rebuild generated artifacts from source. Keep a C header with its own library. Compare the supported target's output and diagnostics with the interpreter. E6001 identifies an unsupported operation.
+4. Point editor and MCP clients at the new absolute executable. Keep the project directory and trust policy unchanged. Clear cached graph digests and load context before sending a proposal.
+
+If results diverge, save the two versions, command, status, code, location and a minimal redacted source example. Switch the client back to the previous executable while investigating. Retain the original tests and specification. Do not retry a state-changing host call merely to compare versions. Use disposable storage for adapter checks.
+
+The [compatibility contract](../../specs/1.0/compatibility.md) defines the guarantees. The [frozen corpus](../../conformance/v1/baseline.json) and [tests](../../tools/compatibility.test.mjs) exercise this migration from the repository root.

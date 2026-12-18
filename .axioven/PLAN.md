@@ -172,3 +172,6 @@ Rebuild the optimized workspace and application hosts. Compare graph and context
 3. Review the compiler and all trust boundaries. Test hostile inputs and resource limits for parsers, transports, solvers, host adapters and file publication. Document deployment requirements and resolve release blockers.
 4. Benchmark compile, check, query, proof and execution costs on fixed workloads. Record hardware, binaries, solver versions, cold and warm runs, memory and regression thresholds.
 5. Publish the approved language and tooling reference, migration notes, verification limitations, operational guidance and release checklist. Require reproducible artifacts, security findings with dispositions and owner sign-off before declaring stability.
+
+### 1.0 compatibility contract and conformance
+Preserve the accepted 0.9 source language, project layout, public commands, diagnostic identities and JSON v1. Capture the old executable's behavior before rebuilding. Introduce a version query suitable for clients and a frozen, versioned corpus. Exercise positive, negative and migration fixtures with the development binary and a clean install. Record profile boundaries for hosts, generated programs, optional solvers and tooling.
