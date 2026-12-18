@@ -178,3 +178,6 @@ Preserve the accepted 0.9 source language, project layout, public commands, diag
 
 ### Security review and resource limits
 Trace project inputs through CLI, editor, Git and MCP snapshots. Limit reads before parsing and bound aggregate source work. Recheck regular-file and size assumptions at publication. Exercise oversized and malformed inputs, symlink rejection, solver failure and protocol recovery. Audit locked production dependencies, review host trust assumptions and record dispositions.
+
+### Repeatable performance qualification
+Measure elapsed time and resident memory on fixed workloads with the optimized CLI. Record the first process separately from repeated processes, validate every result and preserve raw samples with tool and input identities. Refuse mismatched comparisons. Test threshold breaches and exercise workloads on CI without enforcing platform-dependent times there.

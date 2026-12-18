@@ -65,3 +65,5 @@ The [agent guide](../docs/reference/agent.md) connects TOOL-AGENT-010 through TO
 - [REL-COMPAT-001](../specs/1.0/compatibility.md) and [LANG-V1-001](../specs/1.0/language.md) → owner-approved 1.x boundary, 0.9 compatibility corpus and observable command and language behavior.
 
 - [REL-SEC-002](../specs/1.0/security.md) → bounded snapshot and compiler inputs, defense in depth for publication, dependency review and explicit host obligations.
+
+- [REL-PERF-003](../specs/1.0/performance.md) → validated command workloads, first and repeated measurements, peak resident memory, comparison and regression handling.

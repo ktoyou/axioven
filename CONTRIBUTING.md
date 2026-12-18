@@ -29,7 +29,11 @@ Application tests need temporary loopback sockets. The Rust suite exercises fram
 rustup target add wasm32-wasip1
 cargo test --workspace wasm_ -- --ignored
 cargo test --workspace z3_ -- --ignored
+python3 -B tools/test_benchmark.py
+python3 -B tools/benchmark.py --smoke --binary target/debug/axioven
 ```
+
+Use Python 3.9 or later on macOS or Linux for the [performance checks](docs/reference/performance.md). Only optimized runs on matching hosts qualify for release comparisons.
 
 For editor changes run the [isolated VS Code integration test](editors/vscode/README.md#development). Its workspace contains only the copied bank manifest, contract and two implementation files. The temporary profile uses separate settings and extensions. Test the packaged artifact with the release CLI before distribution.
 

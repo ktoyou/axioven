@@ -41,6 +41,10 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y z3
       - name: Verify solver integration and bank mutations
         run: cargo test --workspace z3_ -- --ignored
+      - name: Validate benchmark workloads without host-specific thresholds
+        run: |
+          python3 -B tools/test_benchmark.py
+          python3 -B tools/benchmark.py --smoke --binary target/debug/axioven --output "$RUNNER_TEMP/workloads.json"
       - run: cd examples/bank && ../../target/debug/axioven verify --solver z3 --strict
       - run: cd examples/packages && ../../target/debug/axioven verify --solver z3 --strict && test "$(../../target/debug/axioven run)" = 80
       - run: cd examples/verified && ../../target/debug/axioven verify --solver z3 --strict

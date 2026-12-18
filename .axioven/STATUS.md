@@ -1,4 +1,10 @@
-# Axioven 1.0 · Input limits and deployment review
+# Axioven 1.0 · Performance qualification
+
+The [input limits run](https://github.com/ktoyou/axioven/actions/runs/50374370524) passed both jobs. The [driver](../tools/benchmark.py) ran the saved optimized 0.9 binary and optimized 1.0.0-rc.1 on an Apple M4 with 16 GiB RAM. Each of nine workloads validated one first launch and nine repeats. No time or resident-memory threshold was exceeded against the [0.9 reference](../benchmarks/v1/macos-arm64-0.9.json). The candidate median was 11.86 ms for checking 1000 functions and 3382.34 ms for strict proof of the verified bank's 19 obligations with Z3 5.5.0. These measurements describe this host.
+
+Four policy tests, real smoke workloads, formatting, Clippy, locked builds, 174 ordinary Rust tests, 51 Node tests and all ten project format checks passed locally. Next, package and verify the 1.0.0 CLI and editor, repeat performance checks on the final executable and record release evidence.
+
+## Historical Input limits and deployment review
 
 [Compatibility CI](https://github.com/ktoyou/axioven/actions/runs/50373310344) passed both jobs. The [security review](../docs/reference/security.md) documents findings and deployment obligations. Bounded source and manifest readers, aggregate snapshot budgets, limited Git subprocess reads, editor preflight and E1004 now reject excessive inputs. A large MCP response and an oversized request both produced protocol errors, followed by a successful ping in the same process.
 
