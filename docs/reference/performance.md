@@ -33,6 +33,22 @@ The first sample includes process startup and can benefit from previous filesyst
 
 The [comparison policy](../../specs/1.0/performance.md) flags a median above 1.5 times the reference plus 5 ms, or a peak above 1.25 times the reference plus 4 MiB. The tool recomputes summaries from raw samples. It records a failed comparison and exits nonzero. Repeat under controlled load and investigate before accepting a new reference. CI checks the workloads without applying workstation thresholds.
 
+## Axioven 1.2.0 on macOS arm64
+
+The [1.2.0 measurements](../../benchmarks/v1/macos-arm64-1.2.json) use the extracted macOS release executable on the same Apple M4 host as the [1.1.0 baseline](../../benchmarks/v1/macos-arm64-1.1.json). All nine workloads stayed within the review thresholds. These local compiler measurements exclude password verification, HTTP latency and browser interaction.
+
+| Workload | 1.1 median ms | 1.2 median ms | 1.2 p95 ms | 1.2 peak MiB |
+| --- | ---: | ---: | ---: | ---: |
+| checkBank | 5.65 | 5.57 | 5.92 | 4.34 |
+| check1000 | 11.17 | 11.56 | 12.07 | 10.03 |
+| context | 6.72 | 6.62 | 6.99 | 5.22 |
+| impact | 6.83 | 6.40 | 6.76 | 5.08 |
+| diff | 8.17 | 8.53 | 8.99 | 5.84 |
+| interpret | 6.16 | 5.70 | 6.87 | 4.34 |
+| prove | 3392.49 | 3245.74 | 3336.68 | 34.12 |
+| buildNative | 248.44 | 245.06 | 246.52 | 118.42 |
+| runNative | 3.67 | 3.74 | 6.47 | 1.52 |
+
 ## Axioven 1.1.0 on macOS arm64
 
 The [raw 1.1.0 results](../../benchmarks/v1/macos-arm64-1.1.json) use the extracted macOS release executable. The [1.0.0 baseline](../../benchmarks/v1/macos-arm64-1.0.json) has the same Apple M4 host configuration, workload fingerprint, toolchain and nine repetitions. All nine workloads stayed within the review thresholds. These measurements cover the existing local workloads. They exclude model latency and network requests.

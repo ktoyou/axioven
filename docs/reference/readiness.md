@@ -1,6 +1,6 @@
-# Axioven 1.1 readiness
+# Axioven 1.2 readiness
 
-Version 1.1 preserves the [language and local toolchain guarantees](../../specs/1.0/compatibility.md). The interpreter is the reference runtime. The host chooses the execution environment, data, identity and external services. Use this checklist before adopting the compiler or deploying an application.
+Version 1.2 preserves the [language and local toolchain guarantees](../../specs/1.0/compatibility.md). The interpreter is the reference runtime. The host chooses the execution environment, data, identity and external services. Use this checklist before adopting the compiler or deploying an application.
 
 ## Release gate
 
@@ -8,6 +8,7 @@ Version 1.1 preserves the [language and local toolchain guarantees](../../specs/
 | --- | --- | --- |
 | Language and migration | The frozen 0.9 corpus runs without edits, including legacy markers and negative cases | [Conformance tests](../../tools/compatibility.test.mjs) and [migration](migration.md) |
 | Markdown and translation | Invalid prose, ill-typed replies and stale approvals fail. Missing root implementations stay visible. Review remains distinct from proof. | [Translation checks](../../crates/axioven-cli/tests/cli/translation.rs) and [owner workflow](translation.md) |
+| Browser host | Validate bindings, identity, login, CSRF, CORS, cookies, revocation and redirect restrictions on local sockets | [HTTP integration checks](../../tools/web.test.mjs) and [operational limits](web.md#credentials-and-deployment-limits) |
 | Compiler and runtime | Formatting, linting, locked builds, ordinary tests, explicit solver and target tests, and all example format checks pass | [Contribution gates](../../CONTRIBUTING.md) and [status](../../.axioven/STATUS.md) |
 | Proof integrity | No new missing proof, changed expected violation or claim of proof based solely on a test | [Verification scope](../../specs/compiler/verification.md) and the matrix below |
 | Security | Review input limits, publication, service access and dependency advisories. Resolve blocking findings | [Security review](security.md) and [boundary tests](../../tools/limits.test.mjs) |
@@ -17,17 +18,19 @@ Version 1.1 preserves the [language and local toolchain guarantees](../../specs/
 
 ## What the proof results mean
 
-On the ten shipped projects, the interpreter ran 33 declared cases. Z3 5.5.0 and 4.13.3 produced the same strict verdicts for these inputs. Offline strict verification fails on all ten because some obligations have no proof. Solver availability does not imply support for every construct.
+On the eleven shipped projects, the interpreter ran 37 declared cases. Z3 5.5.0 and 4.13.3 produced the same strict verdicts for these inputs. Offline strict verification fails on all eleven because some obligations have no proof. Solver availability does not imply support for every construct.
 
 | Strict verdict with Z3 | Projects | Treatment |
 | --- | --- | --- |
 | Proven | bank, batch, lifecycle, packages, rejections, verified | All emitted obligations in these projects passed within the documented model |
-| Unknown | protected, transfer | Missing proof evidence remains visible. Review unsupported constructs and assumptions |
+| Unknown | protected, transfer, web | Missing proof evidence remains visible. Review unsupported constructs and assumptions |
 | Violated | foundations, payments | Intentional counterexamples for insufficient credit bounds. Preserve the failures as regression checks |
 
 For a working transfer start with [verified](../../examples/verified). The two negative projects allow a receiver to hold 9223372036854.77 before a credit of 0.01. The refined Decimal amount cannot represent the resulting balance. Passing finite examples do not eliminate that input. Use `axioven audit --solver z3 --strict` to inspect the obligations and replay evidence.
 
-Only bank and packages currently compile to native and WASI commands among these ten projects. Both print 80. The other eight return E6001 for unsupported reachable nodes. Use the interpreter for those projects. The [C interface](../../specs/runtime/ffi.md) is a separate checked export with a generated header.
+The [web example](../../examples/web) has four passing cases. Z3 proves the Boolean Login guarantee. Dashboard and Theme have three open obligations involving strings or missing production calls. Browser sessions, cookie attributes, CSRF and redirects are tested at the HTTP boundary.
+
+The bank and packages examples compile to native and WASI commands and print 80. The web example's empty main also compiles and exits silently. Use `axioven web serve` to run the HTTP host. The other eight projects return E6001 for unsupported reachable nodes. Use the interpreter for those projects. The [C interface](../../specs/runtime/ffi.md) is a separate checked export with a generated header.
 
 ## Application deployment gate
 

@@ -68,7 +68,11 @@ jobs:
           (cd target/dist && sha256sum --check SHA256SUMS)
           mkdir -p "$RUNNER_TEMP/installed"
           tar -xzf target/dist/axioven-*-linux-x86_64.tar.gz --strip-components=1 -C "$RUNNER_TEMP/installed"
-          AXIOVEN_BIN="$RUNNER_TEMP/installed/bin/axioven" node --test tools/compatibility.test.mjs tools/limits.test.mjs tools/editor.test.mjs tools/debug.test.mjs tools/mcp.test.mjs
+          AXIOVEN_BIN="$RUNNER_TEMP/installed/bin/axioven" node --test tools/compatibility.test.mjs tools/limits.test.mjs tools/editor.test.mjs tools/debug.test.mjs tools/mcp.test.mjs tools/web.test.mjs
+          cd "$RUNNER_TEMP/installed/examples/web"
+          ../../bin/axioven web check
+          ../../bin/axioven check --with-markdown
+          ../../bin/axioven test
           cd "$RUNNER_TEMP/installed/examples/rejections"
           ../../bin/axioven spec check
           ../../bin/axioven spec translate transfer --prompt --include accounts --include cases > "$RUNNER_TEMP/task.json"

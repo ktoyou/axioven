@@ -1,6 +1,12 @@
-# Upgrading to Axioven 1.1
+# Upgrading to Axioven 1.2
 
-## From 1.0
+## From 1.1
+
+Install the matching 1.2.0 CLI and optional VSIX. The language and JSON report versions remain at 1. Existing programs, `serve`, gRPC and WebSocket hosts keep their behavior. The [browser host](web.md) only reads web.axv when you invoke `web check` or `web serve`. Use both the ordinary project checks and `web check` for a web application.
+
+To roll back, stop the web process, restore the [1.1.0 CLI and VSIX](https://github.com/ktoyou/axioven/releases/tag/v1.1.0) and remove web commands from automation. Stopping the process invalidates sessions. Keep private user files outside the checkout. The older JSON host provides no cookie authentication.
+
+## From 1.0 to 1.1
 
 Install the matching 1.1 CLI and optional VSIX. No source, manifest or protocol migration is needed. The executable version changes to 1.1.0. The language and JSON report versions stay at 1. The new [Markdown workflow](markdown.md) is optional. Ordinary project checks ignore Markdown. Only an explicit `spec translate NAME --agent codex` starts a model session.
 

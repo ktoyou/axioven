@@ -1,6 +1,6 @@
-# Security and deployment review · 1.1
+# Security and deployment review · 1.2
 
-This maintainer review covers the compiler, CLI, project queries, application adapters and VS Code client. It combines the 18 December 2026 review with the translation and dependency checks of 20 December 2026. There was no independent penetration test or certification. The supported deployment is a trusted local project or an isolated build worker. An untrusted, multi-tenant network service needs its own review.
+This maintainer review covers the compiler, CLI, project queries, application adapters and VS Code client. It combines the 18 December 2026 review with the translation, browser and dependency checks of 20 December 2026. There was no independent penetration test or certification. The supported deployment is a trusted local project or an isolated build worker. An untrusted, multi-tenant network service needs its own review.
 
 ## Findings and controls
 
@@ -23,13 +23,13 @@ This maintainer review covers the compiler, CLI, project queries, application ad
 * Use a dedicated process, an unprivileged user, a private checkout and scratch directory. Restrict CPU time, resident memory, subprocess counts, output, network and credentials externally. Keep executable lookup paths outside project control. Do not mount writable host secrets inside a build worker.
 * A service exposed beyond a trusted host needs authenticated identity, authorization per operation, encryption, quotas, controlled tracing, tested recovery and an explicit retention policy. The bundled listeners are loopback examples. Do not forward them to a public address. Never accept a client-supplied identity as authentication.
 
-## Browser host in development builds
+## Local browser host
 
-The [web host](web.md) is a separate local profile. Keep the user file private and use disposable credentials. All processes serving the same hostname share a cookie namespace across ports. Only trust explicit CORS origins, which can read the CSRF endpoint. There is no public deployment review, TLS termination, distributed revocation or login throttling. The historical dependency scan below predates this feature.
+The [web host](web.md) is a separate local profile. Keep the user file private and use disposable credentials. All processes serving the same hostname share a cookie namespace across ports. Only trust explicit CORS origins, which can read the CSRF endpoint. There is no public deployment review, TLS termination, distributed revocation or login throttling.
 
 ## Dependency evidence
 
-The 1.1.0 workspace was checked with cargo-audit 0.23.0 against [RustSec revision c5d0516](https://github.com/RustSec/advisory-db/commit/c5d0516f42507460e57f18636b3dccc07e4344cb). The scan examined 275 locked entries against 1663 advisories and reported zero vulnerabilities and zero warnings. npm reported zero known issues for nine production entries in the VS Code package. These results are point-in-time checks. They do not cover the host toolchain, broker images, new advisories or arbitrary external extensions.
+The 1.2.0 workspace was checked with cargo-audit 0.23.0 against [RustSec revision 5dd5c7c](https://github.com/RustSec/advisory-db/commit/5dd5c7c68eb3d2c77c253ea1ca2abad9d00f4fe6). The scan examined 275 locked entries against 1663 advisories and reported zero vulnerabilities and zero warnings. npm reported zero known issues for nine production entries in the VS Code package. These results are point-in-time checks. They do not cover the host toolchain, broker images, new advisories or arbitrary external extensions.
 
 ```sh
 cargo install cargo-audit --version 0.23.0 --locked

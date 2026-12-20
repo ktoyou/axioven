@@ -1,8 +1,10 @@
 # Axioven release notes
 
-## Unreleased · Web and authentication
+## 1.2.0 · 20 December 2026
 
 Use [web routes](docs/reference/web.md) to sign in, authorize requests, set or expire cookies and redirect browsers. The [example](examples/web/web.axv) includes form and JSON login, a role check, a theme preference and CSRF-protected logout. The ordinary serve, gRPC and WebSocket commands keep their previous behavior.
+
+Run `axioven web check` to validate routes before opening a listener. Create an account with `axioven web user` and start the host with `axioven web serve`. The listener is restricted to loopback. Restarting it revokes all sessions. The language and JSON report versions remain at 1.
 
 ## 1.1.0 · 20 December 2026
 

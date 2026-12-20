@@ -17,16 +17,16 @@ python3 -B tools/build_release.py --target-dir target/distribution-repeat
 cmp target/distribution/release/axioven target/distribution-repeat/release/axioven
 python3 -B tools/test_package.py
 npm ci --prefix editors/vscode --ignore-scripts
-(cd editors/vscode && npx @vscode/vsce@4.1.1 package --out ../../target/axioven-1.1.0.vsix)
-python3 -B tools/package.py --vsix target/axioven-1.1.0.vsix --output-dir target/release-bundle
-python3 -B tools/package.py --vsix target/axioven-1.1.0.vsix --output-dir target/release-repeat
+(cd editors/vscode && npx @vscode/vsce@4.1.1 package --out ../../target/axioven-1.2.0.vsix)
+python3 -B tools/package.py --vsix target/axioven-1.2.0.vsix --output-dir target/release-bundle
+python3 -B tools/package.py --vsix target/axioven-1.2.0.vsix --output-dir target/release-repeat
 diff -r target/release-bundle target/release-repeat
-AXIOVEN_VSIX="$PWD/target/release-bundle/axioven-1.1.0.vsix" node tools/test-vscode.mjs --packaged
+AXIOVEN_VSIX="$PWD/target/release-bundle/axioven-1.2.0.vsix" node tools/test-vscode.mjs --packaged
 ```
 
 Each archive output directory must be new. The build driver selects the CLI package and remaps source paths before linking. The packaging driver checks CLI identity, input paths, archive contents, editor metadata and version. It normalizes file order, permissions and timestamps. The editor test opens a temporary profile with a copied bank project. The installed command remains separate from the extension.
 
-For a CLI-only archive omit --vsix. Check SHA256SUMS with `shasum -a 256 -c SHA256SUMS` on macOS or `sha256sum --check SHA256SUMS` on Linux. Extract the archive into a fresh directory, point AXIOVEN_BIN at its absolute bin/axioven path and rerun `node --test tools/compatibility.test.mjs tools/limits.test.mjs`. Run check, test and run inside the extracted examples/verified directory.
+For a CLI-only archive omit --vsix. Check SHA256SUMS with `shasum -a 256 -c SHA256SUMS` on macOS or `sha256sum --check SHA256SUMS` on Linux. Extract the archive into a fresh directory, point AXIOVEN_BIN at its absolute bin/axioven path and rerun `node --test tools/compatibility.test.mjs tools/limits.test.mjs`. Run check, test and run inside the extracted examples/verified directory. In examples/web run web check and test, then point AXIOVEN_BIN at the extracted executable for `node --test tools/web.test.mjs` from the repository root.
 
 ## 3. Decide and record
 

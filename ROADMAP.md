@@ -10,10 +10,8 @@
 - 0.8.x Distributed Systems (implemented subset in 0.8.1-dev). [Local gRPC and WebSocket](specs/runtime/rpc.md) share [keyed decisions](specs/runtime/idempotency.md) with HTTP. A [transactional inbox and outbox](specs/runtime/delivery.md) supports [Kafka and RabbitMQ](specs/runtime/brokers.md), [persisted sagas](specs/runtime/sagas.md), [trace correlation](specs/runtime/tracing.md) and fault injection. See the [examples and delivery assumptions](docs/reference/distributed.md). Authentication, secure remote deployment, external trace export and retention policies remain open.
 - 0.9 AI-Native Tooling (implemented subset in 0.9.0-dev). [Project graphs and focused queries](specs/tooling/agent.md), [requirement audits](specs/tooling/audit.md), [semantic comparison and proposals](specs/tooling/changes.md) and a [read-only MCP server](specs/tooling/mcp.md). See the [agent guide](docs/reference/agent.md) for a bank example and the limits of each report.
 - 1.0 Stable Release. The [1.x compatibility policy](specs/1.0/compatibility.md) covers the [language reference](specs/1.0/language.md), old projects, CLI behavior, diagnostics and JSON v1. [Installation](docs/reference/installation.md), [security](docs/reference/security.md), [performance](docs/reference/performance.md) and [release criteria](docs/reference/readiness.md) document supported profiles.
-
-## In development
-
-- 1.2 Web and authentication. The [local web host](docs/reference/web.md) adds opt-in routes, login, cookies, sessions, authorization and browser protections. Remote deployment, shared session storage and external identity providers remain open.
+- 1.1 Markdown and translation (1.1.0). [Structured requirements](docs/reference/markdown.md) support optional [translation and owner review](docs/reference/translation.md).
+- 1.2 Web and authentication (1.2.0). The [local web host](docs/reference/web.md) adds opt-in routes, login, cookies, sessions, authorization and browser protections. Remote deployment, shared session storage and external identity providers remain open.
 
 ## Maintenance after 1.0
 

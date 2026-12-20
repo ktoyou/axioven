@@ -1,19 +1,20 @@
 # Web routes, cookies and login
 
-The development build includes a local browser host. The released 1.1.0 binary predates these commands. Start in the repository root with Rust, Python 3 and a browser. Use a disposable password of at least 12 UTF-8 bytes.
+Axioven 1.2 includes a local browser host. Start in the extracted [release archive](installation.md) with Python 3 and a browser. Use a disposable password of at least 12 UTF-8 bytes.
 
 ```sh
-cargo build --locked -p axioven-cli
 cd examples/web
-../../target/debug/axioven web check
-../../target/debug/axioven test
+../../bin/axioven web check
+../../bin/axioven test
 users=$(mktemp)
 python3 -c 'import getpass; print(getpass.getpass("Local password: "))' |
-  ../../target/debug/axioven web user alice member > "$users"
-../../target/debug/axioven web serve 127.0.0.1:8080 --users "$users"
+  ../../bin/axioven web user alice member > "$users"
+../../bin/axioven web serve 127.0.0.1:8080 --users "$users"
 ```
 
 Open [the dashboard](http://localhost:8080/dashboard) in a browser with localhost Secure cookie support. Use the same hostname throughout the session. A guest lands on the login form. Enter `alice` and your local password. The dashboard should return an accepted JSON result containing `alice`. [The admin route](http://localhost:8080/admin) returns 403 for this member. Open [the sign-out form](http://localhost:8080/sign-out), submit it and revisit the dashboard. Stop the process with Ctrl-C and remove the temporary file with `rm -- "$users"`.
+
+From a source checkout, first run `cargo build --locked -p axioven-cli` at the repository root and use `../../target/debug/axioven` in place of `../../bin/axioven` inside examples/web.
 
 ## What runs where
 
