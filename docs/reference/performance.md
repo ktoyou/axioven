@@ -1,4 +1,4 @@
-# Measuring Axioven 1.0
+# Measuring Axioven 1.x
 
 Use the [benchmark driver](../../tools/benchmark.py) on Linux or macOS with Python 3.9 or later, Rust, a host linker and Z3 on PATH. The tool uses real compiler processes. It needs permission to read the CPU model and memory size on macOS. Run on an idle machine with a stable power policy. Select a new output file for every run.
 
@@ -32,6 +32,22 @@ The [0.9 comparison input](../../benchmarks/v1/macos-arm64-0.9.json) was measure
 The first sample includes process startup and can benefit from previous filesystem activity. The median and nearest-rank p95 use nine subsequent processes by default. With nine samples p95 is the slowest repeat. Peak bytes use the highest wait4 resident measurement including the first sample. The OS may include descendants in its peak accounting. This does not measure total concurrent memory. Subprocess validation and reading the output file happen after timing.
 
 The [comparison policy](../../specs/1.0/performance.md) flags a median above 1.5 times the reference plus 5 ms, or a peak above 1.25 times the reference plus 4 MiB. The tool recomputes summaries from raw samples. It records a failed comparison and exits nonzero. Repeat under controlled load and investigate before accepting a new reference. CI checks the workloads without applying workstation thresholds.
+
+## Axioven 1.1.0 on macOS arm64
+
+The [raw 1.1.0 results](../../benchmarks/v1/macos-arm64-1.1.json) use the extracted macOS release executable. The [1.0.0 baseline](../../benchmarks/v1/macos-arm64-1.0.json) has the same Apple M4 host configuration, workload fingerprint, toolchain and nine repetitions. All nine workloads stayed within the review thresholds. These measurements cover the existing local workloads. They exclude model latency and network requests.
+
+| Workload | 1.0 median ms | 1.1 median ms | 1.1 p95 ms | 1.1 peak MiB |
+| --- | ---: | ---: | ---: | ---: |
+| checkBank | 5.47 | 5.65 | 6.34 | 4.27 |
+| check1000 | 11.49 | 11.17 | 11.48 | 10.02 |
+| context | 6.54 | 6.72 | 7.34 | 5.17 |
+| impact | 5.91 | 6.83 | 7.35 | 5.00 |
+| diff | 8.15 | 8.17 | 8.54 | 5.88 |
+| interpret | 5.36 | 6.16 | 6.78 | 4.31 |
+| prove | 3227.24 | 3392.49 | 3483.36 | 34.12 |
+| buildNative | 242.81 | 248.44 | 251.51 | 118.50 |
+| runNative | 3.73 | 3.67 | 5.91 | 1.52 |
 
 ## Axioven 1.0.0 on macOS arm64
 

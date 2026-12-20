@@ -1,10 +1,14 @@
 # Axioven release notes
 
-## Unreleased
+## 1.1.0 · 20 December 2026
 
-* [Translate a Markdown specification](docs/reference/translation.md) into a proposed formal contract with Codex or a JSON-speaking agent. Review type-checked drafts, assumptions, acceptance cases and missing implementations before explicitly accepting a revision.
+Axioven 1.1 adds optional Markdown authoring and translation. Existing projects need no changes. The language and JSON report versions remain at 1.
 
 * Create optional [Markdown specifications](docs/reference/markdown.md) in English or Russian. Check their structure before writing code or opt in during static checking. Markdown has no effect on execution or proof results.
+* [Translate a Markdown specification](docs/reference/translation.md) into a proposed formal contract with Codex or a JSON-speaking agent. Review type-checked drafts, assumptions, acceptance cases and missing implementations before explicitly accepting a revision.
+* Use `spec review` to compare the original description, any existing companion and the proposed contract. Unresolved questions block approval. The separate `spec approve` command rechecks the exact revision before writing it.
+
+The Codex adapter is opt-in and shares the selected document, companion and any explicitly included contracts with the provider. Axioven checks formal validity. The owner judges whether the translation captures the intended meaning. See the [installation guide](docs/reference/installation.md) and [upgrade notes](docs/reference/migration.md).
 
 ## 1.0.0 · 18 December 2026
 

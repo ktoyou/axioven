@@ -1,14 +1,14 @@
-# Install Axioven 1.0.0
+# Install Axioven 1.1.0
 
-Download the [GitHub release](https://github.com/ktoyou/axioven/releases/tag/v1.0.0) for your machine. The CLI, editor extension and source archive are separate. A local command can check, test and run the bundled examples without downloading packages or starting a server.
+Download the [GitHub release](https://github.com/ktoyou/axioven/releases/tag/v1.1.0) for your machine. The CLI, editor extension and source archive are separate. A local command can check, test and run the bundled examples without downloading packages or starting a server.
 
 | Host | Download | Verify |
 | --- | --- | --- |
-| macOS on Apple silicon | [macOS arm64 archive](https://github.com/ktoyou/axioven/releases/download/v1.0.0/axioven-1.0.0-macos-arm64.tar.gz) | shasum -a 256 |
-| Linux on x86_64 with glibc | [Linux x86_64 archive](https://github.com/ktoyou/axioven/releases/download/v1.0.0/axioven-1.0.0-linux-x86_64.tar.gz) | sha256sum |
-| VS Code on either host | [Local VSIX](https://github.com/ktoyou/axioven/releases/download/v1.0.0/axioven-1.0.0.vsix) | Same hash tool as the CLI |
+| macOS on Apple silicon | [macOS arm64 archive](https://github.com/ktoyou/axioven/releases/download/v1.1.0/axioven-1.1.0-macos-arm64.tar.gz) | shasum -a 256 |
+| Linux on x86_64 with glibc | [Linux x86_64 archive](https://github.com/ktoyou/axioven/releases/download/v1.1.0/axioven-1.1.0-linux-x86_64.tar.gz) | sha256sum |
+| VS Code on either host | [Local VSIX](https://github.com/ktoyou/axioven/releases/download/v1.1.0/axioven-1.1.0.vsix) | Same hash tool as the CLI |
 
-Download [SHA256SUMS](https://github.com/ktoyou/axioven/releases/download/v1.0.0/SHA256SUMS) into the same empty directory as the selected archive. Verify the release origin. A checksum detects corruption, while a trusted distribution channel establishes provenance. The macOS executable has a local ad hoc signature and no Apple notarization. If your device requires a trusted publisher, use the source build under your organization's policy.
+Download [SHA256SUMS](https://github.com/ktoyou/axioven/releases/download/v1.1.0/SHA256SUMS) into the same empty directory as the selected archive. Verify the release origin. A checksum detects corruption, while a trusted distribution channel establishes provenance. The macOS executable has a local ad hoc signature and no Apple notarization. If your device requires a trusted publisher, use the source build under your organization's policy.
 
 ## Verify and try the archive
 
@@ -17,14 +17,14 @@ In the download directory, run the block for your host. Continue only if the has
 ### macOS
 
 ```sh
-archive=axioven-1.0.0-macos-arm64.tar.gz
+archive=axioven-1.1.0-macos-arm64.tar.gz
 awk -v file="$archive" '$2 == file' SHA256SUMS | shasum -a 256 -c -
 ```
 
 ### Linux
 
 ```sh
-archive=axioven-1.0.0-linux-x86_64.tar.gz
+archive=axioven-1.1.0-linux-x86_64.tar.gz
 awk -v file="$archive" '$2 == file' SHA256SUMS | sha256sum --check -
 ```
 
@@ -42,7 +42,7 @@ axioven test
 axioven run
 ```
 
-The version line is `axioven 1.0.0`. Both declared cases pass. The program prints these six lines.
+The version line is `axioven 1.1.0`. Both declared cases pass. The program prints these six lines.
 
 ```text
 80.25
@@ -57,7 +57,7 @@ Keep the extracted directory and add its absolute bin directory to your user PAT
 
 ## Build from the tagged source
 
-Use Git, a stable Rust toolchain supporting edition 2024 and the platform C toolchain and linker. From a fresh checkout of [v1.0.0](https://github.com/ktoyou/axioven/tree/v1.0.0) run the following to install only the CLI in a new prefix.
+Use Git, a stable Rust toolchain supporting edition 2024 and the platform C toolchain and linker. From a fresh checkout of [v1.1.0](https://github.com/ktoyou/axioven/tree/v1.1.0) run the following to install only the CLI in a new prefix.
 
 ```sh
 prefix="$(mktemp -d)"
@@ -69,6 +69,7 @@ The install command needs the locked Cargo dependencies in its cache or registry
 
 ## Optional capabilities
 
+* Try `axioven spec check` inside examples/rejections. To inspect the [translation task](translation.md) locally, run `axioven spec translate transfer --prompt --include accounts --include cases`. The online adapter requires a separately installed, authenticated Codex CLI.
 * Put Z3 on PATH for `axioven verify --solver z3 --strict`. The verified bank has 19 supported proof obligations. Without a solver, a strict check with missing proofs must fail.
 * Native builds invoke rustc and a linker. WebAssembly commands additionally require `rustup target add wasm32-wasip1` and a compatible WASI Preview 1 host. Use the [target profiles](../../specs/1.0/compatibility.md) to check which programs can be lowered.
 * In VS Code, use **Extensions → Install from VSIX**. Point the user setting `axioven.executablePath` at the absolute executable. Open a trusted copy of the bank directory. The [editor guide](../../editors/vscode/README.md) covers debugging and breakpoints.

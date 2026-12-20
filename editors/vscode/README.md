@@ -4,7 +4,7 @@ Edit implementations and specifications in the same project. The extension adds 
 
 ## Setup
 
-Use a trusted local folder on macOS or Linux. Install the matching Axioven 1.0 CLI first. From the repository root, run `cargo install --path crates/axioven-cli --locked` or build the workspace and point the user setting `axioven.executablePath` at the absolute executable path. Leave it empty to use axioven on PATH. Reload the editor after changing it. The CLI is separate from the extension.
+Use a trusted local folder on macOS or Linux. Install the matching Axioven 1.1.0 CLI first. From the repository root, run `cargo install --path crates/axioven-cli --locked` or build the workspace and point the user setting `axioven.executablePath` at the absolute executable path. Leave it empty to use axioven on PATH. Reload the editor after changing it. The CLI is separate from the extension.
 
 Install the local VSIX with **Extensions → Install from VSIX**. Open a folder containing axioven.toml. Open a .axv or .spec.axv file to start the language service. Use **Format Document** to format a valid project buffer and **Go to Symbol in Editor** to navigate public declarations. The service uses unsaved text. It never runs the application.
 
@@ -33,4 +33,4 @@ The debugger supports continue, step into, step over, step out and disconnect wh
 
 From the repository root, run `cargo build --workspace`, then `npm ci --prefix editors/vscode --ignore-scripts`. Run `node tools/test-vscode.mjs` with code on PATH or set VSCODE_BIN to its executable. The integration harness creates its own profile, extension directory and sample workspace.
 
-To package the extension, run `npx @vscode/vsce@4.1.1 package --out ../../target/axioven-1.0.0.vsix` inside editors/vscode. From the repository root, build the release CLI with `python3 -B tools/build_release.py`. Run `node tools/test-vscode.mjs --packaged` to test the extracted VSIX with the release CLI. Both host tests use an isolated window with trust prompts disabled for the copied bank fixture only.
+To package the extension, run `npx @vscode/vsce@4.1.1 package --out ../../target/axioven-1.1.0.vsix` inside editors/vscode. From the repository root, build the release CLI with `python3 -B tools/build_release.py`. Run `node tools/test-vscode.mjs --packaged` to test the extracted VSIX with the release CLI. Both host tests use an isolated window with trust prompts disabled for the copied bank fixture only.

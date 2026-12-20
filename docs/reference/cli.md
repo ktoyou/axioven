@@ -11,11 +11,11 @@ Run from the directory containing axioven.toml. The manifest declares a package 
 | axioven agent diagnostics | Report the static check and structured recovery guidance |
 | axioven mcp | Start a [read-only MCP server](agent.md#connect-an-mcp-client) over stdio in this project |
 | axioven audit [--tests] [--solver z3] [--strict] | Link [requirements and evidence](agent.md#audit-a-requirement) to static dependencies and observed checks |
-| axioven spec init NAME [--lang en or ru] | Create an optional [Markdown draft](markdown.md) without replacing an existing file (unreleased) |
-| axioven spec check | Validate the structure of the root project's Markdown specifications without compiling (unreleased) |
-| axioven spec translate NAME --agent codex [--include NAME]... | Request a [proposed contract](translation.md) from Codex. Use --prompt to export the task locally and --stdin to check a JSON reply (unreleased) |
-| axioven spec review NAME | Recheck a translation from stdin and show the source, current contract, candidate, assumptions and unresolved questions (unreleased) |
-| axioven spec approve NAME REVIEW_DIGEST | Recheck the proposal from stdin and write the reviewed companion on explicit owner approval (unreleased) |
+| axioven spec init NAME [--lang en or ru] | Create an optional [Markdown draft](markdown.md) without replacing an existing file |
+| axioven spec check | Validate the structure of the root project's Markdown specifications without compiling |
+| axioven spec translate NAME --agent codex [--include NAME]... | Request a [proposed contract](translation.md) from Codex. Use --prompt to export the task locally and --stdin to check a JSON reply |
+| axioven spec review NAME | Recheck a translation from stdin and show the source, current contract, candidate, assumptions and unresolved questions |
+| axioven spec approve NAME REVIEW_DIGEST | Recheck the proposal from stdin and write the reviewed companion on explicit owner approval |
 | axioven spec diff [--against DIR or --stdin] | [Compare checked revisions](agent.md#review-a-change) against local HEAD, another project or an in-memory candidate |
 | axioven spec propose [--against DIR or --stdin] [--reason TEXT] | Prepare a JSON report for the owner without applying changes |
 | axioven invoke NAME | Call a selected pure specification with a single JSON request on stdin |
@@ -24,7 +24,7 @@ Run from the directory containing axioven.toml. The manifest declares a package 
 | axioven grpc IP:PORT NAME... | Serve selected operations over the [unary gRPC service](distributed.md#grpc-and-websocket) on loopback |
 | axioven ws IP:PORT NAME... | Serve ordered [WebSocket messages](distributed.md#grpc-and-websocket) at /invoke on loopback |
 | axioven new NAME | Create a fresh directory, marker, specs and runnable main. Use ASCII letters, digits, hyphens and underscores |
-| axioven check | Analyze a library or executable without running it. Add `--with-markdown` to validate human-readable specifications as well (unreleased) |
+| axioven check | Analyze a library or executable without running it. Add `--with-markdown` to validate human-readable specifications as well |
 | axioven doc | Generate the checked public reference in Markdown or JSON |
 | axioven debug | Serve a live Debug Adapter Protocol session on stdio |
 | axioven lsp | Serve local editor projects over stdio with UTF-16 diagnostic ranges |

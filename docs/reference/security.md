@@ -1,11 +1,12 @@
-# Security and deployment review · 1.0
+# Security and deployment review · 1.1
 
-This maintainer review covers the compiler, CLI, project queries, application adapters and VS Code client. It combines source review with process tests on 18 December 2026. There was no independent penetration test or certification. The supported deployment is a trusted local project or an isolated build worker. An untrusted, multi-tenant network service needs its own review.
+This maintainer review covers the compiler, CLI, project queries, application adapters and VS Code client. It combines the 18 December 2026 review with the translation and dependency checks of 20 December 2026. There was no independent penetration test or certification. The supported deployment is a trusted local project or an isolated build worker. An untrusted, multi-tenant network service needs its own review.
 
 ## Findings and controls
 
 | Boundary | Finding | Disposition and evidence |
 | --- | --- | --- |
+| Markdown and translation | A document can contain private text or misleading instructions. A model can omit a requirement or suggest an incorrect contract. | Inspect the [local task](translation.md) before sharing it. Only explicit agent execution sends inputs to a provider. Use a trusted CLI and account. Protect all review files. A separate local approval binds the reviewed revision. Enforce owner identity through repository permissions. |
 | Source and package loading | A small editor or agent request could read an unbounded project. A size check on a path alone misses growing files. | Fixed in [shared project reads](../../crates/axioven-cli/src/project.rs). Budget each source, aggregate, directory traversal, manifest and overlay. Test the exact boundary, an extra byte and symlinks in [input checks](../../tools/limits.test.mjs). |
 | Local Git comparison | Capturing a whole subprocess response before measuring it could exhaust memory. | Fixed with a bounded pipe, child termination and wait on overflow. Read only the fixed HEAD tree and regular blobs. Reject missing objects and large revisions. [Git reader](../../crates/axioven-cli/src/changes/git.rs). |
 | Tokenization and parsing | A punctuation-heavy file can expand to many tokens before a parser limit applies. | Fixed with E1004 at the first excess token. Existing expression, type and block limits reject deep syntax. The interpreter retains its combined depth bound. |
@@ -24,7 +25,7 @@ This maintainer review covers the compiler, CLI, project queries, application ad
 
 ## Dependency evidence
 
-The locked workspace was checked with cargo-audit 0.23.0 against [RustSec revision d1dd20e](https://github.com/RustSec/advisory-db/commit/d1dd20eee77ca1ca60ed63d7bc9c0d1db691e284). The scan examined 275 locked entries against 1662 advisories and reported zero vulnerabilities and zero warnings. npm reported zero known issues for nine production entries in the VS Code package. These results are point-in-time checks. They do not cover the host toolchain, broker images, new advisories or arbitrary external extensions.
+The 1.1.0 workspace was checked with cargo-audit 0.23.0 against [RustSec revision c5d0516](https://github.com/RustSec/advisory-db/commit/c5d0516f42507460e57f18636b3dccc07e4344cb). The scan examined 275 locked entries against 1663 advisories and reported zero vulnerabilities and zero warnings. npm reported zero known issues for nine production entries in the VS Code package. These results are point-in-time checks. They do not cover the host toolchain, broker images, new advisories or arbitrary external extensions.
 
 ```sh
 cargo install cargo-audit --version 0.23.0 --locked

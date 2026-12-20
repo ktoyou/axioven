@@ -5,9 +5,9 @@ A general-purpose, specification-first programming language designed for human-g
 
 The owner defines the contract. Humans or agents supply implementations. The compiler checks signatures, types and effects. The interpreter checks predicates on executed calls. An optional solver checks scalar contracts, numeric refinements, immutable records and calls on supported paths.
 
-## Axioven 1.0.0
+## Axioven 1.1.0
 
-[Download 1.0.0](https://github.com/ktoyou/axioven/releases/tag/v1.0.0) · [Install](docs/reference/installation.md) · [Language](specs/1.0/language.md) · [CLI](docs/reference/cli.md) · [Upgrade from 0.9](docs/reference/migration.md)
+[Download 1.1.0](https://github.com/ktoyou/axioven/releases/tag/v1.1.0) · [Install](docs/reference/installation.md) · [Language](specs/1.0/language.md) · [CLI](docs/reference/cli.md) · [Upgrade from 0.9 or 1.0](docs/reference/migration.md)
 
 The [1.x compatibility contract](specs/1.0/compatibility.md) preserves existing projects, source semantics, public commands, error identities and JSON v1. The release includes a CLI for macOS arm64 and Linux x86_64 and an optional VS Code extension. See the [release notes](CHANGELOG.md) for changes and input limits.
 
@@ -25,7 +25,7 @@ The program prints `Hello, Axioven!`. For a domain example, open the [verified b
 
 Before deploying, read the [readiness criteria and known proof gaps](docs/reference/readiness.md), [security review](docs/reference/security.md) and [performance data](docs/reference/performance.md). The local service examples have no external authentication.
 
-## Optional Markdown specifications · unreleased
+## Optional Markdown specifications
 
 Describe the purpose, behavior, logic and acceptance criteria in a [human-readable specification](docs/reference/markdown.md). From a project directory, create a draft with `axioven spec init transfer` or `axioven spec init transfer --lang ru`. Fill in the four sections and run `axioven spec check`. Use `axioven check --with-markdown` to check the code and document structure together.
 

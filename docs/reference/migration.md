@@ -1,4 +1,12 @@
-# Moving a project from Axioven 0.9 to 1.0
+# Upgrading to Axioven 1.1
+
+## From 1.0
+
+Install the matching 1.1 CLI and optional VSIX. No source, manifest or protocol migration is needed. The executable version changes to 1.1.0. The language and JSON report versions stay at 1. The new [Markdown workflow](markdown.md) is optional. Ordinary project checks ignore Markdown. Only an explicit `spec translate NAME --agent codex` starts a model session.
+
+To roll back, restore the [1.0.0 binaries](https://github.com/ktoyou/axioven/releases/tag/v1.0.0) and remove any new CLI flags from automation. Markdown can remain in the project. An approved formal contract is an ordinary source change. Review its history separately before reverting it.
+
+## From 0.9
 
 Keep a clean checkout, the previous executable and the previous solver version. Build or install the new CLI in a separate directory. A compatible project needs no manifest or source conversion. The empty project marker and named local packages both remain valid. Money, Account and similar terms remain declarations in your project.
 

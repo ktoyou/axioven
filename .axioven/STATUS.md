@@ -1,4 +1,12 @@
-# Axioven · Unreleased · 20 December 2026
+# Axioven 1.1.0 · 20 December 2026
+
+## Release qualification
+
+The owner requested 1.1.0 for optional Markdown and translation. The CLI, seven workspace packages, Cargo lock and VSIX report 1.1.0. Language and report versions remain at 1. The [preceding main run](https://github.com/ktoyou/axioven/actions/runs/50665209972) passed checks, Linux distribution and live broker jobs. Check the exact release revision in CI before tagging and use the [release record](https://github.com/ktoyou/axioven/releases/tag/v1.1.0) for published assets.
+
+Local macOS arm64 gates passed with formatting, Clippy, workspace and host builds, 188 Rust tests, one WASI test, 37 Z3 tests, 52 Node checks and ten project format and combined checks. A clean prefix passed 20 compatibility and input checks. The extracted command passed 42 compatibility, input, editor, debug and MCP checks and exported the Russian transfer task with two selected context files. The packaged VSIX passed the isolated VS Code 1.143.1 test with diagnostic recovery, formatting, symbol navigation, a contract breakpoint and output 80.
+
+Two optimized builds matched byte for byte with executable SHA-256 `da04cfd8a615dfb029d4b50ccb6d62ecd402f303613d9a33098d1c1f9eb12117`. Repeated archive and VSIX assembly matched and checksums passed. Three packaging tests, four benchmark tests and nine smoke workloads passed. [Nine release workloads](../benchmarks/v1/macos-arm64-1.1.json) stayed within the 1.0.0 thresholds. Both solver versions reproduced the [evidence matrix](../docs/reference/readiness.md) on the extracted examples with 33 passing cases, six Proven projects, two Unknown and two intentionally Violated. The [dependency review](../docs/reference/security.md) found no listed vulnerabilities.
 
 ## TOOL-TRANSLATE-015 · From Markdown to a reviewed contract
 

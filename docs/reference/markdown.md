@@ -1,6 +1,6 @@
 # Write a specification in Markdown
 
-The optional Markdown layer is available in source builds after 1.0.0. It lets people agree on behavior before an executable contract exists. A reviewer can read the entire document without learning Axioven syntax.
+The optional Markdown layer is available since 1.1.0. It lets people agree on behavior before an executable contract exists. A reviewer can read the entire document without learning Axioven syntax.
 
 ## Start with a question
 

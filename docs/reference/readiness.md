@@ -1,12 +1,13 @@
-# Axioven 1.0 readiness
+# Axioven 1.1 readiness
 
-Version 1.0 covers the [language and local toolchain](../../specs/1.0/compatibility.md). The interpreter is the reference runtime. The host chooses the execution environment, data, identity and external services. Use this checklist before adopting the compiler or deploying an application.
+Version 1.1 preserves the [language and local toolchain guarantees](../../specs/1.0/compatibility.md). The interpreter is the reference runtime. The host chooses the execution environment, data, identity and external services. Use this checklist before adopting the compiler or deploying an application.
 
 ## Release gate
 
 | Check | Acceptance condition | Evidence |
 | --- | --- | --- |
 | Language and migration | The frozen 0.9 corpus runs without edits, including legacy markers and negative cases | [Conformance tests](../../tools/compatibility.test.mjs) and [migration](migration.md) |
+| Markdown and translation | Invalid prose, ill-typed replies and stale approvals fail. Missing root implementations stay visible. Review remains distinct from proof. | [Translation checks](../../crates/axioven-cli/tests/cli/translation.rs) and [owner workflow](translation.md) |
 | Compiler and runtime | Formatting, linting, locked builds, ordinary tests, explicit solver and target tests, and all example format checks pass | [Contribution gates](../../CONTRIBUTING.md) and [status](../../.axioven/STATUS.md) |
 | Proof integrity | No new missing proof, changed expected violation or claim of proof based solely on a test | [Verification scope](../../specs/compiler/verification.md) and the matrix below |
 | Security | Review input limits, publication, service access and dependency advisories. Resolve blocking findings | [Security review](security.md) and [boundary tests](../../tools/limits.test.mjs) |

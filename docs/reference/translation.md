@@ -1,6 +1,6 @@
 # Translate Markdown into a proposed Axioven contract
 
-Available in source builds after 1.0.0. Start with a [structured Markdown document](markdown.md). You can use a directory containing only an axioven.toml marker and a specs directory. The first implementation can come later.
+Available since 1.1.0. Start with a [structured Markdown document](markdown.md). You can use a directory containing only an axioven.toml marker and a specs directory. The first implementation can come later.
 
 ## A bank transfer from scratch
 
