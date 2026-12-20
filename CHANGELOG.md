@@ -1,5 +1,9 @@
 # Axioven release notes
 
+## Unreleased · Web and authentication
+
+Use [web routes](docs/reference/web.md) to sign in, authorize requests, set or expire cookies and redirect browsers. The [example](examples/web/web.axv) includes form and JSON login, a role check, a theme preference and CSRF-protected logout. The ordinary serve, gRPC and WebSocket commands keep their previous behavior.
+
 ## 1.1.0 · 20 December 2026
 
 Axioven 1.1 adds optional Markdown authoring and translation. Existing projects need no changes. The language and JSON report versions remain at 1.

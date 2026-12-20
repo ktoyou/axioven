@@ -1,0 +1,9 @@
+spec Dashboard
+    input
+        user: String
+    output
+        owner: String
+    guarantees
+        owner = user
+    effects
+        none

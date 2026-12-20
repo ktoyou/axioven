@@ -1,0 +1,41 @@
+route GET "/login"
+    login form "/login"
+
+route POST "/login"
+    handles Login
+    create session for 7 days
+    redirect to "/dashboard" status 303
+
+route GET "/dashboard"
+    requires authenticated user
+    otherwise redirect to "/login"
+    handles Dashboard
+
+route GET "/admin"
+    requires role "admin"
+    handles Dashboard
+
+route GET "/sign-out"
+    requires authenticated user
+    logout form "/logout"
+
+route POST "/logout"
+    requires authenticated user
+    revoke current session
+    redirect to "/login" status 303
+
+route POST "/preferences"
+    requires authenticated user
+    handles Theme
+    set cookie "theme" to result
+    respond 204
+
+route GET "/preferences"
+    requires authenticated user
+    read cookie "theme" as choice
+    handles Theme
+
+route DELETE "/preferences"
+    requires authenticated user
+    delete cookie "theme"
+    respond 204

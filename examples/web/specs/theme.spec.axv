@@ -1,0 +1,11 @@
+spec Theme
+    input
+        choice: String
+    output
+        selected: String
+    rules
+        choice = "light" || choice = "dark"
+    guarantees
+        selected = choice
+    effects
+        none

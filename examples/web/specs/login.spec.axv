@@ -1,0 +1,9 @@
+spec Login
+    input
+        blocked: Bool
+    output
+        allowed: Bool
+    guarantees
+        allowed = !blocked
+    effects
+        none

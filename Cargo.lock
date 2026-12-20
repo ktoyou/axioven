@@ -238,8 +238,11 @@ dependencies = [
  "http-body-util",
  "hyper",
  "hyper-util",
+ "ring",
+ "serde",
  "serde_json",
  "tokio",
+ "url",
 ]
 
 [[package]]

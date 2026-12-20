@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 
 mod transport;
+pub mod web;
 
 use axioven_app::Application;
 use hyper::body::Bytes;
@@ -33,9 +34,19 @@ impl Default for Limits {
         }
     }
 }
+enum Host {
+    Api(Application, Bytes),
+    Web(Box<web::Web>),
+}
+impl From<Application> for Host {
+    fn from(app: Application) -> Self {
+        let document = app.openapi().to_string().into();
+        Self::Api(app, document)
+    }
+}
 struct State {
-    app: Application,
-    document: Bytes,
+    host: Host,
+    address: SocketAddr,
     workers: Arc<Semaphore>,
     timeout: Duration,
 }
@@ -49,6 +60,10 @@ pub struct Server {
 
 impl Server {
     pub async fn bind(addr: SocketAddr, app: Application, limits: Limits) -> io::Result<Self> {
+        Self::listen(addr, app.into(), limits).await
+    }
+
+    async fn listen(addr: SocketAddr, host: Host, limits: Limits) -> io::Result<Self> {
         if !addr.ip().is_loopback() {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
@@ -65,13 +80,13 @@ impl Server {
                 "Invalid server limits",
             ));
         }
-        let document = app.openapi().to_string().into();
         let listener = TcpListener::bind(addr).await?;
+        let address = listener.local_addr()?;
         Ok(Self {
             listener,
             state: Arc::new(State {
-                app,
-                document,
+                host,
+                address,
                 workers: Arc::new(Semaphore::new(limits.handlers)),
                 timeout: limits.io_timeout,
             }),
@@ -119,6 +134,14 @@ impl Server {
 
 /// CLI entry point. Library owners can drive Server with their own shutdown future.
 pub fn run_local(address: &str, app: Application) -> io::Result<()> {
+    run(address, app.into())
+}
+
+pub fn run_web(address: &str, web: web::Web) -> io::Result<()> {
+    run(address, Host::Web(Box::new(web)))
+}
+
+fn run(address: &str, host: Host) -> io::Result<()> {
     let addr = address
         .parse::<SocketAddr>()
         .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "Expected IP:PORT"))?;
@@ -129,7 +152,7 @@ pub fn run_local(address: &str, app: Application) -> io::Result<()> {
         .enable_all()
         .build()?;
     runtime.block_on(async move {
-        let server = Server::bind(addr, app, limits).await?;
+        let server = Server::listen(addr, host, limits).await?;
         writeln!(io::stderr(), "Listening on http://{}", server.local_addr()?)?;
         let mut signal = Ok(());
         server

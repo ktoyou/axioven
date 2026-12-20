@@ -1,0 +1,25 @@
+examples Login
+    case Active
+        given
+            blocked = false
+        expect
+            allowed = true
+    case Blocked
+        given
+            blocked = true
+        expect
+            allowed = false
+
+examples Dashboard
+    case CurrentUser
+        given
+            user = "amy"
+        expect
+            owner = "amy"
+
+examples Theme
+    case Dark
+        given
+            choice = "dark"
+        expect
+            selected = "dark"

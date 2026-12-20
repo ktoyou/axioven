@@ -1,4 +1,4 @@
-use crate::State;
+use crate::{Host, State};
 use axioven_app::{BODY_LIMIT, Metadata, Reply};
 use http_body_util::{BodyExt, Full, LengthLimitError, Limited};
 use hyper::{
@@ -16,9 +16,9 @@ use tokio::{
     time::timeout,
 };
 
-type Output = Response<Full<Bytes>>;
+pub(super) type Output = Response<Full<Bytes>>;
 
-fn json(status: u16, body: Bytes) -> Output {
+pub(super) fn json(status: u16, body: Bytes) -> Output {
     Response::builder()
         .status(status)
         .header(header::CONTENT_TYPE, "application/json")
@@ -26,7 +26,7 @@ fn json(status: u16, body: Bytes) -> Output {
         .body(Full::new(body))
         .expect("fixed headers")
 }
-fn response(reply: Reply) -> Output {
+pub(super) fn response(reply: Reply) -> Output {
     json(reply.status(), reply.json().to_string().into())
 }
 fn method(allow: &'static str) -> Output {
@@ -67,7 +67,7 @@ fn json_media(req: &Request<Incoming>) -> bool {
 }
 
 struct Job {
-    path: String,
+    request: hyper::http::request::Parts,
     meta: Metadata,
     bytes: Bytes,
     answer: oneshot::Sender<Output>,
@@ -75,21 +75,25 @@ struct Job {
 
 async fn route(req: Request<Incoming>, state: &State, tx: mpsc::Sender<Job>) -> Output {
     let path = req.uri().path();
-    if path == "/openapi.json" {
-        return if req.method() == Method::GET {
-            json(200, state.document.clone())
-        } else {
-            method("GET")
-        };
-    }
-    if !state.app.contains(path) {
-        return response(Reply::NotFound);
-    }
-    if req.method() != Method::POST {
-        return method("POST");
-    }
-    if !json_media(&req) {
-        return response(Reply::UnsupportedMediaType);
+    if let Host::Api(app, document) = &state.host {
+        if path == "/openapi.json" {
+            return if req.method() == Method::GET {
+                json(200, document.clone())
+            } else {
+                method("GET")
+            };
+        }
+        if !app.contains(path) {
+            return response(Reply::NotFound);
+        }
+        if req.method() != Method::POST {
+            return method("POST");
+        }
+        if !json_media(&req) {
+            return response(Reply::UnsupportedMediaType);
+        }
+    } else if req.headers().contains_key("idempotency-key") {
+        return response(Reply::InvalidInput);
     }
     let mut keys = req.headers().get_all("idempotency-key").iter();
     let meta = match keys.next() {
@@ -116,8 +120,8 @@ async fn route(req: Request<Incoming>, state: &State, tx: mpsc::Sender<Job>) -> 
     if req.body().size_hint().lower() > BODY_LIMIT as u64 {
         return response(Reply::TooLarge);
     }
-    let path = path.to_owned();
-    let body = Limited::new(req.into_body(), BODY_LIMIT);
+    let (request, body) = req.into_parts();
+    let body = Limited::new(body, BODY_LIMIT);
     let bytes = match timeout(state.timeout, body.collect()).await {
         Err(_) => return response(Reply::Timeout),
         Ok(Err(e)) if e.is::<LengthLimitError>() => return response(Reply::TooLarge),
@@ -127,7 +131,7 @@ async fn route(req: Request<Incoming>, state: &State, tx: mpsc::Sender<Job>) -> 
     let (answer, rx) = oneshot::channel();
     if tx
         .send(Job {
-            path,
+            request,
             meta,
             bytes,
             answer,
@@ -174,7 +178,7 @@ pub(super) async fn connection(
         Some(job) = jobs.recv() => job,
     };
     let Job {
-        path,
+        request,
         meta,
         bytes,
         answer,
@@ -186,7 +190,10 @@ pub(super) async fn connection(
             if *stop.borrow() {
                 return response(Reply::Unavailable);
             }
-            response(shared.app.dispatch_with(&path, &bytes, &meta))
+            match &shared.host {
+                Host::Api(app, _) => response(app.dispatch_with(request.uri.path(), &bytes, &meta)),
+                Host::Web(web) => web.dispatch(&request, &bytes, shared.address),
+            }
         })
         .await
         .unwrap_or_else(|_| response(Reply::Fault("R4099")))

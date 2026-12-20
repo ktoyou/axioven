@@ -1,5 +1,7 @@
 # Application framework · 1.0
 
+For browser routes, cookie sessions and redirects, use the separate [web host](web.md) in a development build. The commands below retain their original JSON and RPC behavior.
+
 ## Call a contract
 
 Build with `cargo build --workspace`. Run these commands from the repository root.

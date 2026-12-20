@@ -21,6 +21,9 @@ class Distribution(unittest.TestCase):
         self.assertEqual(json.loads(files["release.json"])["executableSha256"],
                          package.sha(binary.read_bytes()))
         self.assertIn("examples/bank/axioven.toml", files)
+        for member in ("examples/web/web.axv", "examples/web/specs/login.spec.md"):
+            self.assertEqual(files[member], (package.ROOT / member).read_bytes())
+        self.assertIn(b"web serve", files["README.md"])
         for project in ("verified", "rejections"):
             companion = f"examples/{project}/specs/transfer.spec.md"
             self.assertEqual(files[companion], (package.ROOT / companion).read_bytes())

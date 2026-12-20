@@ -11,6 +11,10 @@
 - 0.9 AI-Native Tooling (implemented subset in 0.9.0-dev). [Project graphs and focused queries](specs/tooling/agent.md), [requirement audits](specs/tooling/audit.md), [semantic comparison and proposals](specs/tooling/changes.md) and a [read-only MCP server](specs/tooling/mcp.md). See the [agent guide](docs/reference/agent.md) for a bank example and the limits of each report.
 - 1.0 Stable Release. The [1.x compatibility policy](specs/1.0/compatibility.md) covers the [language reference](specs/1.0/language.md), old projects, CLI behavior, diagnostics and JSON v1. [Installation](docs/reference/installation.md), [security](docs/reference/security.md), [performance](docs/reference/performance.md) and [release criteria](docs/reference/readiness.md) document supported profiles.
 
+## In development
+
+- 1.2 Web and authentication. The [local web host](docs/reference/web.md) adds opt-in routes, login, cookies, sessions, authorization and browser protections. Remote deployment, shared session storage and external identity providers remain open.
+
 ## Maintenance after 1.0
 
 Preserve the versioned corpus. Recheck advisories and toolchains on each patch. Prioritize reproducible regressions, diagnostic compatibility and deployment findings. Review additional solver and target coverage against the existing source semantics before adding a new profile.

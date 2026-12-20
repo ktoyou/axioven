@@ -20,6 +20,9 @@ Run from the directory containing axioven.toml. The manifest declares a package 
 | axioven spec propose [--against DIR or --stdin] [--reason TEXT] | Prepare a JSON report for the owner without applying changes |
 | axioven invoke NAME | Call a selected pure specification with a single JSON request on stdin |
 | axioven openapi NAME... | Generate OpenAPI 3.1.0 JSON for exactly the selected public operations |
+| axioven web check | Validate the root [web.axv routes](web.md) against the checked project |
+| axioven web user NAME ROLE [--blocked] | Read a password from piped stdin and output a private account record |
+| axioven web serve IP:PORT [--users FILE] | Run the [local browser host](web.md) with an optional private user file |
 | axioven serve IP:PORT NAME... | Serve selected POST routes and GET /openapi.json on a local socket until Ctrl-C |
 | axioven grpc IP:PORT NAME... | Serve selected operations over the [unary gRPC service](distributed.md#grpc-and-websocket) on loopback |
 | axioven ws IP:PORT NAME... | Serve ordered [WebSocket messages](distributed.md#grpc-and-websocket) at /invoke on loopback |

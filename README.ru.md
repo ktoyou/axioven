@@ -104,9 +104,10 @@ axioven verify --solver z3 --strict
 - **Язык** · [Типы и контракты](specs/1.0/language.md) · [Предметные понятия](examples/verified/specs/account.spec.axv) · [Состояния платежа](examples/lifecycle) · [Обработка пакетов данных](examples/batch)
 - **Инструменты** · [VS Code и отладчик](editors/vscode/README.md) · [Команды для агентов](docs/reference/agent.md) · [MCP-сервер для чтения проекта](docs/reference/agent.md#connect-an-mcp-client)
 - **Сборка и интеграция** · [Нативная сборка и WASI](docs/reference/cli.md#building-a-command) · [Интерфейс C](specs/runtime/ffi.md) · [JSON и HTTP](docs/reference/application.md)
+- **Веб · сборка из исходников** · [Cookie, вход и редиректы](docs/reference/web.md) · [Пример маршрутов](examples/web/web.axv)
 - **Распределённые системы** · [Учёт операций в SQLite](docs/reference/application.md#persistent-transfers) · [Kafka и RabbitMQ](docs/reference/distributed.md#kafka-and-rabbitmq) · [Компенсации в Saga](docs/reference/distributed.md#compensate-a-checkout)
 
-Запускайте только доверенные проекты. У интерпретатора нет песочницы и ограничения времени выполнения. В демонстрационных серверах нет аутентификации. Перед развёртыванием изучите [ограничения безопасности](docs/reference/security.md).
+Запускайте только доверенные проекты. У интерпретатора нет песочницы и ограничения времени выполнения. В веб-примере есть сессии. В демонстрационных серверах JSON и RPC нет аутентификации. Перед развёртыванием изучите [ограничения безопасности](docs/reference/security.md).
 
 ## Участие в проекте
 

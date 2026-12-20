@@ -1,3 +1,13 @@
+# Axioven · 1.2 development
+
+## RUNTIME-WEB-012 · Browser routes and authentication
+
+The owner requested web and authentication support. The [draft boundary](../specs/runtime/web.md) and [ADR-0049](../docs/adr/0049.md) describe the opt-in route file, session policy and deployment limits. The existing JSON, gRPC and WebSocket commands retain their behavior. The [browser example](../examples/web/web.axv) and [guide](../docs/reference/web.md) use the development CLI. The package version still identifies 1.1.0. No new release or hosted CI run is claimed.
+
+The previous command rejected web check with E0001. The new command checks routes and operation signatures before binding. In a fresh Chrome profile a guest returned to the login form, signed in, reached the expected dashboard and signed out via the CSRF form. Chrome stored the Secure, HttpOnly, SameSite=Lax cookie, hid it from document.cookie and removed it on logout. The HTTP tests also exercised role and policy denials, invalid credentials, blocked accounts, session rotation, cookie replay, duplicate fields, header and query bindings, cookie changes, local redirects and CORS. Rust checks covered expiry, capacity and isolation. The four example cases passed. Z3 proved Login. Three obligations for Dashboard and Theme remain Unknown due to string values and missing production calls in the solver model.
+
+Local macOS arm64 gates passed for formatting, Clippy, workspace and host builds, 190 Rust tests, one WASI test, 37 Z3 tests and 58 Node checks. The checkout reached Compensated. All eleven projects passed formatting and combined static checks. Four benchmark checks and nine smoke workloads passed. Three packaging checks passed after fixing a shadowed archive name in the new assertion. The remapped optimized archive passed its checksum. Its extracted CLI checked the packaged example, passed all four cases and passed the three web integration tests. No external brokers, TLS deployment or independent security review were exercised.
+
 # Axioven 1.1.0 · 20 December 2026
 
 ## REL-DIST-004 · English and Russian project guides

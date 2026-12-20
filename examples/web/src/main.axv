@@ -1,0 +1,14 @@
+implement Login(blocked: Bool) -> Bool {
+    return !blocked;
+}
+
+implement Dashboard(user: String) -> String {
+    return user;
+}
+
+fn main() -> Unit {
+}
+
+implement Theme(choice: String) -> String {
+    return choice;
+}
