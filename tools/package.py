@@ -43,7 +43,10 @@ def samples():
         name = entry.decode()
         path = ROOT / name
         require(safe(name) and path.resolve() == path and path.is_file(), "Invalid example path")
-        if path.suffix == ".axv" or path.name == "axioven.toml":
+        relative = PurePosixPath(name)
+        prose = (len(relative.parts) >= 4 and relative.parts[2] == "specs"
+                 and relative.name.endswith(".spec.md"))
+        if path.suffix == ".axv" or path.name == "axioven.toml" or prose:
             files[name] = path.read_bytes()
     require("examples/verified/axioven.toml" in files, "Missing verification example")
     return files
@@ -69,7 +72,7 @@ def contents(binary):
     files["README.md"] = (f"# Axioven {VERSION} for {host}\n\n"
         "Verify SHA256SUMS before extracting. Run these commands from this directory.\n\n"
         "```sh\nbin/axioven --version\ncd examples/verified\n"
-        "../../bin/axioven check\n../../bin/axioven test\n../../bin/axioven run\n```\n\n"
+        "../../bin/axioven check --with-markdown\n../../bin/axioven test\n../../bin/axioven run\n```\n\n"
         "Z3 on PATH enables optional proofs. Native builds require rustc and a host linker. "
         "Only run trusted applications. The local demo listeners have no authentication.\n\n"
         "[Language and tools](https://github.com/ktoyou/axioven)\n").encode()

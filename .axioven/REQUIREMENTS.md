@@ -73,3 +73,5 @@ The [agent guide](../docs/reference/agent.md) connects TOOL-AGENT-010 through TO
 - [REL-DIST-004](../specs/1.0/distribution.md) → version-aligned compiler and VS Code client, reproducible archive assembly, checksums, installation, host qualification and operational release gates.
 
 The [release guide](../docs/reference/releasing.md), [installation guide](../docs/reference/installation.md) and [operational acceptance criteria](../docs/reference/readiness.md) connect REL-COMPAT-001 through REL-DIST-004. Approval covers the 1.x language and tooling boundary. The owner separately authorized a v1.0.0 tag and GitHub Release after green CI.
+
+- [TOOL-MD-014](../specs/tooling/markdown.md) → optional human-written Markdown with owner-approved purpose, behavior, logic and acceptance criteria. The [tooling conventions](../docs/adr/0047.md) remain Draft.

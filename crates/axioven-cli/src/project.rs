@@ -105,9 +105,10 @@ pub fn root_for(path: &Path, roots: &[PathBuf]) -> Option<PathBuf> {
     chosen
 }
 
-fn discover(
+pub fn discover(
     root: &Path,
     dir: &str,
+    accepts: fn(&Path) -> bool,
     paths: &mut BTreeSet<PathBuf>,
     budget: &mut Budget,
 ) -> io::Result<()> {
@@ -141,7 +142,7 @@ fn discover(
             let kind = entry.file_type()?;
             if kind.is_dir() {
                 pending.push(path);
-            } else if kind.is_symlink() || source_path(&path) {
+            } else if kind.is_symlink() || accepts(&path) {
                 if !kind.is_file() {
                     return Err(io::Error::other(format!(
                         "Expected regular file at {}",
@@ -175,7 +176,7 @@ pub fn snapshot_with_packages(
         let package_root = root.join(prefix);
         for dir in ["specs", "src"] {
             let mut paths = BTreeSet::new();
-            discover(&package_root, dir, &mut paths, &mut budget)?;
+            discover(&package_root, dir, source_path, &mut paths, &mut budget)?;
             for path in overlays.keys() {
                 if let Ok(rel) = path.strip_prefix(&package_root)
                     && rel.starts_with(dir)

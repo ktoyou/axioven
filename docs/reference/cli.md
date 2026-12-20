@@ -1,5 +1,5 @@
-# CLI 1.0
-Run from the directory containing axioven.toml. The manifest declares a package name and optional local dependencies. An empty marker remains valid for a standalone project. Discovery sorts UTF-8 paths recursively within specs then src. Put only .spec.axv declarations in specs and ordinary .axv sources in src. Symlinks within these trees are rejected. Directories do not introduce namespaces.
+# CLI reference
+Run from the directory containing axioven.toml. The manifest declares a package name and optional local dependencies. An empty marker remains valid for a standalone project. Discovery sorts UTF-8 paths recursively within specs then src. Put .spec.axv declarations and optional .spec.md descriptions in specs and ordinary .axv sources in src. Symlinks within these trees are rejected. Directories do not introduce namespaces.
 
 | Command | Behavior |
 | --- | --- |
@@ -11,6 +11,8 @@ Run from the directory containing axioven.toml. The manifest declares a package 
 | axioven agent diagnostics | Report the static check and structured recovery guidance |
 | axioven mcp | Start a [read-only MCP server](agent.md#connect-an-mcp-client) over stdio in this project |
 | axioven audit [--tests] [--solver z3] [--strict] | Link [requirements and evidence](agent.md#audit-a-requirement) to static dependencies and observed checks |
+| axioven spec init NAME [--lang en or ru] | Create an optional [Markdown draft](markdown.md) without replacing an existing file (unreleased) |
+| axioven spec check | Validate the structure of the root project's Markdown specifications without compiling (unreleased) |
 | axioven spec diff [--against DIR or --stdin] | [Compare checked revisions](agent.md#review-a-change) against local HEAD, another project or an in-memory candidate |
 | axioven spec propose [--against DIR or --stdin] [--reason TEXT] | Prepare a JSON report for the owner without applying changes |
 | axioven invoke NAME | Call a selected pure specification with a single JSON request on stdin |
@@ -19,7 +21,7 @@ Run from the directory containing axioven.toml. The manifest declares a package 
 | axioven grpc IP:PORT NAME... | Serve selected operations over the [unary gRPC service](distributed.md#grpc-and-websocket) on loopback |
 | axioven ws IP:PORT NAME... | Serve ordered [WebSocket messages](distributed.md#grpc-and-websocket) at /invoke on loopback |
 | axioven new NAME | Create a fresh directory, marker, specs and runnable main. Use ASCII letters, digits, hyphens and underscores |
-| axioven check | Analyze a library or executable without running it |
+| axioven check | Analyze a library or executable without running it. Add `--with-markdown` to validate human-readable specifications as well (unreleased) |
 | axioven doc | Generate the checked public reference in Markdown or JSON |
 | axioven debug | Serve a live Debug Adapter Protocol session on stdio |
 | axioven lsp | Serve local editor projects over stdio with UTF-16 diagnostic ranges |
@@ -39,6 +41,8 @@ Run from the directory containing axioven.toml. The manifest declares a package 
 | axioven verify --strict | Fail when any runtime obligation, including value constraints, guards and failure conditions, lacks formal proof. Zero obligations pass vacuously |
 
 Exit 0 means the command succeeded. Exit 1 covers diagnostics, verified violations and unsatisfied strict mode. Human diagnostics use stderr. Add `--format json` to build, check, test or verify for a single JSON object on stdout, including on failure. Static failure returns the first diagnostic. Strict proof failure returns the report with strictFailed set.
+
+The new `spec init` and `spec check` subcommands print human-readable results by default. Append `--format json` for JSON v1. The existing `spec diff` and `spec propose` commands still default to JSON and compare formal sources only.
 
 ## Editor diagnostics
 
@@ -135,6 +139,7 @@ Arguments use signed 64-bit slots. A Bool must be 0 or 1. The returned record co
 | E6101 | Formatting failed to preserve source tokens, stable layout or static validity |
 | E6201 | Invalid manifest, dependency graph or package edit |
 | E6202 | Package import, module ownership or root-only declaration violation |
+| E6501 | Markdown title or required section missing, empty or repeated |
 
 ## Evidence
 The check result StaticChecked covers binding, types and effects. RuntimeEnforced describes an installed guard. Tested records a passing example. Formal status defaults to Unknown. With Z3, Proven applies to the reported scope. Violated records a reproduced failure of the obligation, including arithmetic traps. Categories can coexist and have no numerical order. Predicate IDs use a symbol and one-based source ordinal. Reordering predicates changes these IDs.

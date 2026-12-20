@@ -221,6 +221,7 @@ dependencies = [
  "axioven-http",
  "axioven-rpc",
  "axiovenc",
+ "pulldown-cmark",
  "serde",
  "serde_json",
  "sha2",

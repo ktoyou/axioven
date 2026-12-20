@@ -25,6 +25,12 @@ The program prints `Hello, Axioven!`. For a domain example, open the [verified b
 
 Before deploying, read the [readiness criteria and known proof gaps](docs/reference/readiness.md), [security review](docs/reference/security.md) and [performance data](docs/reference/performance.md). The local service examples have no external authentication.
 
+## Optional Markdown specifications · unreleased
+
+Describe the purpose, behavior, logic and acceptance criteria in a [human-readable specification](docs/reference/markdown.md). From a project directory, create a draft with `axioven spec init transfer` or `axioven spec init transfer --lang ru`. Fill in the four sections and run `axioven spec check`. Use `axioven check --with-markdown` to check the code and document structure together.
+
+Compare the [Russian description](examples/rejections/specs/transfer.spec.md) with its [formal contract](examples/rejections/specs/transfer.spec.axv). Markdown is optional and contributes no proof obligations.
+
 ## Agent tools
 
 Use the [agent guide](docs/reference/agent.md) to inspect checked project data without running the application. In the verified bank example, `axioven agent context --symbol bank.api.Transfer` shows the contract and implementation sites, domain types, effects and linked tests. `axioven agent impact --symbol bank.api.Withdraw` explains why a withdrawal change can affect transfers.

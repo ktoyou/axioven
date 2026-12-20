@@ -21,6 +21,9 @@ class Distribution(unittest.TestCase):
         self.assertEqual(json.loads(files["release.json"])["executableSha256"],
                          package.sha(binary.read_bytes()))
         self.assertIn("examples/bank/axioven.toml", files)
+        for project in ("verified", "rejections"):
+            companion = f"examples/{project}/specs/transfer.spec.md"
+            self.assertEqual(files[companion], (package.ROOT / companion).read_bytes())
         self.assertNotIn("examples/bank/target/axioven/app", files)
         changed = dict(files, LICENSE=b"changed")
         with self.assertRaisesRegex(ValueError, "contents changed"):

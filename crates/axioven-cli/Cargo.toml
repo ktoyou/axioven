@@ -13,6 +13,7 @@ axioven-http = { path = "../axioven-http" }
 axioven-rpc = { path = "../axioven-rpc" }
 axioven-app = { path = "../axioven-app" }
 axiovenc = { path = "../axiovenc" }
+pulldown-cmark = { version = "0.13", default-features = false }
 serde_json.workspace = true
 serde = { version = "1", features = ["derive"] }
 sha2 = "0.11"

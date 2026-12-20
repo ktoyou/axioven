@@ -8,6 +8,7 @@ mod debug;
 mod docs;
 mod editor;
 mod format;
+mod markdown;
 mod mcp;
 mod packages;
 mod project;
@@ -22,7 +23,7 @@ use std::{
     process::ExitCode,
 };
 
-const USAGE: &str = "axioven --version [--format json] | mcp | agent graph | agent context [--symbol NAME] | agent constraints --symbol NAME | agent impact --symbol NAME | agent diagnostics | spec diff|propose [--against DIR|--stdin] [--reason TEXT] | audit [--tests] [--solver z3] [--strict] | invoke NAME | openapi NAME... | serve IP:PORT NAME... | grpc IP:PORT NAME... | ws IP:PORT NAME... | lsp | debug | doc [--format json] | package (list | add DIR | remove NAME) [--format json] | fmt [--check] [--format json] | new NAME | check [--format json] | build [--target native|wasm] [--output FILE] [--format json] | build --target c-lib --export NAME --output DIR [--format json] | run [--engine ir] | test [--format json] | verify [--solver z3] [--strict] [--format json]";
+const USAGE: &str = "axioven --version [--format json] | mcp | agent graph | agent context [--symbol NAME] | agent constraints --symbol NAME | agent impact --symbol NAME | agent diagnostics | spec init NAME [--lang en|ru] [--format json] | spec check [--format json] | spec diff|propose [--against DIR|--stdin] [--reason TEXT] | audit [--tests] [--solver z3] [--strict] | invoke NAME | openapi NAME... | serve IP:PORT NAME... | grpc IP:PORT NAME... | ws IP:PORT NAME... | lsp | debug | doc [--format json] | package (list | add DIR | remove NAME) [--format json] | fmt [--check] [--format json] | new NAME | check [--with-markdown] [--format json] | build [--target native|wasm] [--output FILE] [--format json] | build --target c-lib --export NAME --output DIR [--format json] | run [--engine ir] | test [--format json] | verify [--solver z3] [--strict] [--format json]";
 fn issue(message: impl ToString) -> Value {
     json!({"schemaVersion":1,"code":"E0001","phase":"project","severity":"error","message":message.to_string(),"location":null,"related":[],"details":{}})
 }
@@ -123,6 +124,9 @@ fn dispatch(args: &[String], json: bool) -> Result<bool, Value> {
     };
     match (cmd.as_str(), rest) {
         ("mcp", []) => return mcp::serve().map(|()| true).map_err(issue),
+        ("spec", [action, ..]) if markdown::handles(action) => {
+            return markdown::command(rest, json, &mut out);
+        }
         ("spec", _) => return changes::command(rest, &mut out).map_err(agent::diagnostic),
         ("audit", _) => return audit::command(rest, &mut out).map_err(agent::diagnostic),
         ("agent", _) => return agent::command(rest, &mut out).map_err(agent::diagnostic),
@@ -189,6 +193,7 @@ fn dispatch(args: &[String], json: bool) -> Result<bool, Value> {
             .map_err(issue)?
         }
         ("check" | "verify" | "run" | "test" | "doc", _) => {
+            let mut with_markdown = false;
             let mut strict = false;
             let mut ir = false;
             let mut z3 = false;
@@ -196,6 +201,7 @@ fn dispatch(args: &[String], json: bool) -> Result<bool, Value> {
             let mut it = rest.iter();
             while let Some(flag) = it.next() {
                 match flag.as_str() {
+                    "--with-markdown" if cmd == "check" && !with_markdown => with_markdown = true,
                     "--engine" if cmd == "run" && !ir && it.next().is_some_and(|s| s == "ir") => {
                         ir = true
                     }
@@ -260,9 +266,13 @@ fn dispatch(args: &[String], json: bool) -> Result<bool, Value> {
                 .map_err(|e| e.json(&sources))?
             } else if cmd == "check" {
                 let architecture = p.architecture(&sources);
+                let mut prose = with_markdown.then(markdown::check).transpose()?;
                 if json {
                     let mut report =
                         json!({"schemaVersion":1,"diagnostics":[],"status":"StaticChecked"});
+                    if let Some(md) = prose.take() {
+                        report["markdown"] = md;
+                    }
                     if let Some(policy) = architecture {
                         report["architecture"] = policy;
                     }
@@ -279,7 +289,10 @@ fn dispatch(args: &[String], json: bool) -> Result<bool, Value> {
                 } else {
                     writeln!(out, "Static checks passed")
                 }
-                .map_err(issue)?
+                .map_err(issue)?;
+                if let Some(md) = prose {
+                    markdown::summary(&md, &mut out).map_err(issue)?;
+                }
             } else {
                 let mut report = if z3 {
                     p.verification_with_z3(&sources)
@@ -444,10 +457,10 @@ fn main() -> ExitCode {
         let _ = writeln!(io::stderr(), "Arguments must be UTF-8");
         return ExitCode::FAILURE;
     };
-    let json = args
-        .first()
-        .is_some_and(|s| matches!(s.as_str(), "agent" | "audit" | "spec"))
-        || args.windows(2).any(|w| w == ["--format", "json"]);
+    let json = args.first().is_some_and(|s| {
+        matches!(s.as_str(), "agent" | "audit")
+            || (s == "spec" && !args.get(1).is_some_and(|a| markdown::handles(a)))
+    }) || args.windows(2).any(|w| w == ["--format", "json"]);
     match dispatch(&args, json) {
         Ok(true) => ExitCode::SUCCESS,
         Ok(false) => ExitCode::FAILURE,

@@ -1,4 +1,14 @@
-# Axioven 1.0.0 · Release qualification
+# Axioven · Unreleased · 20 December 2026
+
+## TOOL-MD-014 · Optional Markdown specifications
+
+The owner approved purpose, behavior, logic and acceptance criteria. The [format and commands](../specs/tooling/markdown.md) support English and Russian drafts, additional sections, independent validation and an optional combined static check. Prose does not enter the compiler, test runner or proof model. The [Russian transfer](../examples/rejections/specs/transfer.spec.md) and [English transfer](../examples/verified/specs/transfer.spec.md) each have a formal companion.
+
+Four of the six new CLI tests failed before implementation. All six now pass, including pre-code authoring, no overwrite, malformed headings, input limits, nested paths and links. Formatting, Clippy with warnings denied, workspace and host builds passed on macOS arm64. The workspace passed 180 tests plus one explicit WASI test and 37 Z3 tests. All 52 Node checks passed across compatibility, input limits, application, editor, debugger, MCP and VS Code. The checkout example reached Compensated. All ten projects passed formatting and combined static checks. Both transfer projects returned Proven with zero missing proofs under strict Z3 verification.
+
+All four benchmark tests and nine smoke workloads passed. A packaging test caught an absolute-path filter that omitted the two Markdown files. After switching to relative archive paths, all three packaging tests passed. The locally built archive passed its checksum. Its extracted CLI checked both pairs, ran eight cases successfully and passed the 20 compatibility and input tests. These are local results. No live broker, remote CI or publication run was performed for this change.
+
+## Axioven 1.0.0 · Release qualification
 
 The owner approved the [1.x compatibility boundary](../specs/1.0/compatibility.md), a v1.0.0 tag and a GitHub Release with archives after CI. The [distribution candidate run](https://github.com/ktoyou/axioven/actions/runs/50377032849) passed all three jobs. Its Linux x86_64 archive passed installed checks, and its GitHub digest, manifest, executable digest and ELF architecture were verified. Both platform archives contained 65 files with identical example inputs, license and Cargo lock digest.
 

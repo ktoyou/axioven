@@ -1,5 +1,9 @@
 # Axioven release notes
 
+## Unreleased
+
+* Create optional [Markdown specifications](docs/reference/markdown.md) in English or Russian. Check their structure before writing code or opt in during static checking. Markdown has no effect on execution or proof results.
+
 ## 1.0.0 · 18 December 2026
 
 Axioven 1.0 establishes the [1.x compatibility contract](specs/1.0/compatibility.md) for the specification-first language and local tools. Existing 0.9 projects retain their syntax, project markers, public commands, error identities and JSON v1 reports.

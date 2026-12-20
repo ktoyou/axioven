@@ -193,3 +193,9 @@ Check the extracted distribution with the editor, agent and application clients,
 1. Preserve the 1.0.0 corpus and checksums. Reproduce each reported regression with a minimal accepted or rejected program and compare it with the original 1.0 binary.
 2. Repeat dependency review and both platform qualification runs for patches. Track host toolchain changes separately from source compatibility. Recheck solver assumptions and retain replayed negative examples.
 3. Prioritize security corrections and compatibility regressions. Consider additional target and solver coverage as separate reviewed changes. Keep network identity, data migration and recovery as deployment gates.
+
+## Optional human-readable specifications · TOOL-MD-014
+
+1. Preserve the four owner-selected roles and English/Russian authoring. Keep Markdown out of executable sources and proof claims.
+2. Create new drafts without overwrites. Validate project-local Markdown independently and optionally alongside static checks.
+3. Exercise the transfer example, incorrect documents, file boundaries and compatibility. Record the gates and document the proposed CLI.

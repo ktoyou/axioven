@@ -3,6 +3,8 @@ mod artifacts;
 #[cfg(unix)]
 #[path = "cli/foreign.rs"]
 mod foreign;
+#[path = "cli/markdown.rs"]
+mod markdown;
 #[path = "cli/packages.rs"]
 mod packages;
 use serde_json::Value;
