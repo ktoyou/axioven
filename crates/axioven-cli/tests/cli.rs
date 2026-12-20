@@ -1232,3 +1232,6 @@ fn domain_reference_preserves_concepts_effects_and_private_data() {
             .contains("starts at Submitted")
     );
 }
+
+#[path = "cli/translation.rs"]
+mod translation;

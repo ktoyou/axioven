@@ -23,7 +23,7 @@ pub use ir::Program;
 mod binding;
 mod declarative;
 mod effects;
-pub use effects::check;
+pub use effects::{check, check_draft};
 mod generics;
 mod lifecycle;
 mod matching;

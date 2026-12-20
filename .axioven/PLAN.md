@@ -199,3 +199,9 @@ Check the extracted distribution with the editor, agent and application clients,
 1. Preserve the four owner-selected roles and English/Russian authoring. Keep Markdown out of executable sources and proof claims.
 2. Create new drafts without overwrites. Validate project-local Markdown independently and optionally alongside static checks.
 3. Exercise the transfer example, incorrect documents, file boundaries and compatibility. Record the gates and document the proposed CLI.
+
+## Optional translation · TOOL-TRANSLATE-015
+
+1. Validate the selected Markdown and prepare a bounded agent task with explicit input scope.
+2. Check formal replies in memory before implementations exist. Keep unresolved business questions open.
+3. Revalidate each review against local inputs before a separate owner write. Exercise both entry paths and the compatibility gates.

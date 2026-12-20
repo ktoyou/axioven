@@ -164,6 +164,18 @@ pub fn snapshot_with_packages(
     root: &Path,
     overlays: &Overlays,
 ) -> io::Result<(Sources, crate::packages::Graph)> {
+    collect(root, overlays, false)
+}
+
+pub fn draft_snapshot() -> io::Result<(Sources, crate::packages::Graph)> {
+    collect(Path::new("."), &Overlays::new(), true)
+}
+
+fn collect(
+    root: &Path,
+    overlays: &Overlays,
+    draft: bool,
+) -> io::Result<(Sources, crate::packages::Graph)> {
     if !root.join("axioven.toml").is_file() {
         return Err(io::Error::other(
             "Missing axioven.toml in working directory",
@@ -175,6 +187,14 @@ pub fn snapshot_with_packages(
     for (prefix, owner) in &graph {
         let package_root = root.join(prefix);
         for dir in ["specs", "src"] {
+            if draft
+                && owner.root
+                && dir == "src"
+                && fs::symlink_metadata(package_root.join(dir))
+                    .is_err_and(|e| e.kind() == io::ErrorKind::NotFound)
+            {
+                continue;
+            }
             let mut paths = BTreeSet::new();
             discover(&package_root, dir, source_path, &mut paths, &mut budget)?;
             for path in overlays.keys() {

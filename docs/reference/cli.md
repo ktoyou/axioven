@@ -13,6 +13,9 @@ Run from the directory containing axioven.toml. The manifest declares a package 
 | axioven audit [--tests] [--solver z3] [--strict] | Link [requirements and evidence](agent.md#audit-a-requirement) to static dependencies and observed checks |
 | axioven spec init NAME [--lang en or ru] | Create an optional [Markdown draft](markdown.md) without replacing an existing file (unreleased) |
 | axioven spec check | Validate the structure of the root project's Markdown specifications without compiling (unreleased) |
+| axioven spec translate NAME --agent codex [--include NAME]... | Request a [proposed contract](translation.md) from Codex. Use --prompt to export the task locally and --stdin to check a JSON reply (unreleased) |
+| axioven spec review NAME | Recheck a translation from stdin and show the source, current contract, candidate, assumptions and unresolved questions (unreleased) |
+| axioven spec approve NAME REVIEW_DIGEST | Recheck the proposal from stdin and write the reviewed companion on explicit owner approval (unreleased) |
 | axioven spec diff [--against DIR or --stdin] | [Compare checked revisions](agent.md#review-a-change) against local HEAD, another project or an in-memory candidate |
 | axioven spec propose [--against DIR or --stdin] [--reason TEXT] | Prepare a JSON report for the owner without applying changes |
 | axioven invoke NAME | Call a selected pure specification with a single JSON request on stdin |
@@ -140,6 +143,7 @@ Arguments use signed 64-bit slots. A Bool must be 0 or 1. The returned record co
 | E6201 | Invalid manifest, dependency graph or package edit |
 | E6202 | Package import, module ownership or root-only declaration violation |
 | E6501 | Markdown title or required section missing, empty or repeated |
+| E6502 | Invalid agent reply, unavailable translator, missing proposed operation or stale review |
 
 ## Evidence
 The check result StaticChecked covers binding, types and effects. RuntimeEnforced describes an installed guard. Tested records a passing example. Formal status defaults to Unknown. With Z3, Proven applies to the reported scope. Violated records a reproduced failure of the obligation, including arithmetic traps. Categories can coexist and have no numerical order. Predicate IDs use a symbol and one-based source ordinal. Reordering predicates changes these IDs.

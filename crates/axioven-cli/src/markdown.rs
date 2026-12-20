@@ -9,7 +9,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const MAX_BYTES: usize = 1024 * 1024;
+pub(crate) const MAX_BYTES: usize = 1024 * 1024;
 struct Role {
     key: &'static str,
     headings: [&'static str; 2],
@@ -60,12 +60,7 @@ fn require_project() -> Result<(), Value> {
     Ok(())
 }
 
-fn create(name: &str, language: &str) -> Result<Value, Value> {
-    let lang = match language {
-        "en" => 0,
-        "ru" => 1,
-        _ => return Err(issue("Expected --lang en or --lang ru")),
-    };
+pub(crate) fn validate_name(name: &str) -> Result<(), Value> {
     if name.split('/').any(|part| {
         !part.chars().any(char::is_alphanumeric)
             || !part
@@ -77,6 +72,16 @@ fn create(name: &str, language: &str) -> Result<Value, Value> {
             "Use a relative specification name without an extension",
         ));
     }
+    Ok(())
+}
+
+fn create(name: &str, language: &str) -> Result<Value, Value> {
+    let lang = match language {
+        "en" => 0,
+        "ru" => 1,
+        _ => return Err(issue("Expected --lang en or --lang ru")),
+    };
+    validate_name(name)?;
     require_project()?;
     let (parent, title) = name.rsplit_once('/').unwrap_or(("", name));
     let mut path = PathBuf::new();
@@ -109,7 +114,7 @@ fn line(text: &str, offset: usize) -> usize {
     text[..offset].bytes().filter(|&b| b == b'\n').count() + 1
 }
 
-fn validate(file: &str, text: &str) -> Result<Value, Value> {
+pub(crate) fn validate(file: &str, text: &str) -> Result<Value, Value> {
     let error = |offset: usize, role: &str, message: String| {
         let start = text[..offset].rfind('\n').map_or(0, |p| p + 1);
         let end = offset + text[offset..].lines().next().unwrap_or("").len();

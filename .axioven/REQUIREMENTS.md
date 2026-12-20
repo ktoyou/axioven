@@ -75,3 +75,5 @@ The [agent guide](../docs/reference/agent.md) connects TOOL-AGENT-010 through TO
 The [release guide](../docs/reference/releasing.md), [installation guide](../docs/reference/installation.md) and [operational acceptance criteria](../docs/reference/readiness.md) connect REL-COMPAT-001 through REL-DIST-004. Approval covers the 1.x language and tooling boundary. The owner separately authorized a v1.0.0 tag and GitHub Release after green CI.
 
 - [TOOL-MD-014](../specs/tooling/markdown.md) → optional human-written Markdown with owner-approved purpose, behavior, logic and acceptance criteria. The [tooling conventions](../docs/adr/0047.md) remain Draft.
+
+- [TOOL-TRANSLATE-015](../specs/tooling/translation.md) → owner-requested AI translation from Markdown to a proposed formal contract. The [agent and review protocol](../docs/adr/0048.md) remains Draft.

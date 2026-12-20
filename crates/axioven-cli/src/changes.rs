@@ -42,11 +42,19 @@ fn revision(mut e: Value, side: &str) -> Value {
 
 fn from_documents(
     packages: packages::Graph,
-    mut docs: BTreeMap<PathBuf, String>,
+    docs: BTreeMap<PathBuf, String>,
 ) -> Result<Snapshot, Value> {
+    let sources = assemble(&packages, docs)?;
+    Snapshot::checked(sources, packages)
+}
+
+pub(crate) fn assemble(
+    packages: &packages::Graph,
+    mut docs: BTreeMap<PathBuf, String>,
+) -> Result<Sources, Value> {
     let mut sources = Sources::default();
     let mut budget = project::Budget::default();
-    for (prefix, owner) in &packages {
+    for (prefix, owner) in packages {
         for dir in ["specs", "src"] {
             let folder = prefix.join(dir);
             let paths = docs
@@ -74,7 +82,7 @@ fn from_documents(
     if !docs.is_empty() {
         return Err(invalid("Unowned source path"));
     }
-    Snapshot::checked(sources, packages)
+    Ok(sources)
 }
 
 #[derive(Deserialize)]

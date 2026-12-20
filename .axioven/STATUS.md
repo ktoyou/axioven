@@ -1,5 +1,13 @@
 # Axioven · Unreleased · 20 December 2026
 
+## TOOL-TRANSLATE-015 · From Markdown to a reviewed contract
+
+The owner requested translation of structured prose into proposed formal specifications. The [translation workflow](../docs/reference/translation.md) supports explicit Codex execution and the same prompt/reply protocol over standard streams. Draft checking works without root implementations. An unresolved question blocks approval. Only a separate owner command targeting an exact, rechecked review writes the companion. This action relies on local permissions. No identity service or equivalence proof is provided.
+
+The initial three translation tests failed before implementation. Seven CLI integration tests and an agent timeout test now pass. The local adapter tests use a process fixture to check isolation, schema, input, rejected replies, nonzero exits and stale results. The installed Codex CLI flags were inspected. No hosted model call was made. A translation of the Russian banking document was supplied through the chat/JSON path. The fresh project reported Transfer as missing and kept its contract pending. In a separate fixture with the existing implementation all three acceptance cases passed. Strict verification returned Proven with zero missing proofs. Z3 proved 13 requirements and the compiler checked two unchanged-input claims statically.
+
+Formatting, Clippy with warnings denied, workspace and host builds passed on macOS arm64. The workspace passed 188 tests, plus one explicit WASI and 37 Z3 checks. All 52 Node checks passed. The checkout reached Compensated. All ten projects passed formatting and combined static checks. All four benchmark tests and nine smoke workloads passed. Packaging correctly rejected a debug binary with local paths. The remapped distribution build passed all three packaging tests and the archive checksum. The extracted executable reproduced the prompt and pending review byte for byte, ran the eight existing transfer cases and passed all 20 compatibility and input checks. These are local results with no live broker, hosted CI or release run for this change.
+
 ## TOOL-MD-014 · Optional Markdown specifications
 
 The owner approved purpose, behavior, logic and acceptance criteria. The [format and commands](../specs/tooling/markdown.md) support English and Russian drafts, additional sections, independent validation and an optional combined static check. Prose does not enter the compiler, test runner or proof model. The [Russian transfer](../examples/rejections/specs/transfer.spec.md) and [English transfer](../examples/verified/specs/transfer.spec.md) each have a formal companion.

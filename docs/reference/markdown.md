@@ -48,6 +48,8 @@ The check reads only files ending in `.spec.md` under the current project's spec
 
 ## Add an executable contract when ready
 
+Write the companion by hand or [ask an agent for a translation](translation.md). You can inspect the resulting contract and example cases before writing the first implementation. Approval is a separate owner action.
+
 Keep the same relative path to pair the documents. The transfer example includes an [English description](../../examples/verified/specs/transfer.spec.md), a [formal contract](../../examples/verified/specs/transfer.spec.axv), an [implementation](../../examples/verified/src/transfer.axv) and [executable cases](../../examples/verified/specs/scenarios.spec.axv).
 
 ```sh

@@ -105,6 +105,19 @@ pub(crate) fn expressions<'a>(f: &'a crate::ir::Function, mut emit: impl FnMut(&
 /// Parse, bind, type check and enforce transitive permissions before execution.
 pub fn check(files: &Sources) -> Result<Program> {
     let module = crate::binding::bind(files)?;
+    check_effects(&module)?;
+    Ok(Program(module))
+}
+
+/// Check a proposed contract without constructing an executable program.
+/// Missing root implementations are reported by resolved name.
+pub fn check_draft(files: &Sources, target: &str) -> Result<Vec<String>> {
+    let (module, missing) = crate::binding::bind_for_review(files, target)?;
+    check_effects(&module)?;
+    Ok(missing)
+}
+
+fn check_effects(module: &crate::ir::TypedModule) -> Result<()> {
     let functions = &module.functions;
     let mut reverse: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
     let mut work = VecDeque::from(["print"]);
@@ -227,7 +240,7 @@ pub fn check(files: &Sources) -> Result<Program> {
             }
         }
     }
-    Ok(Program(module))
+    Ok(())
 }
 #[test]
 fn effects() {

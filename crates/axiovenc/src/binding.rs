@@ -9,6 +9,14 @@ use crate::{
 use std::collections::BTreeMap;
 type Table = BTreeMap<String, Decl>;
 pub fn bind(files: &Sources) -> Result<TypedModule> {
+    bind_inner(files, None).map(|(module, _)| module)
+}
+
+pub(crate) fn bind_for_review(files: &Sources, target: &str) -> Result<(TypedModule, Vec<String>)> {
+    bind_inner(files, Some(target))
+}
+
+fn bind_inner(files: &Sources, review: Option<&str>) -> Result<(TypedModule, Vec<String>)> {
     let mut extra = Extras::default();
     let mut specs = Table::new();
     let mut bodies = Table::new();
@@ -39,8 +47,27 @@ pub fn bind(files: &Sources) -> Result<TypedModule> {
         }
         table.insert(d.name.text.clone(), d);
     }
+    if let Some(target) = review
+        && !specs.values().any(|d| {
+            files
+                .coordinates(d.name.span)
+                .is_some_and(|(path, _, _)| path == target)
+        })
+    {
+        return Err(error(
+            "E6502",
+            "translation",
+            crate::Span::NONE,
+            "The proposed contract must declare an operation in the target file",
+        ));
+    }
+    let mut missing = vec![];
     for (n, s) in &specs {
         if !bodies.contains_key(n) {
+            if review.is_some() && files.owner(s.name.span.file).is_none_or(|owner| owner.root) {
+                missing.push(n.clone());
+                continue;
+            }
             return Err(error(
                 "E2103",
                 "binding",
@@ -48,6 +75,11 @@ pub fn bind(files: &Sources) -> Result<TypedModule> {
                 format!("Missing implementation of {n}"),
             ));
         }
+    }
+    // Keep Role::Spec on declarations without bodies. They contribute signatures
+    // to resolution and fixtures, but can never enter the executable checker.
+    for n in &missing {
+        bodies.insert(n.clone(), specs.remove(n).expect("collected specification"));
     }
     let grant = architecture.as_ref().and_then(|a| a.console_grant());
     let mut types = Types::collect(&bodies, std::mem::take(&mut extra.domain), &sums, grant)?;
@@ -186,10 +218,11 @@ pub fn bind(files: &Sources) -> Result<TypedModule> {
             branches.unchanged = raw.unchanged;
         }
         let constructor = d.role == Role::Entity;
-        let body = if constructor {
+        let body = if constructor || d.role == Role::Spec {
             spec = Some(d.name.span);
-            for (_, pred) in d.contracts {
-                contracts.push((false, checker.predicate(false, pred)?))
+            for (post, pred) in d.contracts {
+                let post = !constructor && post;
+                contracts.push((post, checker.predicate(post, pred)?))
             }
             vec![]
         } else {
@@ -212,18 +245,21 @@ pub fn bind(files: &Sources) -> Result<TypedModule> {
     types.generic.applications(|ty, name, args| {
         applications.insert(ty, (name.to_owned(), args.to_vec()));
     });
-    Ok(TypedModule {
-        units: extra.units,
-        applications,
-        reference: extra.reference,
-        public_specs: extra.public_specs,
-        protected,
-        architecture,
-        lists: types.generic.list_elements(),
-        functions: out,
-        domain: types.domain,
-        cases,
-    })
+    Ok((
+        TypedModule {
+            units: extra.units,
+            applications,
+            reference: extra.reference,
+            public_specs: extra.public_specs,
+            protected,
+            architecture,
+            lists: types.generic.list_elements(),
+            functions: out,
+            domain: types.domain,
+            cases,
+        },
+        missing,
+    ))
 }
 #[cfg(test)]
 pub fn pair(spec: &str, body: &str) -> Sources {

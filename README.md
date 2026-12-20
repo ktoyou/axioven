@@ -31,6 +31,8 @@ Describe the purpose, behavior, logic and acceptance criteria in a [human-readab
 
 Compare the [Russian description](examples/rejections/specs/transfer.spec.md) with its [formal contract](examples/rejections/specs/transfer.spec.axv). Markdown is optional and contributes no proof obligations.
 
+To [translate a draft](docs/reference/translation.md) with an authenticated Codex CLI, run `axioven spec translate transfer --agent codex > review.json`. This sends the document and its existing companion to the agent. Inspect the proposal with `axioven spec review transfer < review.json`. The project changes only on a separate owner approval. You can also exchange JSON with another agent using `--prompt` and `--stdin`.
+
 ## Agent tools
 
 Use the [agent guide](docs/reference/agent.md) to inspect checked project data without running the application. In the verified bank example, `axioven agent context --symbol bank.api.Transfer` shows the contract and implementation sites, domain types, effects and linked tests. `axioven agent impact --symbol bank.api.Withdraw` explains why a withdrawal change can affect transfers.

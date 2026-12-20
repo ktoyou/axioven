@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+* [Translate a Markdown specification](docs/reference/translation.md) into a proposed formal contract with Codex or a JSON-speaking agent. Review type-checked drafts, assumptions, acceptance cases and missing implementations before explicitly accepting a revision.
+
 * Create optional [Markdown specifications](docs/reference/markdown.md) in English or Russian. Check their structure before writing code or opt in during static checking. Markdown has no effect on execution or proof results.
 
 ## 1.0.0 · 18 December 2026

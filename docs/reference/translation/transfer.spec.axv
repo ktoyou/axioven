@@ -1,0 +1,79 @@
+value Money
+    based on Decimal
+    constraints
+        minimum is 0
+        precision is 2
+
+entity Account
+    fields
+        id: Int
+        balance: Money
+
+entity Receipt
+    fields
+        sender: Account
+        receiver: Account
+
+spec Transfer
+    input
+        sender: Account
+        receiver: Account
+        amount: Money
+        limit: Money
+    output
+        receipt: Receipt
+    reject
+        when amount is zero
+            InvalidAmount
+        when sender.id = receiver.id
+            SameAccount
+        when amount > sender.balance
+            InsufficientFunds
+        when receiver.balance > limit
+            AlreadyAboveLimit
+        when amount > limit - receiver.balance
+            CreditLimitExceeded
+    failure
+        sender remains unchanged
+        receiver remains unchanged
+    success
+        sender.balance decreases by amount
+        receiver.balance increases by amount
+    guarantees
+        sender.id remains unchanged
+        receiver.id remains unchanged
+        receipt.receiver.balance must not exceed limit
+        sender.balance - receipt.sender.balance = receipt.receiver.balance - receiver.balance
+    effects
+        none
+
+examples Transfer
+    case ReachLimit
+        given
+            sender = Account(1, Money(100.00))
+            receiver = Account(2, Money(9.50))
+            amount = Money(0.50)
+            limit = Money(10.00)
+        expect
+            sender.balance = Money(99.50)
+            receiver.balance = Money(10.00)
+    case OneCentOver
+        given
+            sender = Account(1, Money(100.00))
+            receiver = Account(2, Money(9.50))
+            amount = Money(0.51)
+            limit = Money(10.00)
+        expect
+            rejection is CreditLimitExceeded
+            sender remains unchanged
+            receiver remains unchanged
+    case ZeroBeforeSameAccount
+        given
+            sender = Account(1, Money(100.00))
+            receiver = Account(1, Money(100.00))
+            amount = Money(0.00)
+            limit = Money(10.00)
+        expect
+            rejection is InvalidAmount
+            sender remains unchanged
+            receiver remains unchanged
