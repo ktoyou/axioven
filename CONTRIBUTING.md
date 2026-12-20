@@ -6,7 +6,7 @@ cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 cargo build --workspace
-node --test tools/compatibility.test.mjs tools/limits.test.mjs
+node --test tools/compatibility.test.mjs tools/limits.test.mjs tools/readme.test.mjs
 cargo build --locked -p axioven-sqlite --example ledger -p axioven-rpc --example rpc_call
 cargo run --locked -p axioven-sqlite --example checkout
 node --test tools/application.test.mjs

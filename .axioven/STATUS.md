@@ -1,5 +1,13 @@
 # Axioven 1.1.0 · 20 December 2026
 
+## REL-DIST-004 · English and Russian project guides
+
+The [English](../README.md) and [Russian](../README.ru.md) introductions share a transfer example, a local SVG banner and the same release downloads. The [walkthroughs](../docs/reference/walkthroughs.md) retain all 30 detailed code blocks from the previous guide. No language, compiler or release artifacts changed.
+
+The three [README checks](../tools/readme.test.mjs) failed before the rewrite and passed with both the workspace CLI and the extracted 1.1.0 CLI. Both Markdown files rendered with the same 43 destinations after the language switch. The release CLI accepted 0.50, rejected 0.51 with CreditLimitExceeded and printed Hello, Axioven! in a fresh project. The six rejections cases passed and Z3 reported 15 proofs with none missing. All nine payments cases passed and strict verification reproduced the expected Violated verdict.
+
+Local macOS arm64 checks passed for formatting, Clippy, workspace and host builds, 188 Rust tests, one WASI test, 37 Z3 tests and 55 Node checks including the new three. The checkout reached Compensated. All ten projects passed formatting and combined static checks. Four benchmark tests and nine smoke workloads passed. No live broker services were started locally.
+
 ## Release qualification
 
 The owner requested 1.1.0 for optional Markdown and translation. The CLI, seven workspace packages, Cargo lock and VSIX report 1.1.0. Language and report versions remain at 1. The [preceding main run](https://github.com/ktoyou/axioven/actions/runs/50665209972) passed checks, Linux distribution and live broker jobs. Check the exact release revision in CI before tagging and use the [release record](https://github.com/ktoyou/axioven/releases/tag/v1.1.0) for published assets.
