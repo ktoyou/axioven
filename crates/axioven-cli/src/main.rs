@@ -13,6 +13,7 @@ mod mcp;
 mod packages;
 mod project;
 mod publish;
+mod rest;
 mod rpc;
 mod translation;
 mod web;
@@ -25,7 +26,7 @@ use std::{
     process::ExitCode,
 };
 
-const USAGE: &str = "axioven --version [--format json] | mcp | agent graph | agent context [--symbol NAME] | agent constraints --symbol NAME | agent impact --symbol NAME | agent diagnostics | spec init NAME [--lang en|ru] [--format json] | spec check [--format json] | spec translate NAME (--prompt|--agent codex) [--include NAME]... | spec translate NAME --stdin | spec review NAME | spec approve NAME REVIEW_DIGEST | spec diff|propose [--against DIR|--stdin] [--reason TEXT] | audit [--tests] [--solver z3] [--strict] | invoke NAME | openapi NAME... | web check | web user NAME ROLE [--blocked] | web serve IP:PORT [--users FILE] | serve IP:PORT NAME... | grpc IP:PORT NAME... | ws IP:PORT NAME... | lsp | debug | doc [--format json] | package (list | add DIR | remove NAME) [--format json] | fmt [--check] [--format json] | new NAME | check [--with-markdown] [--format json] | build [--target native|wasm] [--output FILE] [--format json] | build --target c-lib --export NAME --output DIR [--format json] | run [--engine ir] | test [--format json] | verify [--solver z3] [--strict] [--format json]";
+const USAGE: &str = "axioven --version [--format json] | mcp | agent graph | agent context [--symbol NAME] | agent constraints --symbol NAME | agent impact --symbol NAME | agent diagnostics | spec init NAME [--lang en|ru] [--format json] | spec check [--format json] | spec translate NAME (--prompt|--agent codex) [--include NAME]... | spec translate NAME --stdin | spec review NAME | spec approve NAME REVIEW_DIGEST | spec diff|propose [--against DIR|--stdin] [--reason TEXT] | audit [--tests] [--solver z3] [--strict] | invoke NAME | openapi NAME... | rest check | rest openapi | rest serve IP:PORT [--database FILE] | web check | web user NAME ROLE [--blocked] | web serve IP:PORT [--users FILE] | serve IP:PORT NAME... | grpc IP:PORT NAME... | ws IP:PORT NAME... | lsp | debug | doc [--format json] | package (list | add DIR | remove NAME) [--format json] | fmt [--check] [--format json] | new NAME | check [--with-markdown] [--format json] | build [--target native|wasm] [--output FILE] [--format json] | build --target c-lib --export NAME --output DIR [--format json] | run [--engine ir] | test [--format json] | verify [--solver z3] [--strict] [--format json]";
 fn issue(message: impl ToString) -> Value {
     json!({"schemaVersion":1,"code":"E0001","phase":"project","severity":"error","message":message.to_string(),"location":null,"related":[],"details":{}})
 }
@@ -136,6 +137,7 @@ fn dispatch(args: &[String], json: bool) -> Result<bool, Value> {
         ("audit", _) => return audit::command(rest, &mut out).map_err(agent::diagnostic),
         ("agent", _) => return agent::command(rest, &mut out).map_err(agent::diagnostic),
         ("web", args) => return web::command(args, &mut out),
+        ("rest", args) => return rest::command(args, &mut out),
         ("serve", [addr, names @ ..]) => {
             axioven_http::run_local(addr, application(names)?).map_err(issue)?
         }

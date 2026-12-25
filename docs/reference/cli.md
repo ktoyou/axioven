@@ -20,6 +20,9 @@ Run from the directory containing axioven.toml. The manifest declares a package 
 | axioven spec propose [--against DIR or --stdin] [--reason TEXT] | Prepare a JSON report for the owner without applying changes |
 | axioven invoke NAME | Call a selected pure specification with a single JSON request on stdin |
 | axioven openapi NAME... | Generate OpenAPI 3.1.0 JSON for exactly the selected public operations |
+| axioven rest check | Validate the root [rest.axv](rest.md) against public operations |
+| axioven rest openapi | Emit the REST OpenAPI 3.1 document without starting a server |
+| axioven rest serve IP:PORT [--database FILE] | Serve checked REST routes and SQLite resources on loopback |
 | axioven web check | Validate the root [web.axv routes](web.md) against the checked project |
 | axioven web user NAME ROLE [--blocked] | Read a password from piped stdin and output a private account record |
 | axioven web serve IP:PORT [--users FILE] | Run the [local browser host](web.md) with an optional private user file |

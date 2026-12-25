@@ -1,0 +1,63 @@
+entity Task
+    fields
+        id: Int
+        title: String
+        done: Bool
+    invariants
+        id is positive
+
+spec SaveTask
+    input
+        id: Int
+        title: String
+        done: Bool
+    output
+        task: Task
+    rules
+        id is positive
+        title != ""
+    guarantees
+        task.id = id
+        task.title = title
+        task.done = done
+    effects
+        none
+
+spec Estimate
+    input
+        hours: Int
+        rate: Int
+    output
+        cost: Int
+    rules
+        hours is positive
+        rate is positive
+        rate <= 9223372036854775807 / hours
+    guarantees
+        cost = hours * rate
+    effects
+        none
+
+spec Upload
+    input
+        content: String
+        label: String
+    output
+        encoded: String
+    rules
+        label != ""
+        content != ""
+    guarantees
+        encoded = content
+    effects
+        none
+
+spec Permit
+    input
+        client: String
+    output
+        allowed: Bool
+    guarantees
+        allowed = (client = "demo")
+    effects
+        none

@@ -5,6 +5,12 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+axioven-sqlite = { path = "../axioven-sqlite" }
+base64 = "0.22"
+futures-util = "0.3"
+mime = "0.3"
+multer = "3"
+percent-encoding = "2"
 ring = "0.17"
 url = "2"
 serde = { version = "1", features = ["derive"] }

@@ -1,3 +1,15 @@
+# Axioven 1.3 development · 24 December 2026
+
+## RUNTIME-REST-013 · Local REST services
+
+The [draft](../specs/runtime/rest.md), [ADR-0050](../docs/adr/0050.md) and [guide](../docs/reference/rest.md) describe the opt-in commands, routing, middleware, multipart data and SQLite resources. The version and published download links remain at 1.2.0 pending separate release qualification.
+
+Windows x64 and Linux x64 under WSL built the CLI and passed all six [REST integration tests](../tools/rest.test.mjs) using real sockets. Both passed rest check and five contract cases in [examples/rest](../examples/rest). An oversized multipart upload initially reset the connection while the sender was writing. A bounded discard before returning 413 fixed the reproducer. Three consecutive Linux REST runs and a combined 19-test application, web, REST and README run passed after the transport change.
+
+Local Linux checks passed for formatting, Clippy with warnings denied, the workspace build, 190 Rust tests, one WASI test, 37 Z3 tests, 58 existing Node tests, the ledger and RPC builds, checkout, editor dependencies and syntax, four benchmark tests and the smoke run with Z3 on PATH. All twelve example projects passed formatting and combined static checks. The Windows build has an existing unused_mut warning in the CLI build staging code.
+
+Z3 4.13.3 found an overflowing Estimate multiplication with hours 3 and rate 3074457345618258603. The example now checks representability before multiplication. The HTTP regression returns 422 and the maximum representable product succeeds. Z3 proves the result guarantee. Thirteen obligations remain Unknown due to unsupported symbolic types or missing production call sites. HTTP, storage and middleware behavior are covered by tests. No external brokers, public deployment or release publication were exercised.
+
 # Axioven 1.2.0 · 20 December 2026
 
 ## REL-DIST-004 · Web and authentication release qualification

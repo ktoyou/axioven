@@ -13,6 +13,8 @@
 - 1.1 Markdown and translation (1.1.0). [Structured requirements](docs/reference/markdown.md) support optional [translation and owner review](docs/reference/translation.md).
 - 1.2 Web and authentication (1.2.0). The [local web host](docs/reference/web.md) adds opt-in routes, login, cookies, sessions, authorization and browser protections. Remote deployment, shared session storage and external identity providers remain open.
 
+- 1.3 REST API (development). [Local REST services](docs/reference/rest.md) add typed path and query parameters, checked middleware, multipart uploads, SQLite collections and OpenAPI. Remote deployment and schema migrations remain open.
+
 ## Maintenance after 1.0
 
 Preserve the versioned corpus. Recheck advisories and toolchains on each patch. Prioritize reproducible regressions, diagnostic compatibility and deployment findings. Review additional solver and target coverage against the existing source semantics before adding a new profile.

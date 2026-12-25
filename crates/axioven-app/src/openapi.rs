@@ -6,7 +6,7 @@ fn record(fields: Map<String, Value>) -> Value {
     json!({"type":"object","additionalProperties":false,
         "required":fields.keys().collect::<Vec<_>>(),"properties":fields})
 }
-fn schema(shape: &Shape) -> Value {
+pub fn schema(shape: &Shape) -> Value {
     match shape {
         Shape::Bool => json!({"type":"boolean"}),
         Shape::String => json!({"type":"string"}),
@@ -27,7 +27,7 @@ fn content(schema: Value) -> Value {
     json!({"application/json":{"schema":schema}})
 }
 
-fn response(status: &str, extra: Option<(&str, Value)>) -> Value {
+pub fn response(status: &str, extra: Option<(&str, Value)>) -> Value {
     let mut fields = Map::new();
     fields.insert("status".into(), json!({"type":"string","const":status}));
     if let Some((k, s)) = extra {

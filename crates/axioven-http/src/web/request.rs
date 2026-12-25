@@ -1,22 +1,11 @@
 use super::routes::{Route, Source, identity};
+use crate::transport::one;
 use axioven_app::{Reply, decode};
 use axiovenc::Data;
 use hyper::{Method, header, http::request::Parts};
 use std::collections::BTreeMap;
 
 pub(super) type Fields = BTreeMap<String, Data>;
-
-pub(super) fn one<'a>(req: &'a Parts, name: &str) -> Result<Option<&'a str>, Reply> {
-    let mut values = req.headers.get_all(name).iter();
-    let first = values
-        .next()
-        .map(|v| v.to_str().map_err(|_| Reply::Malformed))
-        .transpose()?;
-    if values.next().is_some() {
-        return Err(Reply::Malformed);
-    }
-    Ok(first)
-}
 
 pub(super) fn cookies(req: &Parts) -> Result<BTreeMap<&str, &str>, Reply> {
     let mut jar = BTreeMap::new();

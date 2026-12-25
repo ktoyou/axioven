@@ -104,6 +104,7 @@ Start a [Markdown draft](docs/reference/markdown.md) with `axioven spec init tra
 - **Language** · [Types and contracts](specs/1.0/language.md) · [Domain concepts](examples/verified/specs/account.spec.axv) · [Payment states](examples/lifecycle) · [Batch processing](examples/batch)
 - **Developer tools** · [VS Code and debugger](editors/vscode/README.md) · [Agent commands](docs/reference/agent.md) · [Read-only MCP server](docs/reference/agent.md#connect-an-mcp-client)
 - **Build and integrate** · [Native and WASI targets](docs/reference/cli.md#building-a-command) · [C interface](specs/runtime/ffi.md) · [JSON and HTTP](docs/reference/application.md)
+- **REST API · 1.3 development** · [Build and run a local API](docs/reference/rest.md) · [Task collection and uploads](examples/rest/rest.axv)
 - **Web** · [Cookies, login and redirects](docs/reference/web.md) · [Runnable routes](examples/web/web.axv)
 - **Distributed systems** · [SQLite ledger](docs/reference/application.md#persistent-transfers) · [Kafka and RabbitMQ](docs/reference/distributed.md#kafka-and-rabbitmq) · [Saga compensation](docs/reference/distributed.md#compensate-a-checkout)
 

@@ -1,0 +1,39 @@
+examples SaveTask
+    case NewTask
+        given
+            id = 1
+            title = "Build"
+            done = false
+        expect
+            task.id = 1
+            task.title = "Build"
+            task.done = false
+
+examples Estimate
+    case TwoHours
+        given
+            hours = 2
+            rate = 30
+        expect
+            cost = 60
+    case LargestCost
+        given
+            hours = 1
+            rate = 9223372036854775807
+        expect
+            cost = 9223372036854775807
+
+examples Upload
+    case Binary
+        given
+            content = "AP8="
+            label = "file"
+        expect
+            encoded = "AP8="
+
+examples Permit
+    case UnknownClient
+        given
+            client = "other"
+        expect
+            allowed = false

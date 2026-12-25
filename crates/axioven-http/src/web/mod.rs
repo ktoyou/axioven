@@ -5,6 +5,7 @@ mod routes;
 mod session;
 
 use crate::transport::{Output, json, response};
+use crate::transport::{local_host, one};
 use axioven_app::Reply;
 use axiovenc::{Data, Operation, Program, Shape};
 use hyper::{
@@ -13,7 +14,7 @@ use hyper::{
     http::request::Parts,
 };
 use output::{empty, redirect, unauthorized};
-use request::{Fields, one};
+use request::Fields;
 use routes::{CSRF, Routes, SESSION, Source};
 pub use session::user_record;
 use session::{Principal, Sessions, Users};
@@ -91,21 +92,7 @@ fn allow(op: &Operation, principal: &Principal) -> Result<(), Reply> {
 
 impl Web {
     fn origin<'a>(&self, req: &'a Parts, local: SocketAddr) -> Result<Option<&'a str>, Reply> {
-        let host = one(req, "host")?.ok_or(Reply::Malformed)?;
-        let port = local.port();
-        let suffix = if port == 80 {
-            String::new()
-        } else {
-            format!(":{port}")
-        };
-        let ip = if local.is_ipv6() {
-            format!("[{}]", local.ip())
-        } else {
-            local.ip().to_string()
-        };
-        if host != format!("localhost{suffix}") && host != format!("{ip}{suffix}") {
-            return Err(Reply::Forbidden);
-        }
+        let host = local_host(req, local)?;
         let origin = one(req, "origin")?;
         match origin {
             Some(value)

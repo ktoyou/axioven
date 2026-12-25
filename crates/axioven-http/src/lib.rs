@@ -1,6 +1,7 @@
 //! Bounded HTTP transport for explicitly registered application routes.
 #![forbid(unsafe_code)]
 
+pub mod rest;
 mod transport;
 pub mod web;
 
@@ -37,6 +38,7 @@ impl Default for Limits {
 enum Host {
     Api(Application, Bytes),
     Web(Box<web::Web>),
+    Rest(Box<rest::Service>),
 }
 impl From<Application> for Host {
     fn from(app: Application) -> Self {
@@ -139,6 +141,10 @@ pub fn run_local(address: &str, app: Application) -> io::Result<()> {
 
 pub fn run_web(address: &str, web: web::Web) -> io::Result<()> {
     run(address, Host::Web(Box::new(web)))
+}
+
+pub fn run_rest(address: &str, service: rest::Service) -> io::Result<()> {
+    run(address, Host::Rest(Box::new(service)))
 }
 
 fn run(address: &str, host: Host) -> io::Result<()> {

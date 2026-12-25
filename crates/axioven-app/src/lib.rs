@@ -1,6 +1,7 @@
 //! Host-side application library. Domain code has no access to the transport.
 #![forbid(unsafe_code)]
 mod openapi;
+pub use openapi::{response as response_schema, schema};
 mod routes;
 pub mod trace;
 use axiovenc::{Data, InvocationError, Operation};

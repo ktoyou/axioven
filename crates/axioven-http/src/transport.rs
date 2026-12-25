@@ -18,6 +18,42 @@ use tokio::{
 
 pub(super) type Output = Response<Full<Bytes>>;
 
+pub(super) fn one<'a>(
+    req: &'a hyper::http::request::Parts,
+    name: &str,
+) -> Result<Option<&'a str>, Reply> {
+    let mut values = req.headers.get_all(name).iter();
+    let first = values
+        .next()
+        .map(|v| v.to_str().map_err(|_| Reply::Malformed))
+        .transpose()?;
+    if values.next().is_some() {
+        return Err(Reply::Malformed);
+    }
+    Ok(first)
+}
+
+pub(super) fn local_host(
+    req: &hyper::http::request::Parts,
+    addr: std::net::SocketAddr,
+) -> Result<&str, Reply> {
+    let host = one(req, "host")?.ok_or(Reply::Malformed)?;
+    let port = if addr.port() == 80 {
+        String::new()
+    } else {
+        format!(":{}", addr.port())
+    };
+    let ip = if addr.is_ipv6() {
+        format!("[{}]", addr.ip())
+    } else {
+        addr.ip().to_string()
+    };
+    if host != format!("{ip}{port}") && host != format!("localhost{port}") {
+        return Err(Reply::Forbidden);
+    }
+    Ok(host)
+}
+
 pub(super) fn json(status: u16, body: Bytes) -> Output {
     Response::builder()
         .status(status)
@@ -118,6 +154,25 @@ async fn route(req: Request<Incoming>, state: &State, tx: mpsc::Sender<Job>) -> 
     };
     let trace = meta.trace().map(|span| span.header());
     if req.body().size_hint().lower() > BODY_LIMIT as u64 {
+        // A multipart sender may still be writing when we reject its headers.
+        // Briefly discard small overruns so closing the socket doesn't reset
+        // the connection before the client can receive the 413.
+        if matches!(state.host, Host::Rest(_))
+            && !req.headers().contains_key(header::EXPECT)
+            && req
+                .body()
+                .size_hint()
+                .upper()
+                .is_some_and(|n| n <= 2 * BODY_LIMIT as u64)
+        {
+            let mut body = req.into_body();
+            let drain = async { while let Some(Ok(_)) = body.frame().await {} };
+            let _ = timeout(
+                state.timeout.min(std::time::Duration::from_millis(250)),
+                drain,
+            )
+            .await;
+        }
         return response(Reply::TooLarge);
     }
     let (request, body) = req.into_parts();
@@ -193,6 +248,7 @@ pub(super) async fn connection(
             match &shared.host {
                 Host::Api(app, _) => response(app.dispatch_with(request.uri.path(), &bytes, &meta)),
                 Host::Web(web) => web.dispatch(&request, &bytes, shared.address),
+                Host::Rest(rest) => rest.dispatch(&request, bytes, shared.address),
             }
         })
         .await

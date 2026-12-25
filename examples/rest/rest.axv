@@ -1,0 +1,8 @@
+# Explicitly mount this collection and two pure operations.
+resource "/tasks" handles SaveTask
+
+route GET "/estimate/{hours}" handles Estimate
+    query rate
+
+route POST "/uploads" handles Upload
+    file content

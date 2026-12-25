@@ -1,5 +1,9 @@
 # Axioven release notes
 
+## 1.3 · Unreleased
+
+The [REST profile](docs/reference/rest.md) adds opt-in routes, header policies, typed inputs, multipart file uploads, generated OpenAPI and transactional CRUD with optional SQLite persistence. See the [tasks example](examples/rest/rest.axv). Existing commands retain their mappings.
+
 ## 1.2.0 · 20 December 2026
 
 Use [web routes](docs/reference/web.md) to sign in, authorize requests, set or expire cookies and redirect browsers. The [example](examples/web/web.axv) includes form and JSON login, a role check, a theme preference and CSRF-protected logout. The ordinary serve, gRPC and WebSocket commands keep their previous behavior.

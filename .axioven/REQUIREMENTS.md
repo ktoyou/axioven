@@ -77,3 +77,5 @@ The [release guide](../docs/reference/releasing.md), [installation guide](../doc
 - [TOOL-MD-014](../specs/tooling/markdown.md) → optional human-written Markdown with owner-approved purpose, behavior, logic and acceptance criteria. The [tooling conventions](../docs/adr/0047.md) remain Draft.
 
 - [TOOL-TRANSLATE-015](../specs/tooling/translation.md) → owner-requested AI translation from Markdown to a proposed formal contract. The [agent and review protocol](../docs/adr/0048.md) remains Draft.
+
+- [RUNTIME-REST-013](../specs/runtime/rest.md) → owner-requested REST API for 1.3. The [route and resource conventions](../docs/adr/0050.md) remain Draft.

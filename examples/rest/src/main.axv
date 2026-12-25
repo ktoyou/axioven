@@ -1,0 +1,18 @@
+implement SaveTask(id: Int, title: String, done: Bool) -> Task {
+    return Task(id, title, done);
+}
+
+implement Estimate(hours: Int, rate: Int) -> Int {
+    return hours * rate;
+}
+
+implement Upload(content: String, label: String) -> String {
+    return content;
+}
+
+implement Permit(client: String) -> Bool {
+    return client == "demo";
+}
+
+fn main() -> Unit {
+}

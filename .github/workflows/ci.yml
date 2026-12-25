@@ -20,7 +20,7 @@ jobs:
         run: |
           cargo build --locked -p axioven-sqlite --example ledger -p axioven-rpc --example rpc_call
           cargo run --locked -p axioven-sqlite --example checkout
-          node --test tools/application.test.mjs tools/web.test.mjs
+          node --test tools/application.test.mjs tools/web.test.mjs tools/rest.test.mjs
       - run: node --test tools/editor.test.mjs tools/debug.test.mjs tools/mcp.test.mjs
       - name: Validate the VS Code package and activation policy
         run: |
@@ -68,7 +68,10 @@ jobs:
           (cd target/dist && sha256sum --check SHA256SUMS)
           mkdir -p "$RUNNER_TEMP/installed"
           tar -xzf target/dist/axioven-*-linux-x86_64.tar.gz --strip-components=1 -C "$RUNNER_TEMP/installed"
-          AXIOVEN_BIN="$RUNNER_TEMP/installed/bin/axioven" node --test tools/compatibility.test.mjs tools/limits.test.mjs tools/editor.test.mjs tools/debug.test.mjs tools/mcp.test.mjs tools/web.test.mjs
+          AXIOVEN_BIN="$RUNNER_TEMP/installed/bin/axioven" node --test tools/compatibility.test.mjs tools/limits.test.mjs tools/editor.test.mjs tools/debug.test.mjs tools/mcp.test.mjs tools/web.test.mjs tools/rest.test.mjs
+          cd "$RUNNER_TEMP/installed/examples/rest"
+          ../../bin/axioven rest check
+          ../../bin/axioven test
           cd "$RUNNER_TEMP/installed/examples/web"
           ../../bin/axioven web check
           ../../bin/axioven check --with-markdown
