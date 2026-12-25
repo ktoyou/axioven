@@ -1,3 +1,13 @@
+# Axioven 1.3.0 · 25 December 2026
+
+## REL-DIST-004 · REST release qualification
+
+The owner requested a stable 1.3.0 GitHub release. The CLI, seven packages, lock and editor report 1.3.0. Language and report versions remain at 1. See the [REST walkthrough](../docs/reference/rest.md), [migration notes](../docs/reference/migration.md) and [release procedure](../docs/reference/releasing.md).
+
+On Linux x86_64 under WSL2 all 42 example cases passed. Z3 4.13.3 confirmed six Proven, four Unknown and two intentionally Violated projects. All nine optimized workloads passed comparison with the verified 1.2.0 Linux download. The [dependency review](../docs/reference/security.md) found no listed vulnerabilities. The packaging check rejected an inherited debug CLI path. With the optimized binary all three packaging tests passed, two assemblies matched byte for byte and 54 extracted CLI checks passed, including REST, browser sessions and compatibility. The final main workflow records platform qualification, broker and packaged editor evidence. Publication requires all jobs to succeed on the exact candidate.
+
+Two independent optimized Linux builds produced the same SHA-256 `353ff5e1f1c2eca3dc187dacf7c0286f78dfb648c263cb5c067cee96fbd39e61` on this host. Use the published manifest for the separate GitHub runner builds.
+
 # Axioven 1.3 development · 24 December 2026
 
 ## RUNTIME-REST-013 · Local REST services

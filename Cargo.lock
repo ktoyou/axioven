@@ -193,7 +193,7 @@ checksum = "107d767ae7f210ff0fc54d5c3a5b82d419af40bac5d038cc0a8a85c1c9720d0c"
 
 [[package]]
 name = "axioven-app"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "axiovenc",
  "getrandom 0.4.4",
@@ -203,7 +203,7 @@ dependencies = [
 
 [[package]]
 name = "axioven-brokers"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "axioven-app",
  "axioven-sqlite",
@@ -215,7 +215,7 @@ dependencies = [
 
 [[package]]
 name = "axioven-cli"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "axioven-app",
  "axioven-http",
@@ -231,7 +231,7 @@ dependencies = [
 
 [[package]]
 name = "axioven-http"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "axioven-app",
  "axioven-sqlite",
@@ -253,7 +253,7 @@ dependencies = [
 
 [[package]]
 name = "axioven-rpc"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "axioven-app",
  "axiovenc",
@@ -273,7 +273,7 @@ dependencies = [
 
 [[package]]
 name = "axioven-sqlite"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "axioven-app",
  "axioven-http",
@@ -285,7 +285,7 @@ dependencies = [
 
 [[package]]
 name = "axiovenc"
-version = "1.2.0"
+version = "1.3.0"
 dependencies = [
  "serde_json",
 ]

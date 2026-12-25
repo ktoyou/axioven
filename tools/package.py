@@ -73,6 +73,9 @@ def contents(binary):
         "Verify SHA256SUMS before extracting. Run these commands from this directory.\n\n"
         "```sh\nbin/axioven --version\ncd examples/verified\n"
         "../../bin/axioven check --with-markdown\n../../bin/axioven test\n../../bin/axioven run\n```\n\n"
+        "For a local task API, start from the extracted root.\n\n"
+        "```sh\ncd examples/rest\n../../bin/axioven rest check\n"
+        "../../bin/axioven rest serve 127.0.0.1:8080\n```\n\n"
         "Z3 on PATH enables optional proofs. Native builds require rustc and a host linker. "
         "Only run trusted applications. Only web serve supports local cookie sessions. Other demo listeners have no authentication.\n\n"
         "[Language and tools](https://github.com/ktoyou/axioven)\n").encode()

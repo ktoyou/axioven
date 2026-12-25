@@ -33,6 +33,10 @@ The first sample includes process startup and can benefit from previous filesyst
 
 The [comparison policy](../../specs/1.0/performance.md) flags a median above 1.5 times the reference plus 5 ms, or a peak above 1.25 times the reference plus 4 MiB. The tool recomputes summaries from raw samples. It records a failed comparison and exits nonzero. Repeat under controlled load and investigate before accepting a new reference. CI checks the workloads without applying workstation thresholds.
 
+## Axioven 1.3.0 on Linux x86_64
+
+The 1.3.0 release candidate and verified 1.2.0 Linux download ran on the same WSL2 host with Rust 1.100.1, Z3 4.13.3 and nine repetitions. All nine workloads stayed within the review thresholds. Median check1000 time was 6.25 ms versus 6.14 ms. Median proof time was 2321 ms versus 2332 ms. These are local compiler measurements. They do not measure throughput or latency of the REST service.
+
 ## Axioven 1.2.0 on macOS arm64
 
 The [1.2.0 measurements](../../benchmarks/v1/macos-arm64-1.2.json) use the extracted macOS release executable on the same Apple M4 host as the [1.1.0 baseline](../../benchmarks/v1/macos-arm64-1.1.json). All nine workloads stayed within the review thresholds. These local compiler measurements exclude password verification, HTTP latency and browser interaction.

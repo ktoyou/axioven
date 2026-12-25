@@ -1,0 +1,63 @@
+name: Publish stable release
+on:
+  push:
+    tags: ['v*.*.*']
+
+# Only promote the files from the successful main build of the tagged commit.
+# This job never checks out or executes source from the tag.
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - name: Locate the exact release candidate
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$(gh api "repos/$GH_REPO/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          run_id=$(gh run list --workflow ci.yml --branch main --event push --commit "$GITHUB_SHA" --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          [[ "$run_id" =~ ^[0-9]+$ ]]
+          gh run download "$run_id" --name axioven-linux-x86_64 --dir linux
+          gh run download "$run_id" --name axioven-macos-arm64 --dir macos
+      - name: Verify the three versioned assets and combine their checksums
+        run: |
+          base="axioven-${TAG#v}"
+          mkdir upload
+          for dir in linux macos; do
+            (cd "$dir" && sha256sum --strict --check SHA256SUMS)
+          done
+          cp "linux/$base-linux-x86_64.tar.gz" "macos/$base-macos-arm64.tar.gz" "macos/$base.vsix" upload/
+          (cd upload && sha256sum *.tar.gz *.vsix > SHA256SUMS)
+          cat linux/SHA256SUMS macos/SHA256SUMS | sort | diff - <(sort upload/SHA256SUMS)
+          cat upload/SHA256SUMS
+      - name: Stage and verify the release before publication
+        run: |
+          link="https://github.com/$GH_REPO/blob/$TAG"
+          cat > notes.md <<EOF
+          Axioven ${TAG#v} adds local REST APIs with typed routes, header middleware, multipart uploads, SQLite collections and OpenAPI 3.1. Language and report formats stay at version 1.
+
+          [Installation]($link/docs/reference/installation.md) · [REST guide]($link/docs/reference/rest.md) · [Upgrade and rollback]($link/docs/reference/migration.md) · [Release notes]($link/CHANGELOG.md)
+
+          Verify the archive and optional VS Code extension against SHA256SUMS. Start in the extracted directory.
+
+          \`\`\`sh
+          cd examples/rest
+          ../../bin/axioven rest check
+          ../../bin/axioven test
+          ../../bin/axioven rest serve 127.0.0.1:8080
+          \`\`\`
+
+          Use trusted local data only. The REST host listens on loopback. It has no user authentication or TLS.
+          EOF
+          gh release create "$TAG" --verify-tag --draft --title "Axioven ${TAG#v}" --notes-file notes.md upload/*
+          gh release download "$TAG" --dir remote
+          diff -r upload remote
+          (cd remote && sha256sum --strict --check SHA256SUMS)
+          gh release edit "$TAG" --draft=false --latest
+          gh release view "$TAG" --json url,isDraft,isPrerelease,assets

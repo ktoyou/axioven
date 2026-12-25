@@ -7,7 +7,7 @@
 </h1>
 
 <p align="center">
-  <a href="https://github.com/ktoyou/axioven/releases/tag/v1.2.0"><strong>Скачать v1.2.0</strong></a> &nbsp;·&nbsp;
+  <a href="https://github.com/ktoyou/axioven/releases/tag/v1.3.0"><strong>Скачать v1.3.0</strong></a> &nbsp;·&nbsp;
   <a href="docs/reference/installation.md">Установка</a> &nbsp;·&nbsp;
   <a href="docs/reference/walkthroughs.md">Руководство</a> &nbsp;·&nbsp;
   <a href="examples">Примеры</a> &nbsp;·&nbsp;
@@ -43,7 +43,7 @@
 
 ## Запустите пример
 
-[macOS arm64](https://github.com/ktoyou/axioven/releases/download/v1.2.0/axioven-1.2.0-macos-arm64.tar.gz) · [Linux x86_64](https://github.com/ktoyou/axioven/releases/download/v1.2.0/axioven-1.2.0-linux-x86_64.tar.gz) · [VS Code](https://github.com/ktoyou/axioven/releases/download/v1.2.0/axioven-1.2.0.vsix) · [SHA256SUMS](https://github.com/ktoyou/axioven/releases/download/v1.2.0/SHA256SUMS)
+[macOS arm64](https://github.com/ktoyou/axioven/releases/download/v1.3.0/axioven-1.3.0-macos-arm64.tar.gz) · [Linux x86_64](https://github.com/ktoyou/axioven/releases/download/v1.3.0/axioven-1.3.0-linux-x86_64.tar.gz) · [VS Code](https://github.com/ktoyou/axioven/releases/download/v1.3.0/axioven-1.3.0.vsix) · [SHA256SUMS](https://github.com/ktoyou/axioven/releases/download/v1.3.0/SHA256SUMS)
 
 [Проверьте контрольную сумму и распакуйте архив](docs/reference/installation.md). В распакованном каталоге выполните `export PATH="$PWD/bin:$PATH"`. Если CLI уже установлен, можно начать из корня репозитория. Сервер, решатель и учётная запись ИИ-сервиса не понадобятся.
 
@@ -104,7 +104,7 @@ axioven verify --solver z3 --strict
 - **Язык** · [Типы и контракты](specs/1.0/language.md) · [Предметные понятия](examples/verified/specs/account.spec.axv) · [Состояния платежа](examples/lifecycle) · [Обработка пакетов данных](examples/batch)
 - **Инструменты** · [VS Code и отладчик](editors/vscode/README.md) · [Команды для агентов](docs/reference/agent.md) · [MCP-сервер для чтения проекта](docs/reference/agent.md#connect-an-mcp-client)
 - **Сборка и интеграция** · [Нативная сборка и WASI](docs/reference/cli.md#building-a-command) · [Интерфейс C](specs/runtime/ffi.md) · [JSON и HTTP](docs/reference/application.md)
-- **REST API · в разработке для 1.3** · [Сборка и запуск локального API](docs/reference/rest.md) · [Задачи и загрузка файлов](examples/rest/rest.axv)
+- **REST API · 1.3.0** · [Сборка и запуск локального API](docs/reference/rest.md) · [Задачи и загрузка файлов](examples/rest/rest.axv)
 - **Веб** · [Cookie, вход и редиректы](docs/reference/web.md) · [Пример маршрутов](examples/web/web.axv)
 - **Распределённые системы** · [Учёт операций в SQLite](docs/reference/application.md#persistent-transfers) · [Kafka и RabbitMQ](docs/reference/distributed.md#kafka-and-rabbitmq) · [Компенсации в Saga](docs/reference/distributed.md#compensate-a-checkout)
 

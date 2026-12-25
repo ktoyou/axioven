@@ -1,6 +1,12 @@
-# Upgrading to Axioven 1.2
+# Upgrading to Axioven 1.3
 
-## From 1.1
+## From 1.2 to 1.3
+
+Install the matching [1.3.0 CLI and VSIX](installation.md). The language and report versions remain at 1. Existing programs, JSON hosts, browser sessions and RPC commands keep their interfaces. The new [REST profile](rest.md) reads rest.axv only when invoked. Check a project with `axioven rest check` before serving it. REST has no browser login or user authentication.
+
+To roll back, stop the REST process, back up any SQLite file, remove REST commands from automation and restore the [1.2.0 downloads](https://github.com/ktoyou/axioven/releases/tag/v1.2.0). In-memory collections disappear at shutdown. The previous release cannot serve these collections. Reverting the CLI does not reverse database changes.
+
+## From 1.1 to 1.2
 
 Install the matching 1.2.0 CLI and optional VSIX. The language and JSON report versions remain at 1. Existing programs, `serve`, gRPC and WebSocket hosts keep their behavior. The [browser host](web.md) only reads web.axv when you invoke `web check` or `web serve`. Use both the ordinary project checks and `web check` for a web application.
 

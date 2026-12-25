@@ -1,14 +1,13 @@
 # REST API
 
-The 1.3 development profile adds a local backend to the source build. The published 1.2 CLI does not contain these commands. Run from the repository root with Rust and a C toolchain.
+Axioven 1.3.0 includes a local REST host and a complete task example. Start at the root of the extracted [release archive](installation.md).
 
 ```sh
-cargo build --locked -p axioven-cli
 cd examples/rest
-../../target/debug/axioven rest check
-../../target/debug/axioven test
-../../target/debug/axioven rest openapi
-../../target/debug/axioven rest serve 127.0.0.1:8080
+../../bin/axioven rest check
+../../bin/axioven test
+../../bin/axioven rest openapi
+../../bin/axioven rest serve 127.0.0.1:8080
 ```
 
 Open another terminal. Use a fresh server for these commands. The first accepted task gets id 1.
@@ -22,11 +21,11 @@ curl -X PATCH "$api/tasks/1" -H 'Content-Type: application/json' -d '{"done":tru
 curl "$api/tasks?limit=10&after=0"
 curl -i -X DELETE "$api/tasks/1"
 curl "$api/estimate/2?rate=30"
-curl -F label=example -F content=@Cargo.toml "$api/uploads"
+printf 'hello' | curl -F label=example -F 'content=@-;filename=hello.txt' "$api/uploads"
 curl "$api/openapi.json"
 ```
 
-The upload command assumes the second terminal is at the repository root. Ctrl-C stops the listener and drains started work. Port 0 selects a free port. Read the actual address on stderr.
+Ctrl-C stops the listener and drains started work. Port 0 selects a free port. Read the actual address on stderr.
 
 On Windows with a locally built CLI, run these commands in PowerShell from the repository root.
 

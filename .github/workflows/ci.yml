@@ -92,6 +92,58 @@ jobs:
           if-no-files-found: error
           compression-level: 0
 
+  macos-distribution:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'Release Axioven ')
+    runs-on: macos-15
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Build and verify the arm64 CLI and extension
+        run: |
+          test "$(uname -m)" = arm64
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          python3 -B tools/build_release.py
+          python3 -B tools/test_package.py
+          npm ci --prefix editors/vscode --ignore-scripts --no-audit --no-fund
+          (cd editors/vscode && npx --yes @vscode/vsce@4.1.1 package --out ../../target/editor.vsix)
+          python3 -B tools/package.py --vsix target/editor.vsix --output-dir target/dist
+          python3 -B tools/package.py --vsix target/editor.vsix --output-dir target/repeat
+          diff -r target/dist target/repeat
+          (cd target/dist && shasum -a 256 -c SHA256SUMS)
+          mkdir "$RUNNER_TEMP/installed"
+          tar xzf target/dist/axioven-*-macos-arm64.tar.gz --strip-components=1 -C "$RUNNER_TEMP/installed"
+          export AXIOVEN_BIN="$RUNNER_TEMP/installed/bin/axioven"
+          codesign --verify "$AXIOVEN_BIN"
+          node --test tools/compatibility.test.mjs tools/limits.test.mjs tools/readme.test.mjs tools/editor.test.mjs tools/debug.test.mjs tools/mcp.test.mjs tools/web.test.mjs tools/rest.test.mjs
+          cd "$RUNNER_TEMP/installed/examples/rest"
+          "$AXIOVEN_BIN" rest check
+          "$AXIOVEN_BIN" test
+      - name: Run the packaged extension in an isolated VS Code profile
+        run: |
+          curl -fsSL --retry 3 https://update.code.visualstudio.com/latest/darwin-arm64/stable -o "$RUNNER_TEMP/code.zip"
+          ditto -x -k "$RUNNER_TEMP/code.zip" "$RUNNER_TEMP/editor"
+          app="$RUNNER_TEMP/editor/Visual Studio Code.app"
+          codesign --verify --strict "$app"
+          exe=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Contents/Info.plist")
+          export VSCODE_BIN="$app/Contents/MacOS/$exe"
+          export AXIOVEN_BIN="$RUNNER_TEMP/installed/bin/axioven"
+          export AXIOVEN_VSIX="$(pwd)/target/dist/axioven-$(node -p 'require("./editors/vscode/package.json").version').vsix"
+          node tools/test-vscode.mjs --packaged
+      - uses: actions/upload-artifact@v7
+        with:
+          name: axioven-macos-arm64
+          path: target/dist/
+          if-no-files-found: error
+          compression-level: 0
+
   brokers:
     runs-on: ubuntu-latest
     timeout-minutes: 15

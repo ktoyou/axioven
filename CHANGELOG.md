@@ -1,6 +1,6 @@
 # Axioven release notes
 
-## 1.3 · Unreleased
+## 1.3.0 · 25 December 2026
 
 The [REST profile](docs/reference/rest.md) adds opt-in routes, header policies, typed inputs, multipart file uploads, generated OpenAPI and transactional CRUD with optional SQLite persistence. See the [tasks example](examples/rest/rest.axv). Existing commands retain their mappings.
 

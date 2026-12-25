@@ -27,7 +27,13 @@ This maintainer review covers the compiler, CLI, project queries, application ad
 
 The [web host](web.md) is a separate local profile. Keep the user file private and use disposable credentials. All processes serving the same hostname share a cookie namespace across ports. Only trust explicit CORS origins, which can read the CSRF endpoint. There is no public deployment review, TLS termination, distributed revocation or login throttling.
 
+## Local REST host
+
+The [REST host](rest.md) has no authenticated user context. Header policies consume caller-controlled fields. The entire multipart envelope must fit in 64 KiB. File bytes reach the contract as Base64 and the server never opens a supplied filename. Use a private SQLite file with an unchanged schema and disposable local data. The OpenAPI document is public on the listener.
+
 ## Dependency evidence
+
+For 1.3.0, cargo-audit 0.23.0 scanned 280 locked dependencies against 1691 advisories at [RustSec revision bc59f0e](https://github.com/RustSec/advisory-db/commit/bc59f0e1a3b483937cc168f612e1fee83e0216ec). The scan and the VS Code package production npm audit reported no known vulnerabilities. These are point-in-time results for the locked dependencies.
 
 The 1.2.0 workspace was checked with cargo-audit 0.23.0 against [RustSec revision 5dd5c7c](https://github.com/RustSec/advisory-db/commit/5dd5c7c68eb3d2c77c253ea1ca2abad9d00f4fe6). The scan examined 275 locked entries against 1663 advisories and reported zero vulnerabilities and zero warnings. npm reported zero known issues for nine production entries in the VS Code package. These results are point-in-time checks. They do not cover the host toolchain, broker images, new advisories or arbitrary external extensions.
 
