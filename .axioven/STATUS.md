@@ -8,6 +8,8 @@ On Linux x86_64 under WSL2 all 42 example cases passed. Z3 4.13.3 confirmed six 
 
 Two independent optimized Linux builds produced the same SHA-256 `353ff5e1f1c2eca3dc187dacf7c0286f78dfb648c263cb5c067cee96fbd39e61` on this host. Use the published manifest for the separate GitHub runner builds.
 
+The [first candidate](https://github.com/ktoyou/axioven/actions/runs/51796143961) passed the Linux checks, archive and broker jobs. The macOS 15 job was still waiting for a runner when the release build moved to macOS 26 arm64. The release tag requires a complete successful main run with both artifacts.
+
 # Axioven 1.3 development · 24 December 2026
 
 ## RUNTIME-REST-013 · Local REST services
